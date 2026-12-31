@@ -29,7 +29,7 @@ A single `herlive-plugin.toml` may combine multiple orthogonal slots. Pick the n
 | Zero-code Talker provider preset / dialect | `[[contributes.talker_presets]]` | `provider:register` | No |
 | Static external tools callable by the model | `[[contributes.external_tools]]` | `tool:register` (+ `session:inject_event` for async follow-ups) | Yes (`[contributes.runtime]`) |
 | Lifecycle, tool-gate, or non-blocking observe hooks | `[contributes.hooks]` | `hook:lifecycle`, `hook:tool_gate`, and/or `hook:observe` | Yes (`[contributes.runtime]`) |
-| Header button opening right sidebar or modal | `[[contributes.ui_actions]]` | `ui:header_action` + (`ui:sidebar` or `ui:modal`) | Optional (needed for interactive `ui.action` / live updates) |
+| Workspace sidebar, full-stage view, or modal | `[[contributes.ui_actions]]` | `ui:header_action` + (`ui:sidebar`, `ui:stage`, or `ui:modal`) | Optional (needed for interactive `ui.action` / live updates) |
 
 ## Step 2: Scaffold the Plugin
 
@@ -50,7 +50,7 @@ Supported `--slot` values: `skin`, `surface`, `personalization`, `tool_pack`, `u
 
 1. **Strict Schema v1**: Always set `schema_version = 1` and `min_core_protocol = 1`. Unknown keys are rejected (`extra = "forbid"`).
 2. **ASCII Wire Identifiers**: `id` must match `^[a-z0-9][a-z0-9._-]{0,63}$`. Option/skin/surface/action IDs match `^[a-z0-9][a-z0-9_-]{0,47}$`. Settings field keys match `^[a-zA-Z][a-zA-Z0-9_]{0,47}$`. External tool names match `^[a-z][a-z0-9_]{0,63}$` and must not collide with any of the 27 reserved built-in tool names.
-3. **Least-Privilege Permissions**: Declare only permissions your plugin actually uses (out of the 19 exact permission strings in `references/plugin-contract.md`). Missing permissions fail validation immediately; extra permissions increase user review friction during install.
+3. **Least-Privilege Permissions**: Declare only permissions your plugin actually uses (out of the 20 exact permission strings in `references/plugin-contract.md`). Missing permissions fail validation immediately; extra permissions increase user review friction during install.
 4. **Secret Isolation**: Declare API keys or tokens as `type = "secret"` under `[[settings.fields]]` with no `default`. HerLive routes secrets exclusively to `0600 credentials.yaml`, masks them in UI catalogs, excludes them from `{key}` personalization templates, and registers them with `.herlive` export redaction.
 5. **Safe Paths & CSS Tokens**: All `cwd` and `entry` paths must be safe relative POSIX paths (no leading `/`, no `..`, no symlinks). `entry` for iframe UI actions must live under `ui/` and end in `.html` or `.htm`. Skins may override ONLY the 23 semantic tokens in `ALLOWED_SKIN_CSS_VARS` and never touch motion, layout, or pointer optics files.
 6. **KV-Cache Discipline**: L1 contributions (`custom_instructions`, `external_tools`) lock once before the first `observe` and stay byte-identical for the entire run. Never mutate tool catalogs mid-session; push asynchronous updates via append-only `session.external_event` (`<= 2,000` chars).
@@ -75,7 +75,7 @@ Plugins read only from Server's read-only mirrors (`SessionMirror`, read-only `s
 
 ## Step 5: Declarative & Sandboxed `iframe` Workspace UI
 
-Every `[[contributes.ui_actions]]` adds a top-right header action button opening either a right `sidebar` drawer or a `modal` dialog:
+Every `[[contributes.ui_actions]]` registers a workspace entry opening a parallel right `sidebar` rounded pane, taking over the main center `stage` pane (leaving the left session sidebar and active calls intact), or opening a `modal` dialog:
 
 - **Declarative Renderer (`renderer = "declarative"`)**: Zero HTML/JS required. Your runtime worker handles `ui.action` requests and pushes `ui.update_panel` notifications containing `PluginPanelState` blocks (`markdown`, `status`, `kv`, `list`, `button`, `input`) rendered with HerLive's native glass tokens.
 - **Sandboxed `iframe` Renderer (`renderer = "iframe"`, `entry = "ui/index.html"`)**: Served under strict CSP with zero external script CDNs. Communicate with the workspace exclusively through `HerLivePluginBridge` (`window.parent.postMessage` with `bridge: "HerLivePluginBridge"`):

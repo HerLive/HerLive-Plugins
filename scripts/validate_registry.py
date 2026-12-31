@@ -66,6 +66,7 @@ ALLOWED_PERMISSIONS = frozenset(
         "ui:header_action",
         "ui:sidebar",
         "ui:modal",
+        "ui:stage",
         "network:outbound",
     }
 )

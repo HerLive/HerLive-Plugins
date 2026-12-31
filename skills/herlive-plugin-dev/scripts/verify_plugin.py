@@ -52,6 +52,7 @@ ALLOWED_PERMISSIONS: frozenset[str] = frozenset(
         "ui:header_action",
         "ui:sidebar",
         "ui:modal",
+        "ui:stage",
         "network:outbound",
     }
 )
@@ -704,8 +705,10 @@ def validate_plugin(plugin_dir: Path) -> tuple[dict[str, Any] | None, list[str]]
                 errors.append(f"{label} sidebar mode requires permission 'ui:sidebar'")
             elif mode == "modal" and "ui:modal" not in perms:
                 errors.append(f"{label} modal mode requires permission 'ui:modal'")
-            elif mode not in ("sidebar", "modal"):
-                errors.append(f"{label}.mode must be 'sidebar' or 'modal'")
+            elif mode == "stage" and "ui:stage" not in perms:
+                errors.append(f"{label} stage mode requires permission 'ui:stage'")
+            elif mode not in ("sidebar", "modal", "stage"):
+                errors.append(f"{label}.mode must be 'sidebar', 'modal', or 'stage'")
             renderer = action.get("renderer", "declarative")
             if renderer not in ("declarative", "iframe"):
                 errors.append(f"{label}.renderer must be 'declarative' or 'iframe'")

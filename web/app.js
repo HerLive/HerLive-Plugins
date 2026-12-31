@@ -1,497 +1,588 @@
-const DEFAULT_REGISTRY = "./registry.json";
-const DEFAULT_SKILL_URL = new URL("./skills/herlive-plugin-dev/SKILL.md", window.location.href).href;
+const $ = (id) => document.getElementById(id);
+const DEFAULT_REGISTRY = new URL("./registry.json", location.href).href;
 
 const I18N = {
   zh: {
-    brandTag: "插件市场",
-    eyebrow: "OPEN REAL-TIME INTERACTION ECOSYSTEM",
-    heroTitle: "HerLive 官方插件市场",
-    heroSub:
-      "面向实时桌面协作的可插拔表面、外观皮肤、个性化设定、外部工具、安全 Hook 与自定义侧栏。所有官方包均经 CI 自动打包并附带 SHA-256 校验，客户端可直接一键安装。",
-    aiTitle: "AI 一键共创插件（自升级 Skill）",
-    aiDesc:
-      "把下面这句话直接发给 Claude Code / Codex / Cursor / Antigravity，Agent 会自动拉取并升级 herlive-plugin-dev Skill，按最新协议脚手架、实现并冒烟验证你的插件。",
-    copyAiPrompt: "复制 AI 开发指令",
-    viewSkill: "查看 SKILL.md",
-    searchLabel: "搜索插件",
-    searchPlaceholder: "搜索插件名称、ID、槽位或权限…",
-    sourcePlaceholder: "./registry.json 或自定义 registry.json URL",
-    loadSource: "加载源",
-    resetSource: "默认源",
-    submitPlugin: "提交社区插件 PR",
-    allSlots: "全部槽位",
-    allTrust: "全部来源",
-    official: "官方",
-    verified: "社区认证",
+    brand: "· 插件",
+    submit: "提交插件",
+    switchFeed: "切换源",
+    custom: "自定义源",
+    load: "加载源",
+    reset: "恢复官方源",
+    light: "浅色",
+    dark: "深色",
+    categories: "插件分类",
+    all: "全部",
+    appearance: "外观",
+    productivity: "效率",
+    devices: "设备",
+    tools: "工具",
+    search: "搜索插件",
     loading: "正在加载插件源…",
-    empty: "当前筛选条件下没有匹配的插件。",
-    loadError: "加载插件源失败：",
-    permissionsTitle: "权限清单",
-    copyInstallUrl: "复制安装链接",
-    copyCli: "复制 CLI 命令",
-    downloadZip: "下载包",
-    sourceRepo: "源码",
-    copiedUrl: "已复制安装链接，可粘贴到 HerLive「设置 → 插件」直装",
-    copiedCli: "已复制 CLI 安装命令",
-    copiedPrompt: "已复制 AI 插件开发指令，可直接发送给你的 Agent",
-    feedSummary: (shown, total, url) => `显示 ${shown} / ${total} 个插件 · 当前源：${url}`,
-    updatedAt: (ts) => (ts ? `更新时间：${ts}` : ""),
+    empty: "没有找到相关插件",
+    clear: "查看全部",
+    error: "无法读取插件源，请检查地址和 registry.json 格式。",
+    retry: "重试",
+    official: "官方",
+    verified: "认证",
+    external: "外部",
+    view: "查看",
+    details: "插件详情",
+    close: "关闭",
+    community: "社区作者",
+    source: "源码 ↗",
+    audit: "权限清单",
+    none: "未声明权限",
+    unknown: "未知权限，请向作者核实用途。",
     risk: { low: "低风险", medium: "中风险", high: "高风险" },
-    slots: {
-      skin: "皮肤主题",
-      surface: "设备表面",
-      personalization: "个性化",
-      provider: "模型方言",
-      tool_pack: "外部工具",
-      hook: "安全 Hook",
-      ui: "侧栏 / 弹窗 UI",
-    },
-    aiPrompt: (skillUrl) =>
-      `请先阅读并安装 HerLive 官方插件开发 Skill（${skillUrl}），按 Step 0 运行 scripts/check_update.py 保持最新版本，然后帮我创建一个符合 HerLive schema-v1 规范的插件：[在这里描述你的想法]，最后运行 scripts/verify_plugin.py --smoke-test 校验通过。`,
+    missing: "未提供",
+    install: "复制安装链接",
+    cli: "复制 CLI 命令",
+    download: "下载 .zip",
+    copiedUrl: "已复制安装链接，可粘贴到 HerLive 的插件设置中",
+    copiedCli: "已复制 CLI 安装命令",
+    manual: "无法访问剪贴板，请手动复制下方内容。",
+    aiTitle: "用 AI 编写插件",
+    copyPrompt: "复制 Skill 指令",
+    copiedPrompt: "已复制 Skill 指令，可直接发给 AI 助手",
+    prompt: (url) =>
+      `请先阅读并安装 HerLive 官方插件开发 Skill（${url}），按 Step 0 运行 scripts/check_update.py 保持最新版本，然后帮我创建一个符合 HerLive schema-v1 规范的插件：[在这里描述你的想法]，最后运行 scripts/verify_plugin.py --smoke-test 校验通过。`,
   },
   en: {
-    brandTag: "Plugins",
-    eyebrow: "OPEN REAL-TIME INTERACTION ECOSYSTEM",
-    heroTitle: "HerLive Official Plugin Registry",
-    heroSub:
-      "Pluggable surfaces, visual skins, personalization packs, static external tools, real-time HookBus guards, and sandboxed sidebar panels. Official packages ship with CI-generated ZIP archives and SHA-256 digests.",
-    aiTitle: "Co-Create Plugins with Any AI Agent (Self-Updating Skill)",
-    aiDesc:
-      "Send one prompt to Claude Code, Codex, Cursor, or Antigravity. Your agent installs and auto-updates herlive-plugin-dev, scaffolds a schema-v1 plugin, and verifies it with --smoke-test.",
-    copyAiPrompt: "Copy AI Dev Prompt",
-    viewSkill: "View SKILL.md",
-    searchLabel: "Search plugins",
-    searchPlaceholder: "Search by name, id, slot, or permission...",
-    sourcePlaceholder: "./registry.json or custom registry.json URL",
-    loadSource: "Load Feed",
-    resetSource: "Default",
-    submitPlugin: "Submit Community Plugin PR",
-    allSlots: "All Slots",
-    allTrust: "All Trust",
+    brand: "· Plugins",
+    submit: "Submit plugin",
+    switchFeed: "Switch feed",
+    custom: "Custom feed",
+    load: "Load feed",
+    reset: "Use official feed",
+    light: "Light",
+    dark: "Dark",
+    categories: "Plugin categories",
+    all: "All",
+    appearance: "Appearance",
+    productivity: "Productivity",
+    devices: "Devices",
+    tools: "Tools",
+    search: "Search plugins",
+    loading: "Loading plugins…",
+    empty: "No matching plugins",
+    clear: "Show all",
+    error: "Couldn’t load this feed. Check the URL and registry.json format.",
+    retry: "Retry",
     official: "Official",
     verified: "Verified",
-    loading: "Loading plugin registry...",
-    empty: "No plugins match the current filters.",
-    loadError: "Failed to load registry: ",
-    permissionsTitle: "Permissions",
-    copyInstallUrl: "Copy Install URL",
-    copyCli: "Copy CLI",
-    downloadZip: "ZIP",
-    sourceRepo: "Source",
-    copiedUrl: "Copied install URL — paste into HerLive Settings -> Plugins",
-    copiedCli: "Copied CLI install command",
-    copiedPrompt: "Copied AI plugin dev prompt for your agent",
-    feedSummary: (shown, total, url) => `Showing ${shown} / ${total} plugins · Feed: ${url}`,
-    updatedAt: (ts) => (ts ? `Updated: ${ts}` : ""),
+    external: "External",
+    view: "View",
+    details: "Plugin details",
+    close: "Close",
+    community: "Community",
+    source: "Source ↗",
+    audit: "Permissions",
+    none: "No permissions declared",
+    unknown: "Unknown permission. Check with the author before installing.",
     risk: { low: "Low", medium: "Medium", high: "High" },
-    slots: {
-      skin: "Skin",
-      surface: "Surface",
-      personalization: "Personalization",
-      provider: "Provider",
-      tool_pack: "Tool Pack",
-      hook: "HookBus",
-      ui: "Workspace UI",
-    },
-    aiPrompt: (skillUrl) =>
-      `Read and install the official HerLive plugin dev skill (${skillUrl}), run scripts/check_update.py first per Step 0, then scaffold and implement a HerLive schema-v1 plugin for [describe your goal] and verify it with scripts/verify_plugin.py --smoke-test.`,
+    missing: "Unavailable",
+    install: "Copy Install URL",
+    cli: "Copy CLI Command",
+    download: "Download .zip",
+    copiedUrl: "Install URL copied. Paste it into HerLive’s plugin settings.",
+    copiedCli: "CLI command copied",
+    manual: "Clipboard access is unavailable. Copy the text below.",
+    aiTitle: "Build plugins with AI",
+    copyPrompt: "Copy Skill prompt",
+    copiedPrompt: "Skill prompt copied for your AI assistant",
+    prompt: (url) =>
+      `Read and install the official HerLive plugin development skill (${url}), run scripts/check_update.py first per Step 0, then scaffold and implement a HerLive schema-v1 plugin for [describe your goal] and verify it with scripts/verify_plugin.py --smoke-test.`,
   },
 };
 
 const PERMISSIONS = {
-  "context:meta": { risk: "low", zh: "读取会话元数据与指针状态", en: "Read session metadata and pointer phase" },
-  "context:transcript": { risk: "medium", zh: "读取实时对话转写与公开发布回复", en: "Read live speech transcript and published replies" },
+  "context:meta": {
+    risk: "low",
+    zh: "读取会话基本信息和指针状态",
+    en: "Read basic session details and pointer status",
+  },
+  "context:transcript": {
+    risk: "medium",
+    zh: "读取实时语音转写和已发布的回复",
+    en: "Read live speech transcripts and published replies",
+  },
   "context:notes": { risk: "medium", zh: "读取会话笔记与摘要", en: "Read session notes and summaries" },
-  "context:history": { risk: "medium", zh: "读取脱敏后的结构化 L2 因果历史", en: "Read redacted structured L2 causal history" },
-  "context:screen": { risk: "high", zh: "按需拉取屏幕画面（密码/隐私窗口自动拒绝）", en: "Pull-only screen frame access (private windows fail closed)" },
-  "context:debug_surface": { risk: "medium", zh: "仅开发者模式下只读查看 L1/L2/L3 投影", en: "Read-only L1/L2/L3 projection in developer mode" },
-  "surface:provide": { risk: "high", zh: "提供远程或自定义操作表面进程", en: "Provide a remote or custom CUA surface process" },
-  "provider:register": { risk: "medium", zh: "注册自定义模型方言与预设", en: "Register custom Talker provider dialects or presets" },
-  "skin:provide": { risk: "low", zh: "提供语义配色皮肤（不改指针光学与动效）", en: "Provide semantic workspace palette tokens" },
-  "personalization:inject": { risk: "medium", zh: "会话启动时注入有长度上限的个性化提示", en: "Inject bounded session-init custom instructions" },
-  "tool:register": { risk: "high", zh: "注册由插件进程执行的静态外部工具", en: "Register static external tools executed by plugin worker" },
-  "session:inject_event": { risk: "medium", zh: "向会话追加有界异步外部事件", en: "Append bounded asynchronous ExternalEvent rows" },
-  "hook:lifecycle": { risk: "medium", zh: "监听会话开始、压缩与结束生命周期", en: "Subscribe to session start, compaction, and end hooks" },
-  "hook:tool_gate": { risk: "high", zh: "审核并拦截桌面或外部工具调用", en: "Gate tool execution (allow, deny, require_approval)" },
-  "hook:observe": { risk: "low", zh: "非阻塞异步观测会话运行事件", en: "Fire-and-forget asynchronous session event observation" },
-  "ui:header_action": { risk: "low", zh: "在顶栏右上角添加图标与角标", en: "Add top-right header icon and badge" },
-  "ui:sidebar": { risk: "low", zh: "在右侧展开可折叠插件侧栏", en: "Open collapsible right-side workspace drawer" },
-  "ui:modal": { risk: "low", zh: "打开工作区插件对话框", en: "Open workspace modal dialog" },
-  "network:outbound": { risk: "high", zh: "允许插件进程发起外部网络请求", en: "Allow outbound network requests from plugin worker" },
+  "context:history": {
+    risk: "medium",
+    zh: "读取隐去敏感信息的会话操作记录",
+    en: "Read session activity with sensitive details removed",
+  },
+  "context:screen": {
+    risk: "high",
+    zh: "按需读取屏幕画面，密码和隐私窗口除外",
+    en: "Request screen images, excluding password and private windows",
+  },
+  "context:debug_surface": {
+    risk: "medium",
+    zh: "在开发者模式下查看会话调试信息",
+    en: "View session diagnostics in developer mode",
+  },
+  "surface:provide": {
+    risk: "high",
+    zh: "运行程序，接入远程设备或自定义操作界面",
+    en: "Run a process to connect a remote device or custom desktop",
+  },
+  "provider:register": {
+    risk: "medium",
+    zh: "添加模型服务的接口和预设",
+    en: "Add model provider formats and presets",
+  },
+  "skin:provide": { risk: "low", zh: "更改工作区配色", en: "Change workspace colors" },
+  "personalization:inject": {
+    risk: "medium",
+    zh: "在会话开始时加入自定义指令",
+    en: "Add custom instructions when a session starts",
+  },
+  "tool:register": {
+    risk: "high",
+    zh: "添加由插件进程执行的工具",
+    en: "Add tools that run in the plugin process",
+  },
+  "session:inject_event": {
+    risk: "medium",
+    zh: "向当前会话发送外部事件",
+    en: "Send external events into the current session",
+  },
+  "hook:lifecycle": {
+    risk: "medium",
+    zh: "获知会话何时开始、压缩或结束",
+    en: "Receive notifications when a session starts, is condensed, or ends",
+  },
+  "hook:tool_gate": {
+    risk: "high",
+    zh: "允许、拦截工具调用或要求操作前确认",
+    en: "Allow, block, or require approval for tool calls",
+  },
+  "hook:observe": { risk: "low", zh: "接收会话运行中的事件通知", en: "Observe events during a session" },
+  "ui:header_action": {
+    risk: "low",
+    zh: "在工作区顶栏添加按钮与角标",
+    en: "Add a button and badge to the workspace header",
+  },
+  "ui:sidebar": {
+    risk: "low",
+    zh: "在工作区右侧显示插件侧栏",
+    en: "Show a plugin sidebar on the right of the workspace",
+  },
+  "ui:modal": { risk: "low", zh: "打开工作区插件对话框", en: "Open a dialog in the workspace" },
+  "ui:stage": {
+    risk: "medium",
+    zh: "在主工作区整页显示插件界面",
+    en: "Take over the main workspace with a full-page plugin view",
+  },
+  "network:outbound": {
+    risk: "high",
+    zh: "允许插件进程向外部网络发送请求",
+    en: "Send network requests from the plugin process",
+  },
 };
 
-const RISK_ORDER = { high: 0, medium: 1, low: 2 };
-const SLOTS = ["skin", "surface", "personalization", "provider", "tool_pack", "hook", "ui"];
+const FEATURED = new Map([
+  [
+    "herlive.amber-atelier-skin",
+    {
+      art: "amber",
+      category: "appearance",
+      name: "琥珀工坊",
+      description: "以温润的纸白和深琥珀色为工作区配色，提供浅色和深色两套主题。",
+    },
+  ],
+  [
+    "herlive.task-radar-assistant",
+    {
+      art: "radar",
+      category: "productivity",
+      name: "任务雷达",
+      description:
+        "在侧栏跟进会话里的待办。这个示例整合了个性化指令、异步工具、操作审核和事件监听，支持声明式面板和嵌入式网页两种界面。",
+    },
+  ],
+  [
+    "herlive.echo-remote-surface",
+    {
+      art: "remote",
+      category: "devices",
+      name: "远程桌面",
+      description:
+        "用于接入远程虚拟机、浏览器或移动设备的 JSON-RPC 2.0 示例。可用任意语言实现，预览画面在内存中模拟生成。",
+    },
+  ],
+]);
 
 const state = {
-  lang: (navigator.language || "").toLowerCase().startsWith("zh") ? "zh" : "en",
-  theme: window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light",
-  feedUrl: new URLSearchParams(window.location.search).get("registry") || DEFAULT_REGISTRY,
-  registry: null,
-  query: "",
-  slot: "all",
-  trust: "all",
+  lang: navigator.language.toLowerCase().startsWith("zh") ? "zh" : "en",
+  dark: matchMedia("(prefers-color-scheme: dark)").matches,
+  category: "all",
+  feed: new URLSearchParams(location.search).get("registry") || DEFAULT_REGISTRY,
+  plugins: [],
+  status: "loading",
 };
 
-const els = {
-  langToggle: document.getElementById("langToggle"),
-  themeToggle: document.getElementById("themeToggle"),
-  searchInput: document.getElementById("searchInput"),
-  registryInput: document.getElementById("registryInput"),
-  sourceForm: document.getElementById("sourceForm"),
-  resetSource: document.getElementById("resetSource"),
-  slotFilters: document.getElementById("slotFilters"),
-  trustFilters: document.getElementById("trustFilters"),
-  feedMeta: document.getElementById("feedMeta"),
-  statusBanner: document.getElementById("statusBanner"),
-  pluginGrid: document.getElementById("pluginGrid"),
-  copySkillPrompt: document.getElementById("copySkillPrompt"),
-  toast: document.getElementById("toast"),
-};
-
-let toastTimer = 0;
-function showToast(message) {
-  els.toast.textContent = message;
-  els.toast.hidden = false;
-  window.clearTimeout(toastTimer);
-  toastTimer = window.setTimeout(() => {
-    els.toast.hidden = true;
-  }, 2600);
-}
-
-async function copyText(text, toastMessage) {
+function webUrl(value, base) {
+  if (typeof value !== "string" || !value.trim()) return null;
   try {
-    await navigator.clipboard.writeText(text);
-    showToast(toastMessage);
+    const url = new URL(value, base);
+    if (!["https:", "http:"].includes(url.protocol) || url.username || url.password) return null;
+    return url;
   } catch {
-    const area = document.createElement("textarea");
-    area.value = text;
-    area.style.position = "fixed";
-    area.style.opacity = "0";
-    document.body.appendChild(area);
-    area.select();
-    document.execCommand("copy");
-    area.remove();
-    showToast(toastMessage);
+    return null;
   }
 }
 
+function parsePlugin(entry, base) {
+  const { id, name, version, slots = [], permissions = [], description = "", author = "" } = entry;
+  if (
+    ![id, name, version, description, author].every((value) => typeof value === "string") ||
+    !/^[a-z0-9][a-z0-9._-]{0,63}$/.test(id) ||
+    !name.trim() ||
+    !version.trim() ||
+    ![slots, permissions].every(
+      (list) => Array.isArray(list) && list.every((item) => typeof item === "string"),
+    ) ||
+    (entry.sha256 != null && (typeof entry.sha256 !== "string" || !/^[a-f0-9]{64}$/.test(entry.sha256)))
+  )
+    throw new Error("Invalid plugin metadata");
+
+  // A custom feed can reuse an official ID. Keep its identity and copy separate.
+  const officialFeed = state.feed === DEFAULT_REGISTRY;
+  const featured = officialFeed ? FEATURED.get(id) : undefined;
+  const trust = officialFeed && ["official", "verified"].includes(entry.trust) ? entry.trust : "external";
+  let category = "tools";
+  let art = "layers";
+  if (slots.includes("skin")) {
+    category = "appearance";
+    art = "cursor";
+  } else if (slots.includes("surface") || slots.includes("perception")) {
+    category = "devices";
+    art = "remote";
+  } else if (slots.includes("personalization") || slots.includes("ui")) {
+    category = "productivity";
+    art = "messages";
+  }
+  const source = webUrl(entry.source_url, base);
+  const archive = webUrl(entry.archive_url, base);
+  return {
+    id,
+    name,
+    version,
+    description,
+    author,
+    permissions,
+    slots,
+    trust,
+    source,
+    archive,
+    digest: entry.sha256,
+    featured,
+    category: featured?.category || category,
+    art: featured?.art || art,
+  };
+}
+
+function element(tag, text, className) {
+  const node = document.createElement(tag);
+  if (text) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+
+function artwork(art) {
+  const cover = element("span", "", `art ${art}`);
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 240 120");
+  svg.setAttribute("aria-hidden", "true");
+  const use = document.createElementNS(svg.namespaceURI, "use");
+  use.setAttribute("href", "#" + art);
+  svg.append(use);
+  cover.append(svg);
+  return cover;
+}
+
+function localized(plugin) {
+  return state.lang === "zh" && plugin.featured ? plugin.featured : plugin;
+}
+
+function renderGallery() {
+  const t = I18N[state.lang];
+  const grid = $("pluginGrid");
+  const banner = $("statusBanner");
+  grid.replaceChildren();
+  banner.replaceChildren();
+  for (const tab of document.querySelectorAll(".tabs button")) {
+    tab.setAttribute("aria-pressed", String(tab.dataset.i18n === state.category));
+  }
+  const custom = state.feed !== DEFAULT_REGISTRY;
+  $("feedInfo").hidden = !custom;
+  $("feedInfo").textContent = custom ? `${t.custom} · ${webUrl(state.feed)?.host || "—"}` : "";
+  const query = $("searchInput").value.trim().toLowerCase();
+  for (const plugin of state.plugins) {
+    if (state.category !== "all" && state.category !== plugin.category) continue;
+    const { name, description } = localized(plugin);
+    const terms = [
+      plugin.id,
+      plugin.name,
+      name,
+      plugin.description,
+      description,
+      plugin.author,
+      t[plugin.category],
+      t[plugin.trust],
+      plugin.trust,
+      ...plugin.slots,
+      ...plugin.permissions,
+    ];
+    if (query && !terms.join(" ").toLowerCase().includes(query)) continue;
+
+    const card = element("a", "", "card");
+    card.href = "#" + plugin.id;
+    card.onclick = (event) => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      history.pushState({ fromGallery: true }, "", card.href);
+      syncDrawer();
+    };
+    const caption = element("span", "", "caption");
+    caption.append(
+      element("strong", name),
+      element("small", `${t[plugin.category]} • ${t[plugin.trust]}`),
+      element("span", t.view, "view"),
+    );
+    card.append(artwork(plugin.art), caption);
+    grid.append(card);
+  }
+  if (grid.childElementCount) return;
+  banner.textContent = t[state.status || "empty"];
+  if (state.status === "loading") return;
+  const retry = state.status === "error";
+  if (!retry && !query && state.category === "all") return;
+  const button = element("button", retry ? t.retry : t.clear);
+  button.onclick = () => {
+    if (retry) return loadRegistry(state.feed);
+    $("searchInput").value = "";
+    state.category = "all";
+    renderGallery();
+  };
+  banner.append(button);
+}
+
+const drawer = $("drawer");
+let toastTimer;
+
+async function copyText(text, message) {
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    $("copyField").value = text;
+    $("manual").showModal();
+    $("copyField").select();
+    return;
+  }
+  // Modal dialogs make nodes outside the top layer inert, including live regions.
+  const toast = $("toast");
+  (drawer.open ? drawer : document.body).append(toast);
+  toast.hidden = false;
+  toast.textContent = message;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    toast.hidden = true;
+  }, 2400);
+}
+
+function renderPermissions(permissions) {
+  const t = I18N[state.lang];
+  const list = $("permissions");
+  list.replaceChildren();
+  $("audit").open = false;
+  $("auditTitle").textContent = `${t.audit} (${permissions.length})`;
+  const risks = ["high", "medium", "low"];
+  const entries = permissions.map((id) => {
+    const meta = Object.hasOwn(PERMISSIONS, id) ? PERMISSIONS[id] : null;
+    return { id, risk: meta?.risk || "high", label: meta?.[state.lang] || t.unknown };
+  });
+  entries.sort((a, b) => risks.indexOf(a.risk) - risks.indexOf(b.risk));
+  for (const { id, risk, label } of entries) {
+    const row = element("li");
+    row.append(element("span", t.risk[risk], "risk " + risk), element("code", id), element("p", label));
+    list.append(row);
+  }
+  if (!entries.length) list.append(element("li", t.none));
+}
+
+function syncDrawer() {
+  let id;
+  try {
+    id = decodeURIComponent(location.hash.slice(1));
+  } catch {
+    // Malformed fragments must not prevent the rest of the gallery from loading.
+    id = "";
+  }
+  const plugin = state.plugins.find((item) => item.id === id);
+  if (!plugin) {
+    if (drawer.open) drawer.close();
+    return;
+  }
+  const t = I18N[state.lang];
+  const { name, description } = localized(plugin);
+  const { archive, source, digest } = plugin;
+  $("drawerHeading").textContent = state.feed === DEFAULT_REGISTRY ? t.details : $("feedInfo").textContent;
+  $("preview").replaceChildren(artwork(plugin.art));
+  $("pluginName").textContent = name;
+  $("description").textContent = description;
+  $("author").textContent = `${plugin.author || t.community} · v${plugin.version}`;
+  $("source").hidden = !source;
+  $("source").textContent = (source?.hostname === "github.com" ? "GitHub " : "") + t.source;
+  if (source) $("source").href = source.href;
+  else $("source").removeAttribute("href");
+  renderPermissions(plugin.permissions);
+  $("digest").textContent = digest || t.missing;
+  $("download").hidden = !archive;
+  if (archive) $("download").href = archive.href;
+  else $("download").removeAttribute("href");
+  const target = (archive || source)?.href;
+  $("copyInstall").hidden = $("copyCli").hidden = !target;
+  if (target) {
+    // Single-quote shell arguments so a feed URL cannot expand shell expressions.
+    const quoted = "'" + target.replaceAll("'", "'\\''") + "'";
+    const verify = archive && digest ? " --sha256 " + digest : "";
+    $("copyInstall").onclick = () => copyText(target, t.copiedUrl);
+    $("copyCli").onclick = () =>
+      copyText(`python server/app.py plugin install ${quoted}${verify}`, t.copiedCli);
+  }
+  $("toast").hidden = true;
+  if (!drawer.open) drawer.showModal();
+  drawer.scrollTop = 0;
+}
+
+function setSwitcher(open) {
+  $("sourceForm").hidden = !open;
+  $("sourceToggle").setAttribute("aria-expanded", String(open));
+  if (open) {
+    $("registryInput").value = state.feed === DEFAULT_REGISTRY ? "" : state.feed;
+    $("registryInput").focus();
+  }
+}
+
+let pending;
+async function loadRegistry(value) {
+  pending?.abort();
+  pending = new AbortController();
+  const { signal } = pending;
+  const feed = webUrl(value, location.href);
+  state.feed = feed?.href || value;
+  state.plugins = [];
+  state.status = "loading";
+  $("feedLink").href = feed?.href || DEFAULT_REGISTRY;
+  renderGallery();
+  try {
+    if (!feed) throw new Error("Invalid registry URL");
+    const response = await fetch(feed, {
+      signal,
+      cache: "no-store",
+      credentials: "omit",
+      referrerPolicy: "no-referrer",
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const data = await response.json();
+    if (signal.aborted) return;
+    if (data?.schema_version !== 1 || !Array.isArray(data.plugins))
+      throw new Error("Invalid registry schema");
+    const featuredOrder = [...FEATURED.keys()];
+    const rank = (item) => (item.featured ? featuredOrder.indexOf(item.id) : featuredOrder.length);
+    state.plugins = data.plugins
+      .map((entry) => parsePlugin(entry, response.url))
+      .sort((a, b) => rank(a) - rank(b));
+    state.status = "";
+  } catch (error) {
+    if (signal.aborted) return;
+    console.error("Failed to load plugin registry", error);
+    state.status = "error";
+  }
+  renderGallery();
+  syncDrawer();
+}
+
+function changeFeed(value) {
+  const url = new URL(location.href);
+  if (value === DEFAULT_REGISTRY) url.searchParams.delete("registry");
+  else url.searchParams.set("registry", value);
+  url.hash = "";
+  history.replaceState(null, "", url);
+  $("searchInput").value = "";
+  state.category = "all";
+  setSwitcher(false);
+  $("sourceToggle").focus();
+  loadRegistry(value);
+}
+
 function applyTheme() {
-  document.documentElement.dataset.theme = state.theme;
-  els.themeToggle.textContent = state.theme === "dark" ? "☀" : "☾";
+  document.documentElement.dataset.theme = state.dark ? "dark" : "light";
+  $("themeToggle").textContent = I18N[state.lang][state.dark ? "light" : "dark"];
 }
 
 function applyLanguage() {
   const t = I18N[state.lang];
   document.documentElement.lang = state.lang === "zh" ? "zh-CN" : "en";
-  els.langToggle.textContent = state.lang === "zh" ? "EN" : "中文";
-  els.searchInput.placeholder = t.searchPlaceholder;
-  els.registryInput.placeholder = t.sourcePlaceholder;
-  document.querySelectorAll("[data-i18n]").forEach((node) => {
-    const key = node.getAttribute("data-i18n");
-    if (key && typeof t[key] === "string") {
-      node.textContent = t[key];
-    }
-  });
-  renderFilters();
-  renderPlugins();
+  document.title = "HerLive " + t.brand;
+  $("langToggle").textContent = state.lang === "zh" ? "EN" : "中文";
+  $("searchInput").placeholder = t.search;
+  $("searchInput").setAttribute("aria-label", t.search);
+  $("close").setAttribute("aria-label", t.close);
+  document.querySelector(".tabs").setAttribute("aria-label", t.categories);
+  for (const node of document.querySelectorAll("[data-i18n]")) node.textContent = t[node.dataset.i18n];
+  applyTheme();
+  renderGallery();
 }
 
-function setBanner(text, isError = false) {
-  if (!text) {
-    els.statusBanner.hidden = true;
-    els.statusBanner.textContent = "";
-    els.statusBanner.classList.remove("error");
-    return;
-  }
-  els.statusBanner.hidden = false;
-  els.statusBanner.textContent = text;
-  els.statusBanner.classList.toggle("error", isError);
-}
-
-function renderFilters() {
-  const t = I18N[state.lang];
-  els.slotFilters.replaceChildren();
-  const makeChip = (label, active, onClick) => {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "chip";
-    btn.textContent = label;
-    btn.setAttribute("aria-pressed", String(active));
-    btn.addEventListener("click", onClick);
-    return btn;
-  };
-
-  els.slotFilters.appendChild(
-    makeChip(t.allSlots, state.slot === "all", () => {
-      state.slot = "all";
-      renderFilters();
-      renderPlugins();
-    }),
-  );
-  for (const slot of SLOTS) {
-    els.slotFilters.appendChild(
-      makeChip(t.slots[slot] || slot, state.slot === slot, () => {
-        state.slot = slot;
-        renderFilters();
-        renderPlugins();
-      }),
-    );
-  }
-
-  els.trustFilters.replaceChildren(
-    makeChip(t.allTrust, state.trust === "all", () => {
-      state.trust = "all";
-      renderFilters();
-      renderPlugins();
-    }),
-    makeChip(t.official, state.trust === "official", () => {
-      state.trust = "official";
-      renderFilters();
-      renderPlugins();
-    }),
-    makeChip(t.verified, state.trust === "verified", () => {
-      state.trust = "verified";
-      renderFilters();
-      renderPlugins();
-    }),
-  );
-}
-
-function highestPermissionRisk(perms) {
-  let best = "low";
-  for (const id of perms) {
-    const risk = PERMISSIONS[id]?.risk || "high";
-    if (RISK_ORDER[risk] < RISK_ORDER[best]) best = risk;
-  }
-  return best;
-}
-
-function renderPlugins() {
-  const t = I18N[state.lang];
-  els.pluginGrid.replaceChildren();
-  if (!state.registry) return;
-
-  const all = Array.isArray(state.registry.plugins) ? state.registry.plugins : [];
-  const needle = state.query.trim().toLowerCase();
-  const hashId = decodeURIComponent((window.location.hash || "").replace(/^#/, ""));
-
-  const filtered = all.filter((entry) => {
-    if (state.slot !== "all" && !(entry.slots || []).includes(state.slot)) return false;
-    if (state.trust !== "all" && entry.trust !== state.trust) return false;
-    if (!needle) return true;
-    const hay = [
-      entry.id,
-      entry.name,
-      entry.description,
-      entry.author,
-      ...(entry.slots || []),
-      ...(entry.permissions || []),
-    ]
-      .join(" ")
-      .toLowerCase();
-    return hay.includes(needle);
-  });
-
-  const displayUrl = state.registry.registry_url || state.feedUrl;
-  els.feedMeta.replaceChildren();
-  const left = document.createElement("span");
-  left.textContent = t.feedSummary(filtered.length, all.length, displayUrl);
-  const right = document.createElement("span");
-  right.textContent = t.updatedAt(state.registry.generated_at || "");
-  els.feedMeta.append(left, right);
-
-  if (filtered.length === 0) {
-    setBanner(t.empty, false);
-    return;
-  }
-  setBanner("");
-
-  for (const entry of filtered) {
-    const card = document.createElement("article");
-    card.className = "plugin-card" + (hashId && hashId === entry.id ? " highlighted" : "");
-    card.id = entry.id;
-
-    const head = document.createElement("div");
-    head.className = "card-head";
-    const titleWrap = document.createElement("div");
-    const h2 = document.createElement("h2");
-    h2.className = "card-title";
-    h2.textContent = `${entry.name} · v${entry.version}`;
-    const sub = document.createElement("p");
-    sub.className = "card-id";
-    sub.textContent = `${entry.id} · ${entry.author || "Community"}`;
-    titleWrap.append(h2, sub);
-
-    const trust = document.createElement("span");
-    trust.className = `trust-badge trust-${entry.trust === "official" ? "official" : "verified"}`;
-    trust.textContent = entry.trust === "official" ? t.official : t.verified;
-    head.append(titleWrap, trust);
-
-    const desc = document.createElement("p");
-    desc.className = "card-desc";
-    desc.textContent = entry.description || "";
-
-    const tagRow = document.createElement("div");
-    tagRow.className = "tag-row";
-    for (const slot of entry.slots || []) {
-      const span = document.createElement("span");
-      span.className = "slot-tag";
-      span.textContent = t.slots[slot] || slot;
-      tagRow.appendChild(span);
-    }
-
-    const perms = Array.isArray(entry.permissions) ? entry.permissions : [];
-    const maxRisk = highestPermissionRisk(perms);
-    const details = document.createElement("details");
-    details.className = "perm-details";
-    const summary = document.createElement("summary");
-    const sumLabel = document.createElement("span");
-    sumLabel.textContent = `${t.permissionsTitle} (${perms.length})`;
-    const riskBadge = document.createElement("span");
-    riskBadge.className = `risk-pill risk-${maxRisk}`;
-    riskBadge.textContent = t.risk[maxRisk];
-    summary.append(sumLabel, riskBadge);
-    details.appendChild(summary);
-
-    const list = document.createElement("ul");
-    list.className = "perm-list";
-    const sortedPerms = [...perms].sort(
-      (a, b) =>
-        RISK_ORDER[PERMISSIONS[a]?.risk || "high"] - RISK_ORDER[PERMISSIONS[b]?.risk || "high"],
-    );
-    for (const permId of sortedPerms) {
-      const meta = PERMISSIONS[permId] || {
-        risk: "high",
-        zh: "未知扩展权限，请核实来源。",
-        en: "Unknown extension permission.",
-      };
-      const li = document.createElement("li");
-      li.className = "perm-item";
-      const liHead = document.createElement("div");
-      liHead.className = "perm-item-head";
-      const code = document.createElement("code");
-      code.textContent = permId;
-      const badge = document.createElement("span");
-      badge.className = `risk-pill risk-${meta.risk}`;
-      badge.textContent = t.risk[meta.risk];
-      liHead.append(code, badge);
-      const liDesc = document.createElement("span");
-      liDesc.className = "perm-item-desc";
-      liDesc.textContent = meta[state.lang];
-      li.append(liHead, liDesc);
-      list.appendChild(li);
-    }
-    details.appendChild(list);
-
-    const installTarget = entry.archive_url || entry.source_url;
-    const cliParts = ["python server/app.py plugin install", JSON.stringify(installTarget)];
-    if (entry.sha256) cliParts.push("--sha256", entry.sha256);
-    const cliCmd = cliParts.join(" ");
-
-    const actions = document.createElement("div");
-    actions.className = "card-actions";
-
-    const copyUrlBtn = document.createElement("button");
-    copyUrlBtn.type = "button";
-    copyUrlBtn.className = "btn-primary";
-    copyUrlBtn.textContent = t.copyInstallUrl;
-    copyUrlBtn.addEventListener("click", () => void copyText(installTarget, t.copiedUrl));
-    actions.appendChild(copyUrlBtn);
-
-    const copyCliBtn = document.createElement("button");
-    copyCliBtn.type = "button";
-    copyCliBtn.className = "btn-secondary";
-    copyCliBtn.textContent = t.copyCli;
-    copyCliBtn.addEventListener("click", () => void copyText(cliCmd, t.copiedCli));
-    actions.appendChild(copyCliBtn);
-
-    if (entry.archive_url && /^https?:\/\//i.test(entry.archive_url)) {
-      const dl = document.createElement("a");
-      dl.className = "btn-ghost";
-      dl.href = entry.archive_url;
-      dl.textContent = t.downloadZip;
-      actions.appendChild(dl);
-    }
-
-    if (entry.source_url && /^https?:\/\//i.test(entry.source_url)) {
-      const src = document.createElement("a");
-      src.className = "btn-ghost";
-      src.href = entry.source_url;
-      src.target = "_blank";
-      src.rel = "noopener noreferrer";
-      src.textContent = t.sourceRepo;
-      actions.appendChild(src);
-    }
-
-    card.append(head, desc, tagRow, details);
-    if (entry.sha256) {
-      const digest = document.createElement("div");
-      digest.className = "digest-line";
-      digest.title = `SHA-256: ${entry.sha256}`;
-      digest.textContent = `sha256:${entry.sha256}`;
-      card.appendChild(digest);
-    }
-    card.appendChild(actions);
-    els.pluginGrid.appendChild(card);
-  }
-}
-
-async function loadRegistry(url) {
-  const t = I18N[state.lang];
-  state.feedUrl = url.trim() || DEFAULT_REGISTRY;
-  els.registryInput.value = state.feedUrl;
-  setBanner(t.loading, false);
-  try {
-    const resp = await fetch(state.feedUrl, { cache: "no-store" });
-    if (!resp.ok) {
-      throw new Error(`HTTP ${resp.status} ${resp.statusText}`);
-    }
-    const data = await resp.json();
-    if (!data || data.schema_version !== 1 || !Array.isArray(data.plugins)) {
-      throw new Error("Invalid registry schema (expected schema_version=1 and plugins[])");
-    }
-    state.registry = data;
-    setBanner("");
-    renderPlugins();
-  } catch (err) {
-    state.registry = null;
-    els.pluginGrid.replaceChildren();
-    setBanner(`${t.loadError}${err instanceof Error ? err.message : String(err)}`, true);
-  }
-}
-
-els.langToggle.addEventListener("click", () => {
+$("langToggle").onclick = () => {
   state.lang = state.lang === "zh" ? "en" : "zh";
   applyLanguage();
-});
-
-els.themeToggle.addEventListener("click", () => {
-  state.theme = state.theme === "dark" ? "light" : "dark";
+};
+$("themeToggle").onclick = () => {
+  state.dark = !state.dark;
   applyTheme();
-});
-
-els.searchInput.addEventListener("input", () => {
-  state.query = els.searchInput.value;
-  renderPlugins();
-});
-
-els.sourceForm.addEventListener("submit", (event) => {
+};
+for (const tab of document.querySelectorAll(".tabs button")) {
+  tab.onclick = () => {
+    state.category = tab.dataset.i18n;
+    renderGallery();
+  };
+}
+$("searchInput").oninput = renderGallery;
+$("sourceToggle").onclick = () => setSwitcher($("sourceForm").hidden);
+$("sourceForm").onsubmit = (event) => {
   event.preventDefault();
-  void loadRegistry(els.registryInput.value);
+  changeFeed($("registryInput").value.trim());
+};
+$("resetSource").onclick = () => changeFeed(DEFAULT_REGISTRY);
+document.addEventListener("click", (event) => {
+  if (!$("sourceForm").hidden && !event.target.closest("#sourceForm, #sourceToggle")) setSwitcher(false);
 });
-
-els.resetSource.addEventListener("click", () => {
-  void loadRegistry(DEFAULT_REGISTRY);
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && !$("sourceForm").hidden) {
+    setSwitcher(false);
+    $("sourceToggle").focus();
+  }
 });
-
-els.copySkillPrompt.addEventListener("click", () => {
+$("copySkillPrompt").onclick = () => {
   const t = I18N[state.lang];
-  void copyText(t.aiPrompt(DEFAULT_SKILL_URL), t.copiedPrompt);
-});
-
-window.addEventListener("hashchange", renderPlugins);
-
-applyTheme();
+  copyText(t.prompt($("skill").href), t.copiedPrompt);
+};
+$("close").onclick = () => drawer.close();
+drawer.onclick = (event) => {
+  if (event.target === drawer && event.clientX < drawer.getBoundingClientRect().left) drawer.close();
+};
+drawer.onclose = () => {
+  $("toast").hidden = true;
+  if (drawer.open || !location.hash) return;
+  if (history.state?.fromGallery) history.back();
+  else history.replaceState(null, "", location.pathname + location.search);
+};
+window.addEventListener("hashchange", syncDrawer);
 applyLanguage();
-void loadRegistry(state.feedUrl);
+loadRegistry(state.feed);

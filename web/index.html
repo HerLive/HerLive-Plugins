@@ -1,144 +1,301 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-CN">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>HerLive Plugin Registry · 官方插件市场</title>
+    <title>HerLive · 插件</title>
     <meta
       name="description"
-      content="Official open plugin gallery, verified registry feed, and self-updating AI development skill for HerLive."
+      content="Browse HerLive plugins, review their permissions and source, or build your own with the HerLive development skill."
     />
     <link rel="icon" type="image/svg+xml" href="./logo.svg" />
     <link rel="stylesheet" href="./styles.css" />
+    <script type="module" src="./app.js"></script>
   </head>
   <body>
     <header class="topbar">
-      <div class="container topbar-inner">
-        <a class="brand" href="./">
-          <img src="./logo.svg" alt="HerLive" width="28" height="28" />
-          <span class="brand-name">HerLive</span>
-          <span class="brand-pill" data-i18n="brandTag">Plugins</span>
-        </a>
-        <div class="topbar-actions">
-          <a
-            class="ghost-link"
-            href="./registry.json"
-            target="_blank"
-            rel="noopener noreferrer"
-            >registry.json</a
+      <div class="container">
+        <h1>
+          <a href="./"
+            ><img src="./logo.svg" alt="" width="26" height="26" />HerLive
+            <span data-i18n="brand">· 插件</span></a
           >
-          <a
-            class="ghost-link"
-            href="https://github.com/HerLive/HerLive-Plugins"
-            target="_blank"
-            rel="noopener noreferrer"
-            >GitHub</a
+        </h1>
+        <nav>
+          <a id="feedLink" href="./registry.json" target="_blank" rel="noopener noreferrer">registry.json</a>
+          <a href="https://github.com/HerLive/HerLive-Plugins" target="_blank" rel="noopener noreferrer"
+            >GitHub ↗</a
           >
-          <button type="button" class="icon-pill" id="langToggle" aria-label="Toggle language">
-            EN
-          </button>
-          <button type="button" class="icon-pill" id="themeToggle" aria-label="Toggle color theme">
-            ◐
-          </button>
-        </div>
-      </div>
-    </header>
-
-    <main class="container">
-      <section class="hero">
-        <p class="eyebrow" data-i18n="eyebrow">OPEN REAL-TIME INTERACTION ECOSYSTEM</p>
-        <h1 data-i18n="heroTitle">HerLive 官方插件市场</h1>
-        <p class="hero-sub" data-i18n="heroSub">
-          面向实时桌面协作的可插拔表面、外观皮肤、个性化设定、外部工具、安全 Hook 与自定义侧栏。所有官方包均经
-          CI 自动打包并附带 SHA-256 校验，客户端可直接一键安装。
-        </p>
-
-        <div class="ai-banner">
-          <div class="ai-banner-text">
-            <strong data-i18n="aiTitle">AI 一键共创插件（自升级 Skill）</strong>
-            <p data-i18n="aiDesc">
-              把下面这句话直接发给 Claude Code / Codex / Cursor / Antigravity，Agent 会自动拉取并升级
-              <code>herlive-plugin-dev</code> Skill，按最新协议脚手架、实现并冒烟验证你的插件。
-            </p>
-          </div>
-          <div class="ai-banner-actions">
-            <button type="button" class="btn-primary" id="copySkillPrompt" data-i18n="copyAiPrompt">
-              复制 AI 开发指令
-            </button>
-            <a
-              class="btn-secondary"
-              href="./skills/herlive-plugin-dev/SKILL.md"
-              target="_blank"
-              rel="noopener noreferrer"
-              data-i18n="viewSkill"
-              >查看 SKILL.md</a
-            >
-          </div>
-        </div>
-      </section>
-
-      <section class="controls" aria-label="Filter and registry controls">
-        <div class="controls-row">
-          <label class="search-box">
-            <span class="sr-only" data-i18n="searchLabel">搜索插件</span>
-            <input
-              id="searchInput"
-              type="search"
-              placeholder="搜索插件名称、ID、槽位或权限…"
-              autocomplete="off"
-            />
-          </label>
-          <form class="source-form" id="sourceForm">
-            <input
-              id="registryInput"
-              type="url"
-              placeholder="./registry.json 或自定义 registry.json URL"
-              aria-label="Registry feed URL"
-            />
-            <button type="submit" class="btn-secondary" data-i18n="loadSource">加载源</button>
-            <button type="button" class="btn-ghost" id="resetSource" data-i18n="resetSource">
-              默认源
-            </button>
-          </form>
-        </div>
-
-        <div class="filter-bar">
-          <div class="chip-group" id="slotFilters" role="group" aria-label="Filter by slot"></div>
-          <div class="chip-group" id="trustFilters" role="group" aria-label="Filter by trust"></div>
-        </div>
-
-        <div class="feed-meta" id="feedMeta"></div>
-      </section>
-
-      <section id="statusBanner" class="status-banner" hidden></section>
-
-      <section id="pluginGrid" class="plugin-grid" aria-live="polite"></section>
-    </main>
-
-    <footer class="footer">
-      <div class="container footer-inner">
-        <span>HerLive Plugin Registry · Schema v1 · Apache-2.0</span>
-        <span class="footer-links">
           <a
             href="https://github.com/HerLive/HerLive-Plugins/blob/main/CONTRIBUTING.md"
             target="_blank"
             rel="noopener noreferrer"
-            data-i18n="submitPlugin"
-            >提交社区插件 PR</a
+            data-i18n="submit"
+            >提交插件</a
           >
-          ·
-          <a
-            href="./skills/herlive-plugin-dev/skill-manifest.json"
-            target="_blank"
-            rel="noopener noreferrer"
-            >skill-manifest.json</a
-          >
-        </span>
+          <button id="sourceToggle" aria-expanded="false" aria-controls="sourceForm">
+            <span data-i18n="switchFeed">切换源</span>
+            <svg class="icon" width="13" height="13"><use href="#down" /></svg>
+          </button>
+        </nav>
+        <div class="preferences">
+          <button id="langToggle">EN</button>
+          <button id="themeToggle"></button>
+        </div>
+        <form id="sourceForm" hidden>
+          <label for="registryInput" data-i18n="custom">自定义源</label>
+          <input
+            id="registryInput"
+            type="url"
+            required
+            placeholder="https://example.org/registry.json"
+            autocomplete="off"
+          />
+          <div>
+            <button type="button" id="resetSource" data-i18n="reset">恢复官方源</button>
+            <button class="primary" data-i18n="load">加载源</button>
+          </div>
+        </form>
       </div>
+    </header>
+    <main class="container">
+      <div class="toolbar">
+        <div class="tabs" role="group">
+          <button data-i18n="all" aria-pressed="true">全部</button>
+          <button data-i18n="appearance">外观</button>
+          <button data-i18n="productivity">效率</button>
+          <button data-i18n="devices">设备</button>
+          <button data-i18n="tools">工具</button>
+        </div>
+        <label class="search">
+          <svg class="icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5" />
+          </svg>
+          <input id="searchInput" type="search" autocomplete="off" />
+        </label>
+      </div>
+      <p id="feedInfo" hidden></p>
+      <div id="statusBanner" role="status"></div>
+      <div id="pluginGrid"></div>
+    </main>
+    <footer class="skill">
+      <span>
+        <svg class="icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M7 7l-5 5 5 5m10-10 5 5-5 5M14 3l-4 18" />
+        </svg>
+        <span data-i18n="aiTitle">用 AI 编写插件</span>
+      </span>
+      <button id="copySkillPrompt">
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M9 9h11v12H9zM15 6V3H4v12h2" />
+        </svg>
+        <span data-i18n="copyPrompt">复制 Skill 指令</span>
+      </button>
+      <a id="skill" href="./skills/herlive-plugin-dev/SKILL.md" target="_blank" rel="noopener noreferrer"
+        >SKILL.md ↗</a
+      >
     </footer>
+    <dialog id="drawer" aria-labelledby="pluginName">
+      <div class="heading">
+        <span id="drawerHeading">插件详情</span>
+        <button id="close" autofocus>
+          <svg class="icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M5.5 5.5l13 13M18.5 5.5l-13 13" />
+          </svg>
+        </button>
+      </div>
+      <div id="preview"></div>
+      <h2 id="pluginName"></h2>
+      <p id="description"></p>
+      <div class="byline">
+        <span id="author"></span>
+        <a id="source" target="_blank" rel="noopener noreferrer"></a>
+      </div>
+      <details id="audit">
+        <summary>
+          <svg class="icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 3.25 19.5 6v5.25c0 4.6-3.1 8.1-7.5 9.5-4.4-1.4-7.5-4.9-7.5-9.5V6Z" />
+          </svg>
+          <span id="auditTitle"></span>
+          <svg class="icon" width="15" height="15"><use href="#down" /></svg>
+        </summary>
+        <ul id="permissions"></ul>
+      </details>
+      <div class="fingerprint">SHA-256 <code id="digest"></code></div>
+      <div class="actions">
+        <button id="copyInstall" class="primary" data-i18n="install">复制安装链接</button>
+        <button id="copyCli" data-i18n="cli">复制 CLI 命令</button>
+        <a id="download" data-i18n="download" download>下载 .zip</a>
+      </div>
+    </dialog>
+    <div id="toast" role="status" hidden></div>
+    <dialog id="manual" aria-labelledby="manualLabel">
+      <form method="dialog">
+        <label id="manualLabel" for="copyField" data-i18n="manual"></label>
+        <textarea id="copyField" readonly rows="6"></textarea>
+        <button class="primary" data-i18n="close">关闭</button>
+      </form>
+    </dialog>
 
-    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
-
-    <script type="module" src="./app.js"></script>
+    <!-- Gallery and drawer share the same paint servers at different preview sizes. -->
+    <svg class="library" width="0" height="0" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></symbol>
+        <filter id="shadow" x="-80%" y="-80%" width="260%" height="290%">
+          <feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="#1c2434" flood-opacity=".19" />
+          <feDropShadow dx="0" dy="1" stdDeviation=".8" flood-opacity=".12" />
+        </filter>
+        <linearGradient id="glass" x2=".8" y2="1">
+          <stop stop-color="#fff" />
+          <stop offset=".5" stop-color="#ffffffbe" />
+          <stop offset="1" stop-color="#f7fafe8c" />
+        </linearGradient>
+        <radialGradient id="metal" cx=".36" cy=".24" r=".8">
+          <stop stop-color="#fff" />
+          <stop offset=".5" stop-color="#eac695" />
+          <stop offset="1" stop-color="#856040" />
+        </radialGradient>
+        <g id="swatch" filter="url(#shadow)">
+          <rect x="-18" y="-81" width="36" height="90" rx="6" fill="var(--paper)" stroke="#ffffff82" />
+          <rect x="-15" y="-78" width="30" height="19" rx="2" fill="var(--first)" />
+          <rect x="-15" y="-58" width="30" height="19" fill="var(--second)" />
+          <rect x="-15" y="-38" width="30" height="19" fill="var(--third)" />
+          <circle r="4" fill="#0002" />
+          <circle r="3" fill="url(#metal)" />
+          <circle r="1.2" fill="#644c3690" />
+        </g>
+        <g id="amber" transform="translate(120 93)">
+          <use href="#swatch" transform="rotate(-45)" class="umber" />
+          <use href="#swatch" transform="rotate(-15)" class="ochre" />
+          <use href="#swatch" transform="rotate(15)" class="sand" />
+          <use href="#swatch" transform="rotate(45)" class="ivory" />
+        </g>
+        <radialGradient id="mint" cx=".36" cy=".24" r=".8">
+          <stop stop-color="var(--mint-light)" />
+          <stop offset=".5" stop-color="var(--mint-mid)" />
+          <stop offset="1" stop-color="var(--mint-deep)" />
+        </radialGradient>
+        <linearGradient id="sweep" x2=".8" y2="1">
+          <stop stop-color="#36857200" />
+          <stop offset=".5" stop-color="#42957f" />
+          <stop offset="1" stop-color="#90d2c1" />
+        </linearGradient>
+        <g id="point">
+          <circle r="5" fill="#256451" opacity=".15" />
+          <circle r="2.8" fill="white" />
+          <circle r="1.9" fill="#387c6b" />
+        </g>
+        <g id="radar">
+          <g transform="translate(120 60)" fill="none" stroke="currentColor" stroke-width=".8">
+            <circle r="67" opacity=".14" />
+            <circle r="51" opacity=".22" />
+            <circle r="43" fill="url(#mint)" opacity=".92" stroke="none" filter="url(#shadow)" />
+            <circle r="42" stroke-width="2" stroke-dasharray="1 3.39823" opacity=".45" />
+            <circle r="41" stroke-width="4" stroke-dasharray="1 20.46755" opacity=".45" />
+            <circle r="43" opacity=".45" />
+            <circle r="34" opacity=".4" />
+            <circle r="23" opacity=".4" />
+            <circle r="12" opacity=".4" />
+            <path d="M-43 0h86M0-43v86" opacity=".28" />
+          </g>
+          <path d="M120 60V18A42 42 0 0 1 161 50Z" fill="url(#sweep)" />
+          <path d="M120 60 161 50" stroke="#fff" stroke-width="1.4" />
+          <use href="#point" x="100" y="76" />
+          <use href="#point" transform="translate(141 48) scale(1.5)" />
+          <use href="#point" x="111" y="42" />
+          <use href="#point" x="148" y="69" />
+          <circle cx="120" cy="60" r="3" fill="white" />
+        </g>
+        <linearGradient id="sky" x2=".8" y2="1">
+          <stop stop-color="#96b4ce" />
+          <stop offset=".5" stop-color="#dce6ea" />
+          <stop offset="1" stop-color="#e0d0c4" />
+        </linearGradient>
+        <clipPath id="screen"><rect x="82" y="44" width="99" height="54" rx="4" /></clipPath>
+        <path
+          id="pointer"
+          d="M4 3.5C3.3 4.2 3.6 5.8 4 7.5l2.5 9.7c1.1 4.3 4.1 5.7 5.5 1.5 1-3 2.4-4 5.6-4.1 4.7-.1 5.4-3 1.7-5.4C16 7.1 11.6 5.1 7.1 3.6 5.6 3.1 4.6 3 4 3.5Z"
+        />
+        <g id="remote">
+          <g filter="url(#shadow)">
+            <rect x="54" y="17" width="106" height="67" rx="6" fill="url(#glass)" />
+            <rect x="59" y="27" width="96" height="52" rx="3" fill="#7197b5" opacity=".42" />
+            <path
+              d="M62 22h.01M67 22h.01M72 22h.01"
+              stroke="#728ba1"
+              stroke-width="2.8"
+              stroke-linecap="round"
+            />
+          </g>
+          <g filter="url(#shadow)">
+            <rect x="78" y="33" width="107" height="69" rx="7" fill="url(#glass)" />
+            <path
+              d="M86 39h.01M91 39h.01M96 39h.01"
+              stroke="#718ba8"
+              stroke-width="2.8"
+              stroke-linecap="round"
+            />
+            <g clip-path="url(#screen)">
+              <rect x="82" y="44" width="99" height="54" fill="url(#sky)" />
+              <circle cx="151" cy="60" r="8" fill="#fff9e9" opacity=".93" />
+              <path d="M80 68Q98 54 124 71T184 64V100H80" fill="#a4bed1" />
+              <path d="M80 86Q101 95 140 73T190 70V100H80" fill="#769bb6" />
+              <path d="M80 73Q92 68 129 85T190 77V101H80" fill="#4f7496" />
+            </g>
+          </g>
+          <use
+            href="#pointer"
+            transform="translate(157 79) scale(.94)"
+            fill="#2e4358"
+            stroke="white"
+            stroke-width="1.5"
+          />
+        </g>
+        <radialGradient id="mist" cx=".36" cy=".24" r=".8">
+          <stop stop-color="#fffffff0" />
+          <stop offset=".25" stop-color="#eae8fa" />
+          <stop offset=".5" stop-color="#b1a9cd" />
+          <stop offset=".75" stop-color="#857ba8" />
+          <stop offset="1" stop-color="#e9e6fa" />
+        </radialGradient>
+        <g id="cursor">
+          <circle cx="120" cy="60" r="50" fill="none" stroke="currentColor" opacity=".2" />
+          <circle cx="120" cy="60" r="40" fill="url(#mist)" opacity=".32" />
+          <g transform="translate(73 17) scale(3.75)" filter="url(#shadow)">
+            <use href="#pointer" fill="url(#mist)" stroke="#ffffffc0" stroke-width=".5" />
+            <path
+              d="M4.6 5.9Q4 3.1 8 4.8L16.3 9"
+              stroke="white"
+              opacity=".82"
+              stroke-width=".65"
+              stroke-linecap="round"
+              fill="none"
+            />
+          </g>
+        </g>
+        <linearGradient id="rose" x2=".8" y2="1">
+          <stop stop-color="#c9a399" />
+          <stop offset="1" stop-color="#956e66" />
+        </linearGradient>
+        <g id="messages" stroke-linecap="round">
+          <g filter="url(#shadow)">
+            <rect x="51" y="21" width="112" height="43" rx="12" fill="url(#glass)" />
+            <path d="M66 37h53M66 46h76" stroke="#8c7067" stroke-width="3" opacity=".6" />
+          </g>
+          <g filter="url(#shadow)">
+            <rect x="82" y="54" width="109" height="43" rx="12" fill="url(#rose)" />
+            <path d="M97 69h68M97 79h45" stroke="white" stroke-width="3" opacity=".82" />
+          </g>
+        </g>
+        <g id="layers" filter="url(#shadow)" stroke="#ffffffaf" stroke-linejoin="round">
+          <path id="facet" d="M120 14 180 41 120 68 60 41Z" fill="currentColor" />
+          <use href="#facet" y="36" opacity=".88" />
+          <use href="#facet" y="18" opacity=".55" />
+          <path d="M120 14 180 41 120 68 60 41Z" fill="url(#glass)" />
+          <path d="M60 41v36l60 27V68Z" fill="white" opacity=".23" />
+          <path d="M180 41v36l-60 27V68Z" fill="currentColor" opacity=".32" />
+        </g>
+      </defs>
+    </svg>
   </body>
 </html>

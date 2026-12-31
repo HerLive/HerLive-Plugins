@@ -31,14 +31,14 @@ All tables enforce strict keys (`extra = "forbid"`). All wire/disk identifiers a
 
 ---
 
-## 2. All 19 Permissions
+## 2. All 20 Permissions
 
 | Category | Exact Permission IDs |
 | --- | --- |
 | **Context Read** | `context:meta`, `context:transcript`, `context:notes`, `context:history`, `context:screen`, `context:debug_surface` |
 | **Slots** | `surface:provide`, `provider:register`, `skin:provide`, `personalization:inject`, `tool:register` |
 | **Session & Hooks** | `session:inject_event`, `hook:lifecycle`, `hook:tool_gate`, `hook:observe` |
-| **Workspace UI** | `ui:header_action`, `ui:sidebar`, `ui:modal` |
+| **Workspace UI** | `ui:header_action`, `ui:sidebar`, `ui:modal`, `ui:stage` |
 | **Network** | `network:outbound` |
 
 ### Mandatory Permission Coupling
@@ -51,7 +51,7 @@ All tables enforce strict keys (`extra = "forbid"`). All wire/disk identifiers a
 - `contributes.hooks.lifecycle` -> requires `hook:lifecycle` **and** `[contributes.runtime]`
 - `contributes.hooks.tool_gate` -> requires `hook:tool_gate` **and** `[contributes.runtime]`
 - `contributes.hooks.observe` -> requires `hook:observe` **and** `[contributes.runtime]`
-- `contributes.ui_actions` -> requires `ui:header_action`, plus `ui:sidebar` for `mode = "sidebar"` and `ui:modal` for `mode = "modal"`
+- `contributes.ui_actions` -> requires `ui:header_action`, plus `ui:sidebar` for `mode = "sidebar"`, `ui:modal` for `mode = "modal"`, and `ui:stage` for `mode = "stage"`
 
 ---
 
@@ -117,7 +117,7 @@ Gate decisions: `"allow" | "deny" | "require_approval"` with **Deny-Overrides** 
 | `label` | `str` | Non-empty, max `48` chars |
 | `title` | `str` (defaults to `label`) | Max `80` chars |
 | `icon_path` | `str \| null` | Optional SVG path `d` attribute, max `512` chars, regex `^[MmLlHhVvCcSsQqTtAaZz0-9.,\s+-]+$` |
-| `mode` | `"sidebar" \| "modal"` (`"sidebar"`) | Requires `ui:sidebar` or `ui:modal` respectively |
+| `mode` | `"sidebar" \| "modal" \| "stage"` (`"sidebar"`) | Requires `ui:sidebar`, `ui:modal`, or `ui:stage` respectively |
 | `renderer` | `"declarative" \| "iframe"` (`"declarative"`) | `iframe` requires `entry` |
 | `entry` | `str \| null` | Safe relative POSIX path under `ui/` ending in `.html` or `.htm` |
 | `default_badge` | `str` (`""`) | Max `16` chars |
@@ -164,7 +164,7 @@ Every message is a single UTF-8 JSON object terminated by `\n`. Workers MUST flu
 
 | Method | Params | Required Permission |
 | --- | --- | --- |
-| `ui.update_panel` | `PluginPanelState` (`action_id`, `title`, `badge`, `blocks`, `updated_at_ms`) | `ui:header_action` + (`ui:sidebar` or `ui:modal`) |
+| `ui.update_panel` | `PluginPanelState` (`action_id`, `title`, `badge`, `blocks`, `updated_at_ms`) | `ui:header_action` + (`ui:sidebar`, `ui:modal`, or `ui:stage`) |
 | `session.external_event` | `{"event_id"?: str, "event_type"?: str, "content": str (<=2000 chars), "wake_policy": "idle_only"\|"next_turn"\|"urgent"}` | `session:inject_event` |
 | `context.read` | `{"scope": "context:meta"\|..., "params"?: {...}}` | Declared `context:*` permission |
 
