@@ -1,7 +1,7 @@
 schema_version = 1
 id = "herlive.safety-guard"
 name = "Safety Guard"
-version = "1.0.1"
+version = "1.0.2"
 description = "Sub-80ms Deny-Overrides execution gate that blocks destructive commands and hotkeys, guards sensitive finance/production windows, and records a live audit trail."
 author = "HerLive Team"
 readme = "README.md"

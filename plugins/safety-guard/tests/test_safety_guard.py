@@ -130,7 +130,7 @@ def test_manifest_contract_and_permissions() -> None:
     assert manifest["schema_version"] == 1
     assert manifest["id"] == "herlive.safety-guard"
     assert manifest["name"] == "Safety Guard"
-    assert manifest["version"] == "1.0.1"
+    assert manifest["version"] == "1.0.2"
     assert manifest["i18n"]["zh-CN"]["name"] == "操作安全保护"
     assert manifest["contributes"]["ui_actions"][0]["label"] == "Safety"
     assert manifest["contributes"]["ui_actions"][0]["title"] == "Safety Guard"

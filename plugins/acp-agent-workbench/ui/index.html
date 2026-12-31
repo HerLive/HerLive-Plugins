@@ -968,36 +968,29 @@
               <mask id="edge"><path fill="url(#fade)" d="M0 0h158v82H0z" /></mask>
             </defs>
             <path d="M0 0h158v82H0z" fill="url(#grid)" mask="url(#edge)" />
-            <g stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-              <rect
-                x="48"
-                y="15"
-                width="50"
-                height="41"
-                rx="7"
-                transform="rotate(-9 73 35)"
-                fill="var(--wash)"
-                opacity=".7"
-              />
-              <path d="M88 45H103V30Q103 26 107 26H113M103 45V57Q103 61 107 61H113" />
+            <g stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M79 34v10M48 53v-5q0-4 4-4h54q4 0 4 4v5M79 44v9" />
               <g fill="var(--stage-base)">
-                <rect x="38" y="24" width="55" height="42" rx="8" />
-                <circle cx="103" cy="45" r="3" />
-                <rect x="112" y="19" width="14" height="14" rx="4" />
-                <rect x="112" y="54" width="14" height="14" rx="4" />
+                <rect x="57" y="13" width="44" height="21" rx="6" />
+                <circle cx="79" cy="44" r="2.6" />
+                <rect x="34" y="52" width="28" height="20" rx="5.5" />
+                <rect x="65" y="52" width="28" height="20" rx="5.5" />
+                <rect x="96" y="52" width="28" height="20" rx="5.5" />
               </g>
-              <path d="M117 26h4m-2 -2v4M116 61l2 2 4-4" />
               <rect
-                x="42"
-                y="28"
-                width="47"
-                height="34"
-                rx="5"
+                x="60"
+                y="16"
+                width="38"
+                height="15"
+                rx="4"
                 fill="currentColor"
-                opacity=".11"
+                opacity=".1"
                 stroke="none"
               />
-              <path d="M52 38l7 6-7 6m13 0h10" stroke-width="3" />
+              <path d="M69 23.5h20" stroke-width="2.2" />
+              <path d="M43 60h10M43 64h6" />
+              <path d="M82.5 62a3.5 3.5 0 1 1-3.5-3.5" />
+              <path d="M106.5 62l2.3 2.3 4.2-4.4" />
             </g>
           </svg>
           <h1 id="welcome"></h1>
@@ -1041,6 +1034,8 @@
         trash: "M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7",
         folder: "M3 5h7l2 3h9v11H3z",
         edit: "M4 16L17 3l4 4L8 20l-5 1zM14 6l4 4",
+        agent:
+          "M10.5 3.5h3a2 2 0 0 1 2 2v1.75a2 2 0 0 1-2 2h-3a2 2 0 0 1-2-2V5.5a2 2 0 0 1 2-2ZM12 9.25V12.5M6.75 15.25V14a1.5 1.5 0 0 1 1.5-1.5h7.5a1.5 1.5 0 0 1 1.5 1.5v1.25M5.25 15.25h3a1.75 1.75 0 0 1 1.75 1.75v1.75a1.75 1.75 0 0 1-1.75 1.75h-3A1.75 1.75 0 0 1 3.5 18.75V17a1.75 1.75 0 0 1 1.75-1.75ZM15.75 15.25h3A1.75 1.75 0 0 1 20.5 17v1.75a1.75 1.75 0 0 1-1.75 1.75h-3A1.75 1.75 0 0 1 14 18.75V17a1.75 1.75 0 0 1 1.75-1.75Z",
         execute: "M5 6l6 6-6 6M13 18h6",
         search: "M16 16l5 5M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0",
         read: "M6 3h8l5 5v13H6zM14 3v6h5M9 13h7M9 17h5",
@@ -1396,7 +1391,7 @@
           label(glyph, h?.available ? t("Available", "可用") : t("Not detected", "未检测到"));
           return glyph;
         }
-        const glyph = icon("execute", h?.available ? "" : "muted");
+        const glyph = icon("agent", h?.available ? "" : "muted");
         label(glyph, h?.available ? t("Available", "可用") : t("Not detected", "未检测到"));
         return glyph;
       }
@@ -1634,7 +1629,7 @@
         const author = el(
           "div",
           "row author",
-          el("span", "mark", icon("execute")),
+          el("span", "mark", icon("agent")),
           current()?.label || t("Agent", "编程代理"),
         );
         if (msg.ts_ms)

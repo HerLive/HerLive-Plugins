@@ -567,7 +567,7 @@ def test_manifest_schema_and_contract() -> None:
     assert data["schema_version"] == 1
     assert data["id"] == "herlive.acp-agent-workbench"
     assert data["name"] == "Background Agents"
-    assert data["version"] == "1.0.1"
+    assert data["version"] == "1.0.2"
     assert data["author"] == "HerLive Team"
     assert data["readme"] == "README.md"
     assert data["min_core_protocol"] == 1
