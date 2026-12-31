@@ -35,7 +35,9 @@ SVG_PATH_RE = re.compile(r"^[MmLlHhVvCcSsQqTtAaZz0-9.,\s+-]+$")
 SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 MAX_ARTWORK_SVG_BYTES = 64 * 1024
 MAX_ARTWORK_RASTER_BYTES = 256 * 1024
+MAX_PLUGIN_README_BYTES = 64 * 1024
 ARTWORK_ALLOWED_EXTS = (".svg", ".png", ".webp")
+README_ASSET_IMG_RE = re.compile(r"!\[[^\]]*\]\((?:\./)?assets/([^)\s]+)(?:\s[^)]*)?\)")
 SVG_FORBIDDEN_TAG_RE = re.compile(
     r"<\s*(?:script|foreignobject|iframe|object|embed|audio|video|animate|set|handler)\b",
     re.IGNORECASE,
@@ -184,7 +186,7 @@ def _check_safe_rel_path(
         return None
     clean = raw_path.strip()
     rel = PurePosixPath(clean)
-    if rel.is_absolute() or ".." in rel.parts or "\\" in clean:
+    if rel.is_absolute() or ".." in rel.parts or "\\" in clean or "\x00" in clean:
         errors.append(f"{label} must be a safe relative path: {raw_path!r}")
         return None
     root = plugin_root.resolve()
@@ -413,7 +415,57 @@ def _validate_artwork(root: Path, artwork: Any, errors: list[str]) -> None:
             errors.append(f"artwork.{color_key} must be a hex color (#rgb/#rrggbb)")
 
 
-def _validate_i18n(i18n: Any, errors: list[str]) -> None:
+def _validate_readme_file(root: Path, raw_path: Any, *, label: str, errors: list[str]) -> None:
+    checked = _check_safe_rel_path(root, raw_path, label=label, errors=errors)
+    if not isinstance(raw_path, str) or not raw_path.strip():
+        return
+    clean = raw_path.strip()
+    parts = PurePosixPath(clean).parts
+    if (
+        not parts
+        or not clean.lower().endswith(".md")
+        or (len(parts) > 1 and parts[0] != "docs")
+    ):
+        errors.append(
+            f"{label} must be a top-level .md file or a relative .md file under 'docs/'"
+        )
+        return
+    if checked is None:
+        return
+    if not checked.is_file():
+        errors.append(f"{label} file not found: {raw_path!r}")
+        return
+    try:
+        raw = checked.read_bytes()
+    except OSError as exc:
+        errors.append(f"{label} could not be read: {exc}")
+        return
+    if len(raw) > MAX_PLUGIN_README_BYTES:
+        errors.append(f"{label} exceeds {MAX_PLUGIN_README_BYTES} byte limit")
+        return
+    try:
+        text = raw.decode("utf-8", errors="strict")
+    except UnicodeDecodeError:
+        errors.append(f"{label} must be valid UTF-8")
+        return
+    seen_assets: set[str] = set()
+    for match in README_ASSET_IMG_RE.finditer(text):
+        sub_path = match.group(1)
+        if sub_path in seen_assets:
+            continue
+        seen_assets.add(sub_path)
+        asset_rel = f"assets/{sub_path}"
+        asset_label = f"{label} image {asset_rel!r}"
+        asset_checked = _check_safe_rel_path(root, asset_rel, label=asset_label, errors=errors)
+        if asset_checked is None:
+            continue
+        if not asset_checked.is_file():
+            errors.append(f"{asset_label} file not found")
+            continue
+        _validate_artwork_file(asset_checked, asset_label, errors)
+
+
+def _validate_i18n(root: Path, i18n: Any, errors: list[str]) -> None:
     if not isinstance(i18n, dict):
         errors.append("[i18n] must be a table keyed by BCP-47 locale tags")
         return
@@ -430,7 +482,9 @@ def _validate_i18n(i18n: Any, errors: list[str]) -> None:
             continue
         _check_extra_keys(
             table,
-            frozenset({"name", "description", "skins", "surfaces", "settings", "ui_actions"}),
+            frozenset(
+                {"name", "description", "readme", "skins", "surfaces", "settings", "ui_actions"}
+            ),
             label,
             errors,
         )
@@ -438,6 +492,8 @@ def _validate_i18n(i18n: Any, errors: list[str]) -> None:
             val = table.get(text_key)
             if val is not None and not isinstance(val, str):
                 errors.append(f"{label}.{text_key} must be a string")
+        if table.get("readme") is not None:
+            _validate_readme_file(root, table["readme"], label=f"{label}.readme", errors=errors)
         for map_key in ("skins", "surfaces"):
             slot_map = table.get(map_key)
             if slot_map is None:
@@ -525,6 +581,7 @@ def validate_plugin(plugin_dir: Path) -> tuple[dict[str, Any] | None, list[str]]
                 "version",
                 "description",
                 "author",
+                "readme",
                 "min_core_protocol",
                 "permissions",
                 "artwork",
@@ -565,11 +622,14 @@ def validate_plugin(plugin_dir: Path) -> tuple[dict[str, Any] | None, list[str]]
             else:
                 perms.add(perm)
 
+    if data.get("readme") is not None:
+        _validate_readme_file(root, data["readme"], label="readme", errors=errors)
+
     if "artwork" in data:
         _validate_artwork(root, data["artwork"], errors)
 
     if "i18n" in data:
-        _validate_i18n(data["i18n"], errors)
+        _validate_i18n(root, data["i18n"], errors)
 
     if "settings" in data:
         _validate_settings(data["settings"], errors)
@@ -1111,6 +1171,8 @@ def emit_registry_entry(
     sha256: str | None = None,
     cover_url: str | None = None,
     cover_dark_url: str | None = None,
+    readme_url: str | None = None,
+    i18n_readme_urls: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     if trust not in ("official", "verified"):
         raise ValueError("Registry trust tier must be 'official' or 'verified'")
@@ -1131,9 +1193,11 @@ def emit_registry_entry(
         "min_core_protocol": int(manifest.get("min_core_protocol", 1)),
         "homepage": homepage or source_url,
     }
+    if readme_url and readme_url.strip():
+        entry["readme_url"] = readme_url.strip()
     raw_i18n = manifest.get("i18n")
+    i18n_summary: dict[str, dict[str, str]] = {}
     if isinstance(raw_i18n, dict):
-        i18n_summary: dict[str, dict[str, str]] = {}
         for loc, table in raw_i18n.items():
             if not isinstance(loc, str) or not isinstance(table, dict):
                 continue
@@ -1144,8 +1208,13 @@ def emit_registry_entry(
                 item["description"] = str(table["description"]).strip()
             if item:
                 i18n_summary[loc] = item
-        if i18n_summary:
-            entry["i18n"] = i18n_summary
+    if i18n_readme_urls:
+        for loc, raw_url in i18n_readme_urls.items():
+            clean_url = str(raw_url or "").strip()
+            if clean_url:
+                i18n_summary.setdefault(loc, {})["readme_url"] = clean_url
+    if i18n_summary:
+        entry["i18n"] = i18n_summary
     raw_art = manifest.get("artwork")
     if isinstance(raw_art, dict) or cover_url or cover_dark_url:
         tone = str(raw_art.get("tone") or "").strip() if isinstance(raw_art, dict) else ""
@@ -1193,6 +1262,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--archive-url", default=None, help="Optional release archive HTTPS URL.")
     parser.add_argument("--sha256", default=None, help="Optional lowercase SHA-256 digest.")
+    parser.add_argument("--readme-url", default=None, help="Optional HTTPS README Markdown URL.")
     args = parser.parse_args(argv)
 
     manifest, errors = validate_plugin(args.plugin_dir)
@@ -1218,6 +1288,7 @@ def main(argv: list[str] | None = None) -> int:
                 trust=args.trust,
                 archive_url=args.archive_url,
                 sha256=args.sha256,
+                readme_url=args.readme_url,
             )
         except ValueError as exc:
             print(f"FAIL: {exc}", file=sys.stderr)

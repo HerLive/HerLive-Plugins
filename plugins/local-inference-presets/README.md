@@ -1,24 +1,31 @@
-# Local & Edge Model Presets (`herlive.local-inference-presets`)
+# Local & Edge Model Presets
 
-Official zero-code HerLive **Provider** plugin contributing 6 ready-to-use `TalkerCompat` presets for local runtimes and fast inference clouds.
+A zero-code provider preset pack that adds 6 pre-configured local and edge model endpoints directly into **Settings -> Models**, so you can connect local runtimes or fast inference clouds in seconds.
+
+![Local & Edge Model Presets inside Settings -> Models](assets/preview-settings.webp)
+
+## Key Capabilities
+
+- **One-click endpoint setup**: Pre-fills the OpenAI-compatible base URL, starter model ID, `131,072`-token default context window, and provider compatibility flags for each backend.
+- **Private local inference**: Connect directly to **Ollama**, **LM Studio**, **Apple Silicon MLX-LM**, or **llama.cpp Server** on your own machine with no API key required.
+- **Fast cloud alternatives**: Includes ready-to-use presets for **SiliconFlow** and **Groq Cloud** when you want low-latency remote inference.
+- **Live model listing**: Click **Fetch Models** in **Settings -> Models** to pull installed or hosted model IDs directly from the server, or type any model name manually.
+- **Zero background overhead**: Declarative configuration only—runs no background process.
 
 ## Included Presets
 
-| Preset ID | Display Label | Endpoint | Starter Model | API Key | Key Dialect Flags |
-| --- | --- | --- | --- | --- | --- |
-| `ollama` | Ollama (Local) | `http://127.0.0.1:11434/v1` | `qwen3:8b` | Optional | `parse_think_tags = true`, `supports_webp = false` |
-| `lm_studio` | LM Studio (Local) | `http://127.0.0.1:1234/v1` | `qwen3-vl-8b-instruct` | Optional | `supports_stream_usage = true`, `parse_think_tags = true`, `supports_webp = false` |
-| `mlx_lm` | Apple Silicon MLX-LM | `http://127.0.0.1:8080/v1` | `mlx-community/Qwen3-8B-4bit` | Optional | `parse_think_tags = true`, `supports_webp = false` |
-| `llama_cpp` | llama.cpp Server | `http://127.0.0.1:8081/v1` | `local-model` | Optional | `supports_stream_usage = true`, `parse_think_tags = true`, `supports_webp = false` |
-| `siliconflow` | SiliconFlow | `https://api.siliconflow.cn/v1` | `Qwen/Qwen2.5-VL-72B-Instruct` | Required | `thinking_wire = "thinking_object"`, `supports_parallel_tool_calls = true` |
-| `groq` | Groq Cloud | `https://api.groq.com/openai/v1` | `meta-llama/llama-4-scout-17b-16e-instruct` | Required | `supports_stream_usage = true`, `supports_webp = false` |
+| Provider | Base URL | Starter Model | API Key |
+| --- | --- | --- | --- |
+| **Ollama (Local)** | `http://127.0.0.1:11434/v1` | `qwen3:8b` | Optional |
+| **LM Studio (Local)** | `http://127.0.0.1:1234/v1` | `qwen3-vl-8b-instruct` | Optional |
+| **Apple Silicon MLX-LM** | `http://127.0.0.1:8080/v1` | `mlx-community/Qwen3-8B-4bit` | Optional |
+| **llama.cpp Server** | `http://127.0.0.1:8081/v1` | `local-model` | Optional |
+| **SiliconFlow** | `https://api.siliconflow.cn/v1` | `Qwen/Qwen2.5-VL-72B-Instruct` | Required |
+| **Groq Cloud** | `https://api.groq.com/openai/v1` | `meta-llama/llama-4-scout-17b-16e-instruct` | Required |
 
-All presets use `openai_chat`, default to a `131,072`-token context window, and let you fetch live models from `/models` or enter any model ID freely in **Settings -> Models**.
+## Quick Start & Tips
 
-## Validate & Install
-
-```sh
-python3 skills/herlive-plugin-dev/scripts/verify_plugin.py plugins/local-inference-presets
-```
-
-Install from **Settings -> Plugins -> Discover** or copy `plugins/local-inference-presets` into `<DataDir>/plugins/herlive.local-inference-presets/`, enable the plugin, and pick any preset in **Settings -> Models**.
+1. Install and enable **Local & Edge Model Presets** in **Settings -> Plugins**.
+2. Open **Settings -> Models -> Add Provider** and pick any of the 6 presets from the provider template dropdown.
+3. For local servers (Ollama, LM Studio, MLX-LM, llama.cpp), start your local runtime first and leave **API Key** blank; for SiliconFlow or Groq Cloud, paste your API key.
+4. Click **Fetch Models** to verify connectivity and select a vision-capable model if you use live screen collaboration.

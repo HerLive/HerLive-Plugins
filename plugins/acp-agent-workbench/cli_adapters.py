@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import re
 import shlex
 import shutil
 from collections import deque
@@ -27,6 +28,8 @@ from acp_client import (
 HARNESS_ORDER: tuple[str, ...] = ("claude", "codex", "gemini", "opencode", "custom_acp")
 AUTO_HARNESS_PRIORITY: tuple[str, ...] = ("custom_acp", "opencode", "claude", "codex", "gemini")
 ACP_HARNESSES: frozenset[str] = frozenset({"opencode", "custom_acp"})
+RESUMABLE_CLI_HARNESSES: frozenset[str] = frozenset({"claude", "codex"})
+_SAFE_SESSION_ID_RE = re.compile(r"^[A-Za-z0-9._:-]{1,128}$")
 
 HARNESS_SPECS: dict[str, dict[str, str]] = {
     "claude": {
@@ -180,14 +183,43 @@ def resolve_harness(
     return "claude", harness_protocol("claude")
 
 
+def normalize_session_id(raw: Any) -> str:
+    """Return a validated upstream CLI session/thread ID or empty string if invalid."""
+    if not isinstance(raw, str):
+        return ""
+    clean = raw.strip()
+    if not clean or clean.startswith("-") or clean in (".", ".."):
+        return ""
+    if not _SAFE_SESSION_ID_RE.match(clean):
+        return ""
+    return clean
+
+
+def _extract_session_id(obj: dict[str, Any], *keys: str) -> str:
+    for key in keys:
+        sid = normalize_session_id(obj.get(key))
+        if sid:
+            return sid
+    return ""
+
+
 def build_harness_argv(
     harness_id: str,
     prompt: str = "",
     *,
     custom_acp_command: str = "",
+    resume_session_id: str | None = None,
     path: str | None = None,
 ) -> list[str]:
     """Build subprocess argv for an ACP or CLI coding-agent harness."""
+    resume_id = (resume_session_id or "").strip()
+    if resume_id and (
+        resume_id.startswith("-")
+        or resume_id in (".", "..")
+        or not _SAFE_SESSION_ID_RE.match(resume_id)
+    ):
+        raise ValueError(f"Invalid or unsafe resume_session_id: {resume_id!r}")
+
     if harness_id == "custom_acp":
         cmd = effective_custom_acp_command(custom_acp_command)
         if not cmd:
@@ -213,6 +245,18 @@ def build_harness_argv(
     if harness_id == "opencode":
         return [resolved, "acp"]
     if harness_id == "claude":
+        if resume_id:
+            return [
+                resolved,
+                "--resume",
+                resume_id,
+                "-p",
+                prompt,
+                "--output-format",
+                "stream-json",
+                "--verbose",
+                "--include-partial-messages",
+            ]
         return [
             resolved,
             "-p",
@@ -223,6 +267,16 @@ def build_harness_argv(
             "--include-partial-messages",
         ]
     if harness_id == "codex":
+        if resume_id:
+            return [
+                resolved,
+                "exec",
+                "resume",
+                "--json",
+                "--skip-git-repo-check",
+                resume_id,
+                prompt,
+            ]
         return [resolved, "exec", "--json", "--skip-git-repo-check", prompt]
     if harness_id == "gemini":
         return [resolved, "--output-format", "stream-json", "-p", prompt]
@@ -253,6 +307,7 @@ class ClaudeStreamParser:
         self._saw_text_delta = False
         self._saw_thought_delta = False
         self._seq = 0
+        self._emitted_session_id = ""
 
     def _next_id(self) -> str:
         self._seq += 1
@@ -260,10 +315,16 @@ class ClaudeStreamParser:
 
     def feed(self, obj: dict[str, Any]) -> list[dict[str, Any]]:
         events: list[dict[str, Any]] = []
+        sid = _extract_session_id(obj, "session_id")
+        if sid and sid != self._emitted_session_id:
+            self._emitted_session_id = sid
+            events.append({"kind": "session_id", "session_id": sid})
+
         etype = str(obj.get("type") or "")
 
         if etype == "stream_event" and isinstance(obj.get("event"), dict):
-            return self.feed(obj["event"])
+            events.extend(self.feed(obj["event"]))
+            return events
 
         if etype == "message_start":
             self._saw_text_delta = False
@@ -431,6 +492,7 @@ class CodexStreamParser:
     def __init__(self) -> None:
         self._seq = 0
         self._seen_text_by_item: dict[str, str] = {}
+        self._emitted_session_id = ""
 
     def _next_id(self) -> str:
         self._seq += 1
@@ -556,21 +618,29 @@ class CodexStreamParser:
         return []
 
     def feed(self, obj: dict[str, Any]) -> list[dict[str, Any]]:
+        events: list[dict[str, Any]] = []
+        sid = _extract_session_id(obj, "thread_id", "session_id", "conversation_id")
+        if sid and sid != self._emitted_session_id:
+            self._emitted_session_id = sid
+            events.append({"kind": "session_id", "session_id": sid})
+
         etype = str(obj.get("type") or "")
 
         if etype in ("item.started", "item.updated", "item.completed"):
             item = obj.get("item")
             if isinstance(item, dict):
                 phase = etype.split(".", 1)[1]
-                return self._parse_item(phase, item)
-            return []
+                events.extend(self._parse_item(phase, item))
+            return events
 
         if etype in ("agent_message", "reasoning", "command_execution", "file_change"):
             phase = "started" if str(obj.get("status") or "") == "in_progress" else "completed"
-            return self._parse_item(phase, obj)
+            events.extend(self._parse_item(phase, obj))
+            return events
 
         if etype == "turn.completed":
-            return [{"kind": "result", "text": "", "is_error": False}]
+            events.append({"kind": "result", "text": "", "is_error": False})
+            return events
 
         if etype in ("turn.failed", "error"):
             err = obj.get("error")
@@ -579,9 +649,10 @@ class CodexStreamParser:
                 if isinstance(err, dict)
                 else str(obj.get("message") or err or "Codex execution failed")
             )
-            return [{"kind": "error", "message": msg}]
+            events.append({"kind": "error", "message": msg})
+            return events
 
-        return []
+        return events
 
 
 class GeminiStreamParser:
@@ -589,24 +660,35 @@ class GeminiStreamParser:
 
     def __init__(self) -> None:
         self._seq = 0
+        self._emitted_session_id = ""
 
     def _next_id(self) -> str:
         self._seq += 1
         return f"gemini-tc-{self._seq}"
 
     def feed(self, obj: dict[str, Any]) -> list[dict[str, Any]]:
+        events: list[dict[str, Any]] = []
+        sid = _extract_session_id(obj, "session_id")
+        if sid and sid != self._emitted_session_id:
+            self._emitted_session_id = sid
+            events.append({"kind": "session_id", "session_id": sid})
+
         etype = str(obj.get("type") or "")
 
         if etype == "message":
             role = str(obj.get("role") or "assistant").lower()
             if role == "user":
-                return []
+                return events
             text = extract_text_content(obj.get("content") or obj.get("text"))
-            return [{"kind": "message_chunk", "text": text}] if text else []
+            if text:
+                events.append({"kind": "message_chunk", "text": text})
+            return events
 
         if etype in ("thought", "thinking"):
             text = extract_text_content(obj.get("content") or obj.get("text"))
-            return [{"kind": "thought_chunk", "text": text}] if text else []
+            if text:
+                events.append({"kind": "thought_chunk", "text": text})
+            return events
 
         if etype == "tool_use":
             name = str(obj.get("tool_name") or obj.get("name") or "Tool")
@@ -614,7 +696,7 @@ class GeminiStreamParser:
             raw_args = obj.get("parameters")
             if raw_args is None:
                 raw_args = obj.get("args") or obj.get("input")
-            return [
+            events.append(
                 {
                     "kind": "tool_call",
                     "tool_call": {
@@ -627,7 +709,8 @@ class GeminiStreamParser:
                         "diff": "",
                     },
                 }
-            ]
+            )
+            return events
 
         if etype == "tool_result":
             call_id = str(obj.get("tool_id") or obj.get("id") or "")
@@ -636,7 +719,7 @@ class GeminiStreamParser:
             output = extract_text_content(
                 obj.get("output") or obj.get("content") or obj.get("result") or obj.get("error")
             )
-            return [
+            events.append(
                 {
                     "kind": "tool_call_update",
                     "tool_call": {
@@ -645,7 +728,8 @@ class GeminiStreamParser:
                         "output": output,
                     },
                 }
-            ]
+            )
+            return events
 
         if etype == "result":
             raw_status = str(obj.get("status") or "success").lower()
@@ -653,7 +737,8 @@ class GeminiStreamParser:
             text = extract_text_content(
                 obj.get("response") or obj.get("result") or obj.get("text") or obj.get("error")
             )
-            return [{"kind": "result", "text": text, "is_error": is_err}]
+            events.append({"kind": "result", "text": text, "is_error": is_err})
+            return events
 
         if etype == "error":
             err = obj.get("error")
@@ -662,9 +747,10 @@ class GeminiStreamParser:
                 if isinstance(err, dict)
                 else str(obj.get("message") or err or "Gemini CLI error")
             )
-            return [{"kind": "error", "message": msg}]
+            events.append({"kind": "error", "message": msg})
+            return events
 
-        return []
+        return events
 
 
 # Module-level type aliases evaluate at runtime; use Union/Optional for macOS python3 (3.9).

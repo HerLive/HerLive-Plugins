@@ -15,6 +15,7 @@ PLUGIN_ID_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
 SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 LOCALE_TAG_RE = re.compile(r"^[a-zA-Z]{2,3}(?:-[a-zA-Z0-9]{2,8}){0,2}$")
 HEX_COLOR_RE = re.compile(r"^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$")
+LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
 
 ALLOWED_ROOT_KEYS = frozenset({"schema_version", "generated_at", "registry_url", "plugins"})
 ALLOWED_ENTRY_KEYS = frozenset(
@@ -32,6 +33,7 @@ ALLOWED_ENTRY_KEYS = frozenset(
         "sha256",
         "min_core_protocol",
         "homepage",
+        "readme_url",
         "i18n",
         "artwork",
     }
@@ -81,6 +83,17 @@ def _is_https_url(raw: Any) -> bool:
         return False
     parsed = urllib.parse.urlparse(raw.strip())
     return parsed.scheme == "https" and bool(parsed.netloc)
+
+
+def _is_https_or_loopback_url(raw: Any) -> bool:
+    if not isinstance(raw, str) or not raw.strip():
+        return False
+    parsed = urllib.parse.urlparse(raw.strip())
+    if parsed.username or parsed.password or not parsed.netloc:
+        return False
+    if parsed.scheme == "https":
+        return True
+    return parsed.scheme == "http" and (parsed.hostname or "").lower() in LOOPBACK_HOSTS
 
 
 def validate_registry_document(doc: Any) -> list[str]:
@@ -162,6 +175,12 @@ def validate_registry_document(doc: Any) -> list[str]:
         if homepage and not _is_https_url(homepage):
             errors.append(f"{label}.homepage must be empty or a valid https:// URL")
 
+        readme_url = entry.get("readme_url")
+        if readme_url is not None and not _is_https_or_loopback_url(readme_url):
+            errors.append(
+                f"{label}.readme_url must be null or a valid https:// (or loopback http://) URL"
+            )
+
         sha256 = entry.get("sha256")
         if sha256 is not None:
             if not isinstance(sha256, str) or not SHA256_RE.match(sha256):
@@ -179,7 +198,7 @@ def validate_registry_document(doc: Any) -> list[str]:
                     if not isinstance(loc_val, dict):
                         errors.append(f"{label}.i18n[{loc!r}] must be an object")
                         continue
-                    extra_loc = sorted(set(loc_val.keys()) - {"name", "description"})
+                    extra_loc = sorted(set(loc_val.keys()) - {"name", "description", "readme_url"})
                     if extra_loc:
                         errors.append(
                             f"{label}.i18n[{loc!r}] contains unknown key(s): {', '.join(extra_loc)}"
@@ -188,6 +207,12 @@ def validate_registry_document(doc: Any) -> list[str]:
                         text_val = loc_val.get(text_key)
                         if text_val is not None and not isinstance(text_val, str):
                             errors.append(f"{label}.i18n[{loc!r}].{text_key} must be a string")
+                    loc_readme = loc_val.get("readme_url")
+                    if loc_readme is not None and not _is_https_or_loopback_url(loc_readme):
+                        errors.append(
+                            f"{label}.i18n[{loc!r}].readme_url must be null or a valid https:// "
+                            "(or loopback http://) URL"
+                        )
 
         artwork = entry.get("artwork")
         if artwork is not None:

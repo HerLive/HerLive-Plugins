@@ -16,6 +16,7 @@ All tables enforce strict keys (`extra = "forbid"`). All wire/disk identifiers a
 | `version` | `str` | Required, non-empty, max `96` chars |
 | `description` | `str` | Optional, default `""` |
 | `author` | `str` | Optional, default `""` |
+| `readme` | `str \| null` | Optional relative `.md` path (top-level or under `docs/`, UTF-8, `<= 64 KB`, no symlinks) |
 | `min_core_protocol` | `int` | Optional, default `1`, must be `>= 1` |
 | `permissions` | `list[str]` | Subset of the 19 permissions below |
 | `[settings]` | table | `mount_section` (`general \| appearance \| pointer \| desktop \| models \| plugins`, default `plugins`) + `[[settings.fields]]` |
@@ -231,10 +232,12 @@ Every message uses `bridge: "HerLivePluginBridge"` over `window.parent.postMessa
       "sha256": null,
       "min_core_protocol": 1,
       "homepage": "https://herlive.github.io/HerLive-Plugins/#herlive.amber-atelier-skin",
+      "readme_url": "https://herlive.github.io/HerLive-Plugins/readmes/herlive.amber-atelier-skin.md",
       "i18n": {
         "zh-CN": {
           "name": "琥珀工坊",
-          "description": "以温润的纸白和深琥珀色为工作区配色，提供浅色和深色两套主题。"
+          "description": "以温润的纸白和深琥珀色为工作区配色，提供浅色和深色两套主题。",
+          "readme_url": "https://herlive.github.io/HerLive-Plugins/readmes/herlive.amber-atelier-skin.zh-CN.md"
         }
       },
       "artwork": {
@@ -250,7 +253,10 @@ Every message uses `bridge: "HerLivePluginBridge"` over `window.parent.postMessa
 
 ---
 
-## 10. Optional `[artwork]` & `[i18n.<locale>]` Manifest Tables
+## 10. Optional `[artwork]`, `[i18n.<locale>]` & Markdown READMEs
 
 - **`[artwork]`**: `{ cover?: "assets/*.svg|png|webp", cover_dark?: "assets/*.svg|png|webp", tone?: "#hex", tint?: "#hex" }`. SVG covers must be UTF-8, `<= 64 KB`, include `viewBox` (recommended `0 0 240 120`), and contain zero active elements (`<script>`, `<foreignObject>`, `on*=`, external URLs). Raster PNG/WebP covers are capped at `256 KB`. See [`artwork-guide.md`](artwork-guide.md).
-- **`[i18n.<locale>]`**: Optional BCP-47 locale map (up to 16 locales, e.g. `[i18n.zh-CN]`) with keys `name`, `description`, `skins` (`{ <skin_id> = "..." }`), `surfaces` (`{ <surface_id> = "..." }`), `settings.<field_key>` (`{ label, description, placeholder, options }`), and `ui_actions.<action_id>` (`{ label, title }`). Missing fields fall back to top-level defaults.
+- **`[i18n.<locale>]`**: Optional BCP-47 locale map (up to 16 locales, e.g. `[i18n.zh-CN]`) with keys `name`, `description`, `readme`, `skins` (`{ <skin_id> = "..." }`), `surfaces` (`{ <surface_id> = "..." }`), `settings.<field_key>` (`{ label, description, placeholder, options }`), and `ui_actions.<action_id>` (`{ label, title }`). Missing fields fall back to top-level defaults.
+- **Bilingual Markdown READMEs (`readme`, `[i18n.<locale>].readme`, `readme_url`)**: Plugins may ship a default Markdown README (`readme = "README.md"` or `"docs/README.md"`, or an implicit root `README.md`) plus per-locale overrides under `[i18n.<locale>].readme` (e.g. `"docs/README.zh-CN.md"`). Every README path must be a top-level `.md` file or a relative `.md` file under `docs/`, UTF-8 encoded, `<= 64 KB`, and symlink-free. Resolution checks locale-matched `[i18n.<locale>].readme` (exact tag, case-insensitive tag, then language prefix), then top-level `readme`, then root `README.md`.
+- **Inline README Screenshots (`assets/*.webp|png|svg`)**: README files may reference local screenshots using plugin-root-relative Markdown image links `![alt](assets/preview.webp)` (or `./assets/...`). Targets must reside under `assets/`, avoid symlinks, and pass artwork validation (`<= 256 KB` for `.webp`/`.png`, `<= 64 KB` self-contained `.svg`); the host rewrites verified references to `/plugins/<plugin_id>/assets/...` and leaves broken or unsafe links unrewritten.
+- **Remote Registry Previews (`readme_url` & `plugin_read_readme`)**: `PluginRegistryEntry` and `PluginRegistryLocaleSummary` support optional `readme_url` (`https://`, `<= 64 KB`, strict UTF-8) for pre-install documentation previews. The `plugin_read_readme` WebSocket RPC (`{plugin_id, locale?, readme_url?}`) reads the installed plugin's local README first, falls back to fetching `readme_url`, and returns `{"markdown": "", "source": "none"}` when unavailable.

@@ -1,17 +1,18 @@
-# Amber Atelier Skin (`herlive.amber-atelier-skin`)
+# Amber Atelier
 
-Reference HerLive **Skin** plugin demonstrating pure semantic CSS token overrides (`ALLOWED_SKIN_CSS_VARS`) for both light and dark workspaces without running any subprocess or touching motion/pointer optics geometry.
+A warm studio theme for HerLive that pairs soft, sun-lit parchment in light mode with rich roasted-walnut and amber tones in dark mode.
 
-## Features
+![Amber Atelier warm parchment theme on the HerLive stage](assets/preview-theme.webp)
 
-- Zero runtime code (`permissions = ["skin:provide"]`).
-- Defines warm parchment light tokens and roasted-walnut dark tokens strictly within the 23 safe `ALLOWED_SKIN_CSS_VARS` variables.
-- Gracefully falls back to the built-in `default` skin whenever the plugin is disabled or removed.
+## Key Capabilities
 
-## Validate & Install
+- **Warm light & dark palettes**: Cream-parchment surfaces and deep roasted-amber accents for daylight workspaces; dark walnut depths with warm golden highlights for evening use.
+- **Low-glare editorial mood**: Soft warm neutrals reduce harsh blue glare during long writing, note-taking, and voice collaboration sessions.
+- **Zero runtime overhead**: Pure declarative color palette with no background process and no alteration to workspace layout or motion.
+- **Instant switching & clean fallback**: Preview and switch without restarting; disabling the plugin immediately restores HerLive's built-in default look.
 
-```sh
-python3 skills/herlive-plugin-dev/scripts/verify_plugin.py examples/plugins/amber-atelier-skin
-```
+## Quick Start
 
-Copy `examples/plugins/amber-atelier-skin` into `<DataDir>/plugins/herlive.amber-atelier-skin/`, reload plugins in **Settings -> Plugins**, enable **Amber Atelier**, and pick **Amber Atelier** in **Settings -> Appearance**.
+1. Install and enable **Amber Atelier** in **Settings -> Plugins**.
+2. Open **Settings -> Appearance**.
+3. Select **Amber Atelier** in the **Theme** dropdown—your workspace switches immediately in both light and dark appearances.

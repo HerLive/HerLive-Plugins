@@ -25,10 +25,12 @@ from typing import Any
 from acp_client import AcpClient, AcpError, build_acp_permission_outcome
 from cli_adapters import (
     ACP_HARNESSES,
+    RESUMABLE_CLI_HARNESSES,
     CliStreamRunner,
     build_harness_argv,
     detect_harnesses,
     harness_protocol,
+    normalize_session_id,
     resolve_harness,
 )
 
@@ -205,6 +207,7 @@ def bound_panel_data(
 class _PendingPermission:
     request_id: str
     thread_id: str
+    title: str
     options: list[dict[str, str]]
     future: asyncio.Future[dict[str, Any]]
 
@@ -232,6 +235,7 @@ class AcpWorkbenchWorker:
         self._last_used_cwd = ""
         self._custom_acp_command = ""
         self._auto_report_voice = True
+        self._allow_voice_approval = False
         self._max_history_threads = DEFAULT_MAX_HISTORY_THREADS
 
         self._harnesses: list[dict[str, Any]] = []
@@ -304,6 +308,8 @@ class AcpWorkbenchWorker:
             self._custom_acp_command = settings["custom_acp_command"].strip()
         if isinstance(settings.get("auto_report_voice"), bool):
             self._auto_report_voice = settings["auto_report_voice"]
+        if isinstance(settings.get("allow_voice_approval"), bool):
+            self._allow_voice_approval = settings["allow_voice_approval"]
         raw_max = settings.get("max_history_threads")
         if isinstance(raw_max, (int, float)) and not isinstance(raw_max, bool):
             self._max_history_threads = max(
@@ -442,6 +448,7 @@ class AcpWorkbenchWorker:
                         or harness_protocol(str(item.get("harness") or "claude"))
                     ),
                     "cwd": str(item.get("cwd") or self._effective_default_cwd()),
+                    "upstream_session_id": normalize_session_id(item.get("upstream_session_id")),
                     "status": status,
                     "created_at_ms": int(item.get("created_at_ms") or _now_ms()),
                     "updated_at_ms": int(item.get("updated_at_ms") or _now_ms()),
@@ -515,6 +522,7 @@ class AcpWorkbenchWorker:
             "harness": resolved_harness,
             "protocol": protocol,
             "cwd": effective_cwd,
+            "upstream_session_id": "",
             "status": "idle",
             "created_at_ms": now,
             "updated_at_ms": now,
@@ -544,15 +552,61 @@ class AcpWorkbenchWorker:
             return str(running)
         return ""
 
+    def _thread_has_session_context(self, thread: dict[str, Any]) -> bool:
+        harness_id = str(thread.get("harness") or "")
+        if harness_id in ACP_HARNESSES:
+            client = self._acp_clients.get(thread["id"])
+            return bool(client is not None and client.is_alive() and client.session_id)
+        if harness_id in RESUMABLE_CLI_HARNESSES:
+            return bool(normalize_session_id(thread.get("upstream_session_id")))
+        return False
+
+    async def _apply_thread_target_overrides(
+        self,
+        thread: dict[str, Any],
+        *,
+        harness: str | None = None,
+        cwd: str | None = None,
+    ) -> bool:
+        changed = False
+        if harness:
+            new_h, new_proto = resolve_harness(
+                harness,
+                default_harness=self._default_harness,
+                harnesses=self._harnesses,
+            )
+            if new_h != thread["harness"]:
+                thread["harness"] = new_h
+                thread["protocol"] = new_proto
+                changed = True
+        if cwd:
+            new_cwd = _expand_cwd(cwd)
+            self._remember_cwd(new_cwd)
+            if new_cwd != thread["cwd"]:
+                thread["cwd"] = new_cwd
+                changed = True
+        if changed:
+            thread["upstream_session_id"] = ""
+            if thread["id"] not in self._active_runs:
+                old_client = self._acp_clients.pop(thread["id"], None)
+                if old_client is not None:
+                    await old_client.close(grace_s=0.25)
+        return changed
+
     def _build_panel_data(self) -> dict[str, Any]:
         effective_cwd = self._effective_default_cwd()
+        panel_threads = [
+            {**thread, "has_session_context": self._thread_has_session_context(thread)}
+            for thread in self._threads
+        ]
         raw = {
             "harnesses": self._harnesses,
             "default_cwd": effective_cwd,
             "cwd_is_home": _is_home_dir(effective_cwd),
             "auto_report_voice": self._auto_report_voice,
+            "allow_voice_approval": self._allow_voice_approval,
             "active_thread_id": self._active_thread_id,
-            "threads": self._threads,
+            "threads": panel_threads,
         }
         return bound_panel_data(raw, max_bytes=MAX_PANEL_DATA_BYTES)
 
@@ -650,6 +704,14 @@ class AcpWorkbenchWorker:
         """
         kind = str(event.get("kind") or "")
         thread["updated_at_ms"] = _now_ms()
+
+        if kind == "session_id":
+            sid = normalize_session_id(event.get("session_id"))
+            if sid and thread.get("upstream_session_id") != sid:
+                thread["upstream_session_id"] = sid
+                self._persist_threads()
+                return True
+            return False
 
         if kind == "message_chunk":
             chunk = str(event.get("text") or "")
@@ -772,10 +834,10 @@ class AcpWorkbenchWorker:
 
         if kind == "result":
             text = str(event.get("text") or "").strip()
-            if text and not assistant_msg["text"].strip():
-                assistant_msg["text"] = _clamp_tail(text, _MAX_TEXT_CHARS)
             if event.get("is_error"):
                 thread["error"] = text or "Agent reported an error"
+            elif text and not assistant_msg["text"].strip():
+                assistant_msg["text"] = _clamp_tail(text, _MAX_TEXT_CHARS)
             return True
 
         if kind == "error":
@@ -804,6 +866,7 @@ class AcpWorkbenchWorker:
         self._pending_permissions[request_id] = _PendingPermission(
             request_id=request_id,
             thread_id=thread["id"],
+            title=card["title"],
             options=card["options"],
             future=fut,
         )
@@ -814,11 +877,24 @@ class AcpWorkbenchWorker:
 
         if self._auto_report_voice:
             detail_bit = f" ({card['detail'][:120]})" if card["detail"] else ""
+            if self._allow_voice_approval:
+                action_hint = (
+                    " Ask the user whether to allow once, always allow, or reject; "
+                    "once they explicitly confirm by voice, you may call "
+                    f"approve_agent_permission(thread_id='{thread['id']}', "
+                    f"request_id='{request_id}', decision=...), or they can click "
+                    "Allow/Reject in the workbench panel."
+                )
+            else:
+                action_hint = (
+                    " Voice permission approval is disabled; ask the user to click "
+                    "Allow or Reject directly in the ACP Agent Workbench panel."
+                )
             self._emit_voice_event(
                 event_type="agent_permission_required",
                 content=(
                     f"ACP Agent Workbench [{thread['title']}] needs approval for "
-                    f"{card['title']}{detail_bit}."
+                    f"{card['title']}{detail_bit}.{action_hint}"
                 ),
                 wake_policy="idle_only",
                 thread_id=thread["id"],
@@ -917,6 +993,67 @@ class AcpWorkbenchWorker:
         )
         self._active_runs[thread["id"]] = run_record
 
+    async def _run_cli_turn(
+        self,
+        thread: dict[str, Any],
+        assistant_msg: dict[str, Any],
+        prompt: str,
+        *,
+        cwd: str,
+        run_record: _ActiveRun | None,
+        on_event: Any,
+    ) -> None:
+        harness_id = thread["harness"]
+        resume_id = (
+            normalize_session_id(thread.get("upstream_session_id"))
+            if harness_id in RESUMABLE_CLI_HARNESSES
+            else ""
+        )
+        attempted_resume = bool(resume_id)
+
+        for attempt in range(2):
+            use_resume = resume_id if (attempt == 0 and attempted_resume) else None
+            argv = build_harness_argv(
+                harness_id,
+                prompt=prompt,
+                custom_acp_command=self._custom_acp_command,
+                resume_session_id=use_resume,
+            )
+            runner = CliStreamRunner(
+                harness_id,
+                argv,
+                cwd=cwd,
+                on_event=on_event,
+            )
+            if run_record is not None:
+                run_record.cli_runner = runner
+            exit_code = await runner.run()
+            if run_record is not None and run_record.cancelled:
+                thread["status"] = "cancelled"
+                return
+
+            produced_output = bool(
+                assistant_msg["text"].strip() or assistant_msg["tool_calls"]
+            )
+            if attempt == 0 and attempted_resume and exit_code != 0 and not produced_output:
+                # Expired/deleted upstream CLI session: reset and retry once cleanly.
+                thread["upstream_session_id"] = ""
+                thread["error"] = None
+                assistant_msg["thought"] = ""
+                self._persist_threads()
+                continue
+
+            if exit_code != 0 and not thread.get("error"):
+                tail = runner.stderr_tail
+                detail = f": {tail[:240]}" if tail else ""
+                thread["error"] = f"{harness_id} exited with code {exit_code}{detail}"
+                thread["status"] = "error"
+            elif thread.get("error"):
+                thread["status"] = "error"
+            else:
+                thread["status"] = "done"
+            return
+
     async def _execute_turn(
         self,
         thread: dict[str, Any],
@@ -935,13 +1072,12 @@ class AcpWorkbenchWorker:
         try:
             await asyncio.to_thread(_validate_cwd_dir, cwd)
 
-            argv = build_harness_argv(
-                harness_id,
-                prompt=prompt,
-                custom_acp_command=self._custom_acp_command,
-            )
-
             if harness_id in ACP_HARNESSES:
+                argv = build_harness_argv(
+                    harness_id,
+                    prompt=prompt,
+                    custom_acp_command=self._custom_acp_command,
+                )
                 client = await self._ensure_acp_client(thread, argv, cwd, _on_event)
                 if run_record is not None:
                     run_record.acp_client = client
@@ -956,26 +1092,14 @@ class AcpWorkbenchWorker:
                 else:
                     thread["status"] = "done"
             else:
-                runner = CliStreamRunner(
-                    harness_id,
-                    argv,
+                await self._run_cli_turn(
+                    thread,
+                    assistant_msg,
+                    prompt,
                     cwd=cwd,
+                    run_record=run_record,
                     on_event=_on_event,
                 )
-                if run_record is not None:
-                    run_record.cli_runner = runner
-                exit_code = await runner.run()
-                if run_record is not None and run_record.cancelled:
-                    thread["status"] = "cancelled"
-                elif exit_code != 0 and not thread.get("error"):
-                    tail = runner.stderr_tail
-                    detail = f": {tail[:240]}" if tail else ""
-                    thread["error"] = f"{harness_id} exited with code {exit_code}{detail}"
-                    thread["status"] = "error"
-                elif thread.get("error"):
-                    thread["status"] = "error"
-                else:
-                    thread["status"] = "done"
 
         except asyncio.CancelledError:
             thread["status"] = "cancelled"
@@ -1137,7 +1261,12 @@ class AcpWorkbenchWorker:
         return {
             "ok": True,
             "plugin_id": PLUGIN_ID,
-            "tools": ["delegate_agent_task", "check_agent_task", "cancel_agent_task"],
+            "tools": [
+                "delegate_agent_task",
+                "check_agent_task",
+                "cancel_agent_task",
+                "approve_agent_permission",
+            ],
             "ui_actions": list(ACTION_IDS),
         }
 
@@ -1186,29 +1315,19 @@ class AcpWorkbenchWorker:
             ).strip()
             thread = self._find_thread(target_id)
             if thread is not None:
-                reset_acp = False
                 if isinstance(payload.get("title"), str) and payload["title"].strip():
                     thread["title"] = payload["title"].strip()[:80]
-                if isinstance(payload.get("harness"), str) and payload["harness"].strip():
-                    new_h, new_proto = resolve_harness(
-                        payload["harness"],
-                        default_harness=self._default_harness,
-                        harnesses=self._harnesses,
-                    )
-                    if new_h != thread["harness"]:
-                        thread["harness"] = new_h
-                        thread["protocol"] = new_proto
-                        reset_acp = True
-                if isinstance(payload.get("cwd"), str) and payload["cwd"].strip():
-                    new_cwd = _expand_cwd(payload["cwd"].strip())
-                    self._remember_cwd(new_cwd)
-                    if new_cwd != thread["cwd"]:
-                        thread["cwd"] = new_cwd
-                        reset_acp = True
-                if reset_acp and target_id not in self._active_runs:
-                    old_client = self._acp_clients.pop(target_id, None)
-                    if old_client is not None:
-                        await old_client.close(grace_s=0.25)
+                req_h = (
+                    payload["harness"].strip()
+                    if isinstance(payload.get("harness"), str) and payload["harness"].strip()
+                    else None
+                )
+                req_cwd = (
+                    payload["cwd"].strip()
+                    if isinstance(payload.get("cwd"), str) and payload["cwd"].strip()
+                    else None
+                )
+                await self._apply_thread_target_overrides(thread, harness=req_h, cwd=req_cwd)
                 thread["updated_at_ms"] = _now_ms()
                 self._persist_threads()
         elif event == "send_prompt":
@@ -1224,26 +1343,19 @@ class AcpWorkbenchWorker:
                         cwd=str(payload.get("cwd") or "") or None,
                     )
                 elif thread["id"] not in self._active_runs:
-                    if isinstance(payload.get("harness"), str) and payload["harness"].strip():
-                        new_h, new_proto = resolve_harness(
-                            payload["harness"],
-                            default_harness=self._default_harness,
-                            harnesses=self._harnesses,
-                        )
-                        if new_h != thread["harness"]:
-                            old_client = self._acp_clients.pop(thread["id"], None)
-                            if old_client is not None:
-                                await old_client.close(grace_s=0.25)
-                            thread["harness"] = new_h
-                            thread["protocol"] = new_proto
-                    if isinstance(payload.get("cwd"), str) and payload["cwd"].strip():
-                        new_cwd = _expand_cwd(payload["cwd"].strip())
-                        self._remember_cwd(new_cwd)
-                        if new_cwd != thread["cwd"]:
-                            old_client = self._acp_clients.pop(thread["id"], None)
-                            if old_client is not None:
-                                await old_client.close(grace_s=0.25)
-                            thread["cwd"] = new_cwd
+                    req_h = (
+                        payload["harness"].strip()
+                        if isinstance(payload.get("harness"), str) and payload["harness"].strip()
+                        else None
+                    )
+                    req_cwd = (
+                        payload["cwd"].strip()
+                        if isinstance(payload.get("cwd"), str) and payload["cwd"].strip()
+                        else None
+                    )
+                    await self._apply_thread_target_overrides(
+                        thread, harness=req_h, cwd=req_cwd
+                    )
                 self._active_thread_id = thread["id"]
                 if thread["id"] not in self._active_runs:
                     self._start_turn(thread, prompt)
@@ -1398,26 +1510,9 @@ class AcpWorkbenchWorker:
                             "cancel it or start a new thread."
                         ),
                     }
-                if req_harness:
-                    new_h, new_proto = resolve_harness(
-                        req_harness,
-                        default_harness=self._default_harness,
-                        harnesses=self._harnesses,
-                    )
-                    if new_h != thread["harness"]:
-                        old_client = self._acp_clients.pop(thread["id"], None)
-                        if old_client is not None:
-                            await old_client.close(grace_s=0.25)
-                        thread["harness"] = new_h
-                        thread["protocol"] = new_proto
-                if req_cwd:
-                    new_cwd = _expand_cwd(req_cwd)
-                    self._remember_cwd(new_cwd)
-                    if new_cwd != thread["cwd"]:
-                        old_client = self._acp_clients.pop(thread["id"], None)
-                        if old_client is not None:
-                            await old_client.close(grace_s=0.25)
-                        thread["cwd"] = new_cwd
+                await self._apply_thread_target_overrides(
+                    thread, harness=req_harness, cwd=req_cwd
+                )
                 self._active_thread_id = thread["id"]
             else:
                 thread = self._create_thread(harness=req_harness, cwd=req_cwd)
@@ -1504,6 +1599,116 @@ class AcpWorkbenchWorker:
                 "status": "verified",
                 "delivery": "delivered",
                 "evidence": f"Cancelled background agent task on thread {target_id}.",
+            }
+
+        if tool_name == "approve_agent_permission":
+            if not self._allow_voice_approval:
+                return {
+                    "status": "not_sent",
+                    "delivery": "not_sent",
+                    "error_code": "voice_approval_disabled",
+                    "evidence": (
+                        "Voice permission approval is disabled in ACP Agent Workbench settings. "
+                        "Ask the user to click Allow or Reject in the workbench panel, or enable "
+                        "'Allow Voice Permission Approval' in Settings."
+                    ),
+                }
+            decision = str(args.get("decision") or "").strip().lower()
+            if decision not in ("allow_once", "allow_always", "reject"):
+                return {
+                    "status": "error",
+                    "delivery": "not_sent",
+                    "error_code": "invalid_args",
+                    "evidence": (
+                        f"Invalid decision {decision!r}; expected one of "
+                        "allow_once, allow_always, or reject."
+                    ),
+                }
+
+            req_id = str(args.get("request_id") or "").strip()
+            req_tid = str(args.get("thread_id") or "").strip()
+            pending: _PendingPermission | None = None
+
+            if req_id:
+                cand = self._pending_permissions.get(req_id)
+                if cand is None:
+                    return {
+                        "status": "error",
+                        "delivery": "not_sent",
+                        "error_code": "no_pending_permission",
+                        "evidence": (
+                            f"No pending permission approval found with request_id={req_id!r}."
+                        ),
+                    }
+                if req_tid and cand.thread_id != req_tid:
+                    return {
+                        "status": "error",
+                        "delivery": "not_sent",
+                        "error_code": "no_pending_permission",
+                        "evidence": (
+                            f"Pending permission {req_id!r} belongs to thread "
+                            f"{cand.thread_id!r}, not {req_tid!r}."
+                        ),
+                    }
+                pending = cand
+            elif req_tid:
+                for cand in self._pending_permissions.values():
+                    if cand.thread_id == req_tid:
+                        pending = cand
+                        break
+                if pending is None:
+                    return {
+                        "status": "error",
+                        "delivery": "not_sent",
+                        "error_code": "no_pending_permission",
+                        "evidence": (
+                            f"No pending permission approval found on thread {req_tid!r}."
+                        ),
+                    }
+            else:
+                all_pending = list(self._pending_permissions.values())
+                if len(all_pending) == 1:
+                    pending = all_pending[0]
+                elif len(all_pending) > 1:
+                    listing = "; ".join(
+                        f"thread_id={p.thread_id}, request_id={p.request_id} ({p.title})"
+                        for p in all_pending[:6]
+                    )
+                    return {
+                        "status": "error",
+                        "delivery": "not_sent",
+                        "error_code": "ambiguous_permission",
+                        "evidence": (
+                            f"Multiple pending permission requests exist ({len(all_pending)}). "
+                            f"Specify thread_id or request_id: {listing}"
+                        ),
+                    }
+                else:
+                    return {
+                        "status": "error",
+                        "delivery": "not_sent",
+                        "error_code": "no_pending_permission",
+                        "evidence": "No pending permission approval found.",
+                    }
+
+            title = pending.title or "Permission requested"
+            resolved_req_id = pending.request_id
+            resolved_tid = pending.thread_id
+            self._resolve_permission_action(
+                {
+                    "request_id": resolved_req_id,
+                    "thread_id": resolved_tid,
+                    "outcome": decision,
+                }
+            )
+            self._broadcast_panels_now()
+            return {
+                "status": "verified",
+                "delivery": "delivered",
+                "evidence": (
+                    f"Resolved permission {resolved_req_id} ({title}) "
+                    f"on thread {resolved_tid} with decision={decision}."
+                ),
             }
 
         return {

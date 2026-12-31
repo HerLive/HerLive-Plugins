@@ -4,6 +4,7 @@ name = "ACP Agent Workbench"
 version = "1.0.0"
 description = "Run Claude Code, Codex, Gemini CLI, OpenCode, or any ACP coding agent in parallel with real-time tool streaming, permission approvals, and voice updates."
 author = "HerLive Team"
+readme = "README.md"
 min_core_protocol = 1
 permissions = [
   "tool:register",
@@ -25,6 +26,7 @@ tint = "#c5d7e9"
 [i18n.zh-CN]
 name = "后台研发工兵 (ACP)"
 description = "通过 ACP 协议或本地 CLI 流式接入 Claude Code、Codex、Gemini CLI、OpenCode 与自定义研发 Agent，支持工具调用流、权限审批与语音播报。"
+readme = "README.zh-CN.md"
 
 [i18n.zh-CN.settings.default_harness]
 label = "默认研发 Agent"
@@ -44,6 +46,10 @@ placeholder = "opencode acp"
 [i18n.zh-CN.settings.auto_report_voice]
 label = "完成与审批自动语音播报"
 description = "当后台任务完成、失败或等待权限审批时，通过外部事件向实时通话轻声汇报。"
+
+[i18n.zh-CN.settings.allow_voice_approval]
+label = "允许语音确认权限审批"
+description = "开启后，当你口头明确确认时，HerLive 可直接代为允许或拒绝后台工兵的权限请求；关闭时仅支持在界面手动点击。"
 
 [i18n.zh-CN.settings.max_history_threads]
 label = "保留历史线程上限"
@@ -115,6 +121,13 @@ description = "Send brief ExternalEvent updates to the active voice session on c
 default = true
 
 [[settings.fields]]
+key = "allow_voice_approval"
+type = "boolean"
+label = "Allow Voice Permission Approval"
+description = "Let HerLive approve or reject pending ACP agent permission prompts when you explicitly confirm by voice. Keep off to require clicking in the UI."
+default = false
+
+[[settings.fields]]
 key = "max_history_threads"
 type = "slider"
 label = "Max Saved Threads"
@@ -152,7 +165,7 @@ default_badge = ""
 
 [[contributes.external_tools]]
 name = "delegate_agent_task"
-description = "Start a non-blocking background coding task in ACP Agent Workbench (Claude Code, Codex, Gemini CLI, OpenCode, or Custom ACP). Returns thread_id immediately while tool calls, approvals, and results stream asynchronously."
+description = "Start or continue a non-blocking background coding task in ACP Agent Workbench (Claude Code, Codex, Gemini CLI, OpenCode, or Custom ACP). Pass thread_id to continue existing conversation context (both ACP sessions and resumed Claude/Codex CLI threads); returns thread_id immediately while tool calls, approvals, and results stream asynchronously."
 is_read_only = false
 focus_impact = "unaffected"
 freshness_policy = "always"
@@ -180,7 +193,7 @@ description = "Optional harness override: auto, claude, codex, gemini, opencode,
 
 [contributes.external_tools.parameters.properties.thread_id]
 type = "string"
-description = "Optional existing workbench thread_id to continue instead of creating a new thread."
+description = "Optional existing workbench thread_id to continue its conversation context (ACP session or resumed Claude/Codex CLI thread) instead of creating a new thread."
 
 [[contributes.external_tools]]
 name = "check_agent_task"
@@ -221,3 +234,32 @@ additionalProperties = false
 [contributes.external_tools.parameters.properties.thread_id]
 type = "string"
 description = "Optional workbench thread_id to cancel; defaults to the active running thread."
+
+[[contributes.external_tools]]
+name = "approve_agent_permission"
+description = "Approve or reject a pending ACP Agent Workbench permission request ONLY after the user explicitly confirms by voice. Requires the plugin's 'Allow Voice Permission Approval' setting to be enabled."
+is_read_only = false
+focus_impact = "unaffected"
+freshness_policy = "always"
+visual_freshness_policy = "always"
+counts_toward_budget = false
+parks_pointer = false
+timeout_ms = 5000
+
+[contributes.external_tools.parameters]
+type = "object"
+required = ["decision"]
+additionalProperties = false
+
+[contributes.external_tools.parameters.properties.decision]
+type = "string"
+enum = ["allow_once", "allow_always", "reject"]
+description = "Permission decision explicitly confirmed by the user: allow_once, allow_always, or reject."
+
+[contributes.external_tools.parameters.properties.thread_id]
+type = "string"
+description = "Optional workbench thread_id when multiple threads have pending permission requests."
+
+[contributes.external_tools.parameters.properties.request_id]
+type = "string"
+description = "Optional exact pending permission request_id to resolve."

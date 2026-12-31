@@ -1,31 +1,27 @@
-# Safety Guard (`herlive.safety-guard`)
+# Safety Guard
 
-Official HerLive execution-gate plugin implementing a sub-80ms **Deny-Overrides** policy engine for desktop actions and external tools, sensitive window protection, interactive dry-run rule testing, and a persistent live audit trail.
+A fast, always-on execution guard for HerLive that checks desktop actions and external tools before they run—blocking destructive commands and risky shortcuts, protecting sensitive windows, and keeping a live audit trail.
 
-## Protection Rules
+![Safety Guard live audit log and rule controls](assets/preview-modal.webp)
 
-1. **Zero Friction on Observation**: Read-only tools (`is_read_only = true` or `risk_tier = 0`) always pass immediately.
-2. **Destructive Shell / SQL / Git Blocking (`deny`)**: Catches `rm -rf` / `rm -fr`, `sudo rm`, `mkfs`, `dd if=`, `format c:`, `DROP TABLE`, `DROP DATABASE`, `TRUNCATE TABLE`, `git push --force` / `-f`, `git reset --hard`, `chmod -R 777`, `curl/wget ... | sh/bash`, and `shutdown -h` in typed text, delegated task prompts, and string arguments.
-3. **Custom Blocked Patterns (`deny`)**: Supports comma-separated substrings or safe regex patterns with automatic fallback to literal substring matching on malformed or ReDoS-prone expressions.
-4. **Destructive Hotkeys (`require_approval` / `deny`)**: Gates `Cmd+Q` / `Alt+F4` and `Cmd+Shift+Delete` (empty trash) in `standard` mode, escalating empty trash to `deny` in `strict` mode.
-5. **Protected Foreground Windows (`require_approval`)**: Watches live window switches via `onViewChanged` and requires confirmation for mutating ops whenever an active window matches configured keywords (finance, password managers, production consoles, etc.).
-6. **Strict Mode (`strict`)**: Additionally requires confirmation before `open_app`, `Enter`/`Return` submissions, menu invocations, and non-built-in mutating external tools.
-7. **Monotonic Risk-Tier Guard**: Never rewrites `op` or weakens tool arguments—emits pure `allow` / `require_approval` / `deny` verdicts.
+## Key Capabilities
 
-## Persistence & Audit Trail
+- **Zero friction on observation**: Reading the screen, zooming in, and taking notes always pass immediately without slowing down conversation.
+- **Destructive command & hotkey blocking**: Automatically denies dangerous shell, SQL, and Git patterns (`rm -rf`, `DROP TABLE`, `git push --force`, `curl ... | sh`) and guards risky shortcuts like quitting apps (`Cmd+Q` / `Alt+F4`) or emptying the trash.
+- **Sensitive window protection**: Monitors the active foreground window and requires explicit confirmation before any clicking, typing, or mutating action while finance, payment, password manager, or production windows are open.
+- **Custom blocked patterns**: Define your own comma-separated keywords or regular expressions (for example, `DROP DATABASE, prod-cluster`) to block before execution.
+- **Live audit trail & dry-run simulator**: Inspect every allowed, confirmed, and blocked event from the workspace header modal, test rules safely with the built-in simulator, or pause protection temporarily when needed.
 
-- Bounded 200-entry audit ring stored in `<data_dir>/audit.jsonl` (compacted automatically to prevent unbounded disk growth).
-- Protection level overrides, pause state, and cumulative stats persisted in `<data_dir>/safety_guard.json`.
+## Protection Levels
 
-## Permissions
+| Level | Destructive Commands & Custom Patterns | Destructive Hotkeys | Sensitive Windows | App Launches, Enter Submissions & External Mutating Tools |
+| --- | --- | --- | --- | --- |
+| **Relaxed** | Denied (when enabled) | Allowed | Require confirmation (when enabled) | Allowed |
+| **Standard** *(default)* | Denied | Require confirmation (`Cmd+Q`, `Alt+F4`, empty trash) | Require confirmation | Allowed |
+| **Strict** | Denied | Empty trash denied; quit hotkeys require confirmation | Require confirmation | Require confirmation |
 
-- `hook:tool_gate` — Evaluates `onBeforeToolCall` (80 ms gate budget) and annotates outcomes in `onAfterToolCall`.
-- `hook:observe` — Tracks active foreground windows via `onViewChanged`.
-- `ui:header_action` & `ui:modal` — Mounts the Safety Guard audit & rule-testing modal with live alert badge counts.
+## Quick Start & Tips
 
-## Testing & Verification
-
-```sh
-pytest -q plugins/safety-guard/tests/test_safety_guard.py
-python3 skills/herlive-plugin-dev/scripts/verify_plugin.py plugins/safety-guard --smoke-test
-```
+1. Click the shield icon in the HerLive header bar to open **Safety Guard**, switch between **Relaxed**, **Standard**, and **Strict**, or review live audit counts.
+2. Customize **Protected Window Keywords** (pre-populated with `Bank`, `Stripe`, `AWS`, `Production`, `Payroll`, `1Password`, and more) and **Custom Blocked Patterns** in **Settings -> Desktop -> Safety Guard**.
+3. Expand **Rule Simulator** inside the Safety Guard modal to dry-run sample commands, hotkeys, or window titles before trusting a new pattern in live sessions.

@@ -1,35 +1,33 @@
-# Persona Studio (`herlive.persona-studio`)
+# Persona Studio
 
-Official HerLive personalization plugin that shapes HerLive's real-time voice, live-screen, and pointer collaboration style using 8 curated behavioral presets plus custom prompt authoring.
+Shape how HerLive speaks, observes your screen, and uses visual pointer cues—choose from 8 curated collaboration presets or craft your own behavioral profile with live preview.
 
-## Curated Presets
+![Persona Studio preset selector modal](assets/preview-presets.webp)
 
-| Preset ID | Name | Proactivity | Verbosity | Ideal Use Case |
-| --- | --- | --- | --- | --- |
-| `mind_reader` | Mind Reader | `high` | `terse` | Fast-paced solo work with proactive navigation and crisp one-liners |
-| `careful_copilot` | Careful Copilot | `balanced` | `balanced` | Everyday desktop work—explains and previews before mutating |
-| `meeting_scribe` | Meeting Scribe | `low` | `balanced` | Silent note capture for decisions, owners, and action items on calls |
-| `voice_dictation` | Voice Dictation | `low` | `terse` | Real-time spoken drafting turned into clean, paste-ready prose |
-| `pair_programmer` | Pair Programmer | `balanced` | `balanced` | Debugging editors, diffs, and terminal tracebacks with minimal fixes |
-| `screen_tutor` | Screen Tutor | `balanced` | `detailed` | Step-by-step coaching via pointer highlights instead of hijacking input |
-| `quiet_desk` | Quiet Desk | `low` | `terse` | Deep focus—silent unless explicitly called upon |
-| `custom` | Custom Persona | `balanced` | `balanced` | Blank canvas driven entirely by your custom instructions and dials |
+![Persona Studio customization dials and prompt preview](assets/preview-customize.webp)
 
-## Architecture & Persistence
+## Key Capabilities
 
-- **Pure stdlib runtime worker (`worker.py`)**: Speaks newline-delimited JSON-RPC 2.0 over stdio and injects the compiled behavioral profile via `onSessionStart` (`custom_instructions`).
-- **Strict L1 budget (`<= 2,000` chars)**: `presets.compile_persona_instructions()` leaves exact headroom for `[contributes.personalization].template` so `Run.initial_env_fields()` never duplicates or truncates instructions mid-sentence.
-- **Settings & modal reconciliation**: Interactive edits from the Persona Studio modal persist to `<data_dir>/persona_state.json` with a `settings_fingerprint`. If you later adjust fields in **Settings -> General**, updated settings cleanly take effect on reload while untouched modal choices remain preserved.
+- **8 curated real-time presets**: Switch cleanly between proactive desktop assistance, cautious step-by-step confirmation, silent meeting capture, voice drafting, pair debugging, coaching, or deep focus.
+- **Proactivity & verbosity dials**: Fine-tune how proactively HerLive speaks up (`Low`, `Balanced`, `High`) and how concise or detailed replies are (`Terse`, `Balanced`, `Detailed`) without editing prompts from scratch.
+- **Personal addressing & custom rules**: Optionally tell HerLive what to call you and append your own conventions, terminology, or boundaries.
+- **Live profile preview**: Inspect the exact combined prompt and character count before applying; changes take effect automatically on your next call.
 
-## Permissions
+## Included Presets
 
-- `personalization:inject` — Declares the session personalization header slot.
-- `hook:lifecycle` — Injects compiled persona instructions on `onSessionStart`.
-- `ui:header_action` & `ui:modal` — Mounts the interactive Persona Studio modal in the workspace header.
+| Preset | Proactivity | Verbosity | Best For |
+| --- | --- | --- | --- |
+| **Mind Reader** | High | Terse | Fast-paced solo work with proactive navigation and punchy one-liners |
+| **Careful Copilot** | Balanced | Balanced | Everyday desktop work—previews with pointer cues and confirms before mutating |
+| **Meeting Scribe** | Low | Balanced | Staying silent on live calls while capturing decisions, owners, and action items |
+| **Voice Dictation** | Low | Terse | Turning rough spoken thoughts into clean, paste-ready prose |
+| **Pair Programmer** | Balanced | Balanced | Following editors, diffs, and stack traces to pinpoint root causes and minimal fixes |
+| **Screen Tutor** | Balanced | Detailed | Step-by-step coaching with pointer highlights so you stay in control of mouse and keyboard |
+| **Quiet Desk** | Low | Terse | Deep focus—silent until explicitly addressed, never clicking unasked |
+| **Custom Persona** | Balanced | Balanced | Blank canvas driven entirely by your custom instructions and dials |
 
-## Testing & Verification
+## Quick Start & Tips
 
-```sh
-pytest -q plugins/persona-studio/tests/test_persona_studio.py
-python3 skills/herlive-plugin-dev/scripts/verify_plugin.py plugins/persona-studio --smoke-test
-```
+1. Click the **Personas** icon in the HerLive workspace header to open Persona Studio, or configure defaults in **Settings -> General**.
+2. Pick one of the 8 presets on the **Presets** tab, then open **Customize & Preview** to adjust your name, proactivity, verbosity, or extra instructions.
+3. Click **Apply Changes**—your updated persona activates automatically on the next voice session.

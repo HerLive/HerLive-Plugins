@@ -1,18 +1,18 @@
-# Nordic Slate (`herlive.nordic-slate-skin`)
+# Nordic Slate
 
-Official HerLive **Skin** plugin pairing a crisp glacial-stone light palette with a calm arctic-navy dark palette inspired by Nordic mineral glass.
+A calm, low-saturation workspace theme inspired by Nordic mineral glass—pairing a crisp glacial-stone light appearance with a deep arctic-navy dark mode.
 
-## Highlights
+![Nordic Slate theme in HerLive Settings -> Appearance](assets/preview-theme.webp)
 
-- **Zero runtime code** (`permissions = ["skin:provide"]`): pure declarative CSS custom properties with no background subprocess.
-- **Full 23-token semantic coverage**: defines every variable in `ALLOWED_SKIN_CSS_VARS` across both `light` and `dark` appearances without altering motion physics, pointer SDF optics, or layout geometry.
-- **High-contrast typography & controls**: primary, secondary, muted, call, and hangup pairs are tuned for sustained reading comfort in bright and dim environments.
-- **Clean fallback**: disabling or removing the plugin immediately returns HerLive to its built-in default skin.
+## Key Capabilities
 
-## Validate & Install
+- **Balanced light & dark appearances**: Bright glacial-stone surfaces for daytime clarity and cool arctic-navy depths for late-night sessions, adapting automatically to your system or app appearance setting.
+- **Sustained reading comfort**: High-contrast slate typography, subtle mineral hairlines, and restrained call/hangup accents keep long work sessions easy on the eyes.
+- **Zero runtime overhead**: Pure declarative color palette with no background process and no alteration to workspace layout or motion.
+- **Instant switching & clean fallback**: Switch between themes in real time, or disable the plugin anytime to return immediately to HerLive's built-in default look.
 
-```sh
-python3 skills/herlive-plugin-dev/scripts/verify_plugin.py plugins/nordic-slate-skin
-```
+## Quick Start
 
-Install from **Settings -> Plugins -> Discover**, or copy `plugins/nordic-slate-skin` into `<DataDir>/plugins/herlive.nordic-slate-skin/`, enable **Nordic Slate**, and select **Nordic Slate** in **Settings -> Appearance**.
+1. Install and enable **Nordic Slate** in **Settings -> Plugins**.
+2. Open **Settings -> Appearance**.
+3. Select **Nordic Slate** in the **Theme** dropdown—the workspace updates immediately in both light and dark modes.

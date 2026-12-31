@@ -4,6 +4,7 @@ name = "Local & Edge Model Presets"
 version = "1.0.0"
 description = "Zero-code Talker presets for Ollama, LM Studio, Apple Silicon MLX-LM, llama.cpp Server, SiliconFlow, and Groq Cloud—ready in Settings -> Models."
 author = "HerLive Team"
+readme = "README.md"
 min_core_protocol = 1
 permissions = ["provider:register"]
 
@@ -16,6 +17,7 @@ tint = "#cbd4e9"
 [i18n.zh-CN]
 name = "本地与边缘推理预设"
 description = "开箱即用的 Talker 方言预设包，覆盖 Ollama、LM Studio、Apple Silicon MLX-LM、llama.cpp Server、硅基流动与 Groq，启用后直接出现在设置 -> 模型服务商列表。"
+readme = "README.zh-CN.md"
 
 [[contributes.talker_presets]]
 id = "ollama"

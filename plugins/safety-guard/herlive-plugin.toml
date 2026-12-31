@@ -4,6 +4,7 @@ name = "Safety Guard"
 version = "1.0.0"
 description = "Sub-80ms Deny-Overrides execution gate that blocks destructive commands and hotkeys, guards sensitive finance/production windows, and records a live audit trail."
 author = "HerLive Team"
+readme = "README.md"
 min_core_protocol = 1
 permissions = [
   "hook:tool_gate",
@@ -21,6 +22,7 @@ tint = "#e6cec6"
 [i18n.zh-CN]
 name = "操作安全护栏"
 description = "80ms 低延迟工具闸门：拦截高危命令与误操作快捷键，保护网银/生产控制台等敏感窗口，并提供实时审计日志与规则演练。"
+readme = "README.zh-CN.md"
 
 [i18n.zh-CN.settings.level]
 label = "防护等级"

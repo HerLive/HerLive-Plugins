@@ -28,6 +28,8 @@ import time
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 tomllib = importlib.import_module("tomllib")
 
 PLUGIN_DIR = Path(__file__).resolve().parents[1]
@@ -567,6 +569,7 @@ def test_manifest_schema_and_contract() -> None:
     assert data["name"] == "ACP Agent Workbench"
     assert data["version"] == "1.0.0"
     assert data["author"] == "HerLive Team"
+    assert data["readme"] == "README.md"
     assert data["min_core_protocol"] == 1
     assert set(data["permissions"]) == {
         "tool:register",
@@ -588,6 +591,8 @@ def test_manifest_schema_and_contract() -> None:
 
     zh = data["i18n"]["zh-CN"]
     assert zh["name"] == "后台研发工兵 (ACP)"
+    assert zh["readme"] == "README.zh-CN.md"
+    assert zh["settings"]["allow_voice_approval"]["label"] == "允许语音确认权限审批"
     assert zh["ui_actions"]["workbench_sidebar"] == {"label": "研发工兵", "title": "后台研发工兵"}
     assert zh["ui_actions"]["workbench_stage"] == {"label": "研发工作台", "title": "后台研发工作台"}
 
@@ -597,8 +602,12 @@ def test_manifest_schema_and_contract() -> None:
         "default_cwd",
         "custom_acp_command",
         "auto_report_voice",
+        "allow_voice_approval",
         "max_history_threads",
     ]
+    fields_by_key = {f["key"]: f for f in data["settings"]["fields"]}
+    assert fields_by_key["allow_voice_approval"]["type"] == "boolean"
+    assert fields_by_key["allow_voice_approval"]["default"] is False
 
     ui_actions = {a["id"]: a for a in data["contributes"]["ui_actions"]}
     assert set(ui_actions.keys()) == {"workbench_sidebar", "workbench_stage"}
@@ -608,11 +617,33 @@ def test_manifest_schema_and_contract() -> None:
     assert ui_actions["workbench_stage"]["entry"] == "ui/index.html"
 
     tools = {t["name"]: t for t in data["contributes"]["external_tools"]}
-    assert set(tools.keys()) == {"delegate_agent_task", "check_agent_task", "cancel_agent_task"}
+    assert set(tools.keys()) == {
+        "delegate_agent_task",
+        "check_agent_task",
+        "cancel_agent_task",
+        "approve_agent_permission",
+    }
     assert tools["delegate_agent_task"]["is_read_only"] is False
+    assert "thread_id" in tools["delegate_agent_task"]["description"]
     assert tools["check_agent_task"]["is_read_only"] is True
     assert tools["cancel_agent_task"]["is_read_only"] is False
     assert tools["delegate_agent_task"]["parameters"]["required"] == ["prompt"]
+
+    approve_tool = tools["approve_agent_permission"]
+    assert approve_tool["is_read_only"] is False
+    assert approve_tool["focus_impact"] == "unaffected"
+    assert approve_tool["freshness_policy"] == "always"
+    assert approve_tool["visual_freshness_policy"] == "always"
+    assert approve_tool["counts_toward_budget"] is False
+    assert approve_tool["parks_pointer"] is False
+    assert approve_tool["timeout_ms"] == 5000
+    assert approve_tool["parameters"]["required"] == ["decision"]
+    assert approve_tool["parameters"]["additionalProperties"] is False
+    assert approve_tool["parameters"]["properties"]["decision"]["enum"] == [
+        "allow_once",
+        "allow_always",
+        "reject",
+    ]
 
     # Cross-check with the official HerLive verify_plugin.py if present in repo.
     verifier = (
@@ -1291,6 +1322,108 @@ def test_cli_stream_parsers_claude_codex_gemini() -> None:
         for e in g_events
     )
     assert any(e["kind"] == "message_chunk" and "Found AcpClient." in e["text"] for e in g_events)
+    assert any(e == {"kind": "session_id", "session_id": "g-1"} for e in g_events)
+
+
+def test_cli_session_id_extraction_and_resume_argv(tmp_path: Path) -> None:
+    # ClaudeStreamParser emits session_id once per distinct valid ID.
+    claude = ClaudeStreamParser()
+    c1 = claude.feed({"type": "system", "subtype": "init", "session_id": "claude-uuid-1"})
+    c2 = claude.feed(
+        {
+            "type": "stream_event",
+            "session_id": "claude-uuid-1",
+            "event": {
+                "type": "content_block_delta",
+                "delta": {"type": "text_delta", "text": "hi"},
+            },
+        }
+    )
+    c3 = claude.feed({"type": "result", "session_id": "claude-uuid-2", "result": "ok"})
+    assert c1 == [{"kind": "session_id", "session_id": "claude-uuid-1"}]
+    assert c2 == [{"kind": "message_chunk", "text": "hi"}]
+    assert c3 == [
+        {"kind": "session_id", "session_id": "claude-uuid-2"},
+        {"kind": "result", "text": "ok", "is_error": False},
+    ]
+
+    # CodexStreamParser captures thread_id (thread.started), session_id, and conversation_id.
+    codex = CodexStreamParser()
+    x1 = codex.feed({"type": "thread.started", "thread_id": "0194f3a2-codex"})
+    x2 = codex.feed({"type": "turn.started", "thread_id": "0194f3a2-codex"})
+    x3 = codex.feed({"type": "turn.completed", "conversation_id": "conv-alt-2"})
+    assert x1 == [{"kind": "session_id", "session_id": "0194f3a2-codex"}]
+    assert x2 == []
+    assert x3 == [
+        {"kind": "session_id", "session_id": "conv-alt-2"},
+        {"kind": "result", "text": "", "is_error": False},
+    ]
+
+    # build_harness_argv with valid and unsafe resume_session_id values.
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    for name in ("claude", "codex", "gemini"):
+        exe = bin_dir / name
+        exe.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+        exe.chmod(exe.stat().st_mode | stat.S_IXUSR)
+    fake_path = str(bin_dir)
+
+    assert build_harness_argv(
+        "claude",
+        prompt="follow up",
+        resume_session_id="550e8400-e29b-41d4-a716-446655440000",
+        path=fake_path,
+    ) == [
+        str(bin_dir / "claude"),
+        "--resume",
+        "550e8400-e29b-41d4-a716-446655440000",
+        "-p",
+        "follow up",
+        "--output-format",
+        "stream-json",
+        "--verbose",
+        "--include-partial-messages",
+    ]
+    assert build_harness_argv(
+        "codex",
+        prompt="follow up",
+        resume_session_id="0194f3a2_thr:1",
+        path=fake_path,
+    ) == [
+        str(bin_dir / "codex"),
+        "exec",
+        "resume",
+        "--json",
+        "--skip-git-repo-check",
+        "0194f3a2_thr:1",
+        "follow up",
+    ]
+    assert build_harness_argv(
+        "gemini",
+        prompt="follow up",
+        resume_session_id="g-sess-1",
+        path=fake_path,
+    ) == [
+        str(bin_dir / "gemini"),
+        "--output-format",
+        "stream-json",
+        "-p",
+        "follow up",
+    ]
+
+    for bad_id in (
+        "--dangerously-skip-permissions",
+        "-p",
+        "sess with space",
+        "sess;rm -rf /",
+        "../escape",
+        "..",
+        ".",
+        "a" * 129,
+    ):
+        for hid in ("claude", "codex", "gemini"):
+            with pytest.raises(ValueError, match="resume_session_id"):
+                build_harness_argv(hid, prompt="hi", resume_session_id=bad_id, path=fake_path)
 
 
 def test_cli_stream_runner_with_mock_cli_binaries(tmp_path: Path) -> None:
@@ -1897,3 +2030,621 @@ def test_smart_default_cwd_persistence_and_voice_inheritance(tmp_path: Path) -> 
     finally:
         if worker4._proc.poll() is None:
             worker4.shutdown()
+
+
+# --- 8. Multi-turn CLI --resume continuity, reset on cwd/harness change & stale recovery ---
+
+
+def test_cli_multi_turn_resume_reset_and_stale_recovery(tmp_path: Path) -> None:
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    trace_file = tmp_path / "cli_trace.jsonl"
+    data_dir = tmp_path / "data"
+    proj_a = tmp_path / "proj-a"
+    proj_b = tmp_path / "proj-b"
+    proj_a.mkdir()
+    proj_b.mkdir()
+
+    mock_claude = bin_dir / "claude"
+    mock_claude.write_text(
+        textwrap.dedent(
+            f"""\
+            #!{sys.executable}
+            import json
+            import sys
+
+            argv = sys.argv[1:]
+            with open({str(trace_file)!r}, "a", encoding="utf-8") as fh:
+                fh.write(json.dumps({{"bin": "claude", "argv": argv}}) + "\\n")
+
+            resumed = "--resume" in argv
+            prompt = argv[argv.index("-p") + 1] if "-p" in argv else ""
+
+            if resumed and "stale_session" in prompt:
+                sys.stderr.write("No conversation found with session ID\\n")
+                sys.exit(1)
+
+            if resumed:
+                sid = argv[argv.index("--resume") + 1]
+                reply = f"Claude resumed({{sid}}): {{prompt}}"
+            elif "stale_session" in prompt:
+                sid = "claude-sess-fresh"
+                reply = f"Claude recovered fresh: {{prompt}}"
+            else:
+                sid = "claude-sess-1"
+                reply = f"Claude fresh: {{prompt}}"
+
+            for evt in (
+                {{"type": "system", "subtype": "init", "session_id": sid}},
+                {{
+                    "type": "stream_event",
+                    "session_id": sid,
+                    "event": {{
+                        "type": "content_block_delta",
+                        "delta": {{"type": "text_delta", "text": reply}},
+                    }},
+                }},
+                {{"type": "result", "subtype": "success", "is_error": False, "result": reply}},
+            ):
+                sys.stdout.write(json.dumps(evt) + "\\n")
+            """
+        ),
+        encoding="utf-8",
+    )
+    mock_claude.chmod(mock_claude.stat().st_mode | stat.S_IXUSR)
+
+    mock_codex = bin_dir / "codex"
+    mock_codex.write_text(
+        textwrap.dedent(
+            f"""\
+            #!{sys.executable}
+            import json
+            import sys
+
+            argv = sys.argv[1:]
+            with open({str(trace_file)!r}, "a", encoding="utf-8") as fh:
+                fh.write(json.dumps({{"bin": "codex", "argv": argv}}) + "\\n")
+
+            resumed = len(argv) >= 2 and argv[0] == "exec" and argv[1] == "resume"
+            prompt = argv[-1] if argv else ""
+
+            if resumed and "stale_session" in prompt:
+                err_evt = {{"type": "error", "message": "Thread expired"}}
+                sys.stdout.write(json.dumps(err_evt) + "\\n")
+                sys.exit(1)
+
+            if resumed:
+                sid = argv[-2]
+                reply = f"Codex resumed({{sid}}): {{prompt}}"
+            elif "stale_session" in prompt:
+                sid = "codex-thr-fresh"
+                reply = f"Codex recovered fresh: {{prompt}}"
+            else:
+                sid = "codex-thr-42"
+                reply = f"Codex fresh: {{prompt}}"
+
+            for evt in (
+                {{"type": "thread.started", "thread_id": sid}},
+                {{
+                    "type": "item.completed",
+                    "item": {{"id": "m1", "type": "agent_message", "text": reply}},
+                }},
+                {{"type": "turn.completed"}},
+            ):
+                sys.stdout.write(json.dumps(evt) + "\\n")
+            """
+        ),
+        encoding="utf-8",
+    )
+    mock_codex.chmod(mock_codex.stat().st_mode | stat.S_IXUSR)
+
+    env = dict(os.environ)
+    env["PATH"] = f"{bin_dir}:{env.get('PATH', '')}"
+
+    worker = WorkerHarness(env=env)
+    try:
+        worker.call(
+            "initialize",
+            {
+                "protocol_version": 1,
+                "plugin_id": "herlive.acp-agent-workbench",
+                "data_dir": str(data_dir),
+                "settings": {
+                    "default_harness": "claude",
+                    "default_cwd": str(proj_a),
+                    "auto_report_voice": False,
+                },
+            },
+        )
+
+        # --- Claude Turn 1: fresh turn captures session_id ---
+        res1 = worker.call(
+            "tool.execute",
+            {"tool": "delegate_agent_task", "args": {"prompt": "turn one", "harness": "claude"}},
+        )
+        m1 = re.search(r"thread (thr-[0-9-]+)", res1["evidence"])
+        assert m1 is not None
+        claude_tid = m1.group(1)
+
+        p1 = worker.wait_for_panel(
+            lambda p: any(
+                t["id"] == claude_tid and t["status"] == "done" and len(t["messages"]) == 2
+                for t in (p.get("data") or {}).get("threads", [])
+            )
+        )
+        t_c1 = next(t for t in p1["data"]["threads"] if t["id"] == claude_tid)
+        assert t_c1["upstream_session_id"] == "claude-sess-1"
+        assert t_c1["has_session_context"] is True
+        assert "Claude fresh: turn one" in t_c1["messages"][-1]["text"]
+
+        # Verify persisted to threads.json.
+        persisted = json.loads((data_dir / "threads.json").read_text(encoding="utf-8"))
+        saved_c1 = next(t for t in persisted["threads"] if t["id"] == claude_tid)
+        assert saved_c1["upstream_session_id"] == "claude-sess-1"
+
+        # --- Claude Turn 2: passes --resume claude-sess-1 ---
+        res2 = worker.call(
+            "tool.execute",
+            {
+                "tool": "delegate_agent_task",
+                "args": {"thread_id": claude_tid, "prompt": "turn two"},
+            },
+        )
+        assert res2["status"] == "verified"
+        p2 = worker.wait_for_panel(
+            lambda p: any(
+                t["id"] == claude_tid and t["status"] == "done" and len(t["messages"]) == 4
+                for t in (p.get("data") or {}).get("threads", [])
+            )
+        )
+        t_c2 = next(t for t in p2["data"]["threads"] if t["id"] == claude_tid)
+        assert "Claude resumed(claude-sess-1): turn two" in t_c2["messages"][-1]["text"]
+
+        # --- Claude Turn 3: stale-session failure auto-recovers ONCE cleanly ---
+        worker.call(
+            "tool.execute",
+            {
+                "tool": "delegate_agent_task",
+                "args": {"thread_id": claude_tid, "prompt": "stale_session check"},
+            },
+        )
+        p3 = worker.wait_for_panel(
+            lambda p: any(
+                t["id"] == claude_tid and t["status"] == "done" and len(t["messages"]) == 6
+                for t in (p.get("data") or {}).get("threads", [])
+            )
+        )
+        t_c3 = next(t for t in p3["data"]["threads"] if t["id"] == claude_tid)
+        assert t_c3["error"] is None
+        assert t_c3["upstream_session_id"] == "claude-sess-fresh"
+        assert "Claude recovered fresh: stale_session check" in t_c3["messages"][-1]["text"]
+
+        # --- Changing cwd clears upstream_session_id ---
+        upd_cwd = worker.call(
+            "ui.action",
+            {
+                "action_id": "workbench_sidebar",
+                "event": "update_thread",
+                "payload": {"thread_id": claude_tid, "cwd": str(proj_b)},
+            },
+        )
+        t_after_cwd = next(t for t in upd_cwd["data"]["threads"] if t["id"] == claude_tid)
+        assert t_after_cwd["upstream_session_id"] == ""
+        assert t_after_cwd["has_session_context"] is False
+
+        # --- Codex Turn 1 -> Turn 2 (`exec resume`) -> stale-session auto-recovery ---
+        x_res1 = worker.call(
+            "tool.execute",
+            {"tool": "delegate_agent_task", "args": {"prompt": "codex one", "harness": "codex"}},
+        )
+        mx = re.search(r"thread (thr-[0-9-]+)", x_res1["evidence"])
+        assert mx is not None
+        codex_tid = mx.group(1)
+
+        xp1 = worker.wait_for_panel(
+            lambda p: any(
+                t["id"] == codex_tid and t["status"] == "done" and len(t["messages"]) == 2
+                for t in (p.get("data") or {}).get("threads", [])
+            )
+        )
+        t_x1 = next(t for t in xp1["data"]["threads"] if t["id"] == codex_tid)
+        assert t_x1["upstream_session_id"] == "codex-thr-42"
+        assert t_x1["has_session_context"] is True
+
+        worker.call(
+            "ui.action",
+            {
+                "action_id": "workbench_sidebar",
+                "event": "send_prompt",
+                "payload": {"thread_id": codex_tid, "prompt": "codex two"},
+            },
+        )
+        xp2 = worker.wait_for_panel(
+            lambda p: any(
+                t["id"] == codex_tid and t["status"] == "done" and len(t["messages"]) == 4
+                for t in (p.get("data") or {}).get("threads", [])
+            )
+        )
+        t_x2 = next(t for t in xp2["data"]["threads"] if t["id"] == codex_tid)
+        assert "Codex resumed(codex-thr-42): codex two" in t_x2["messages"][-1]["text"]
+
+        worker.call(
+            "tool.execute",
+            {
+                "tool": "delegate_agent_task",
+                "args": {"thread_id": codex_tid, "prompt": "stale_session codex"},
+            },
+        )
+        xp3 = worker.wait_for_panel(
+            lambda p: any(
+                t["id"] == codex_tid and t["status"] == "done" and len(t["messages"]) == 6
+                for t in (p.get("data") or {}).get("threads", [])
+            )
+        )
+        t_x3 = next(t for t in xp3["data"]["threads"] if t["id"] == codex_tid)
+        assert t_x3["error"] is None
+        assert t_x3["upstream_session_id"] == "codex-thr-fresh"
+        assert "Codex recovered fresh: stale_session codex" in t_x3["messages"][-1]["text"]
+
+        # Changing harness clears upstream_session_id.
+        upd_h = worker.call(
+            "ui.action",
+            {
+                "action_id": "workbench_sidebar",
+                "event": "update_thread",
+                "payload": {"thread_id": codex_tid, "harness": "claude"},
+            },
+        )
+        t_after_h = next(t for t in upd_h["data"]["threads"] if t["id"] == codex_tid)
+        assert t_after_h["harness"] == "claude"
+        assert t_after_h["upstream_session_id"] == ""
+        assert t_after_h["has_session_context"] is False
+
+        # Verify exact CLI invocation trace across Claude and Codex runs.
+        trace = _read_trace(trace_file)
+        claude_calls = [e["argv"] for e in trace if e["bin"] == "claude"]
+        assert claude_calls == [
+            [
+                "-p",
+                "turn one",
+                "--output-format",
+                "stream-json",
+                "--verbose",
+                "--include-partial-messages",
+            ],
+            [
+                "--resume",
+                "claude-sess-1",
+                "-p",
+                "turn two",
+                "--output-format",
+                "stream-json",
+                "--verbose",
+                "--include-partial-messages",
+            ],
+            [
+                "--resume",
+                "claude-sess-1",
+                "-p",
+                "stale_session check",
+                "--output-format",
+                "stream-json",
+                "--verbose",
+                "--include-partial-messages",
+            ],
+            [
+                "-p",
+                "stale_session check",
+                "--output-format",
+                "stream-json",
+                "--verbose",
+                "--include-partial-messages",
+            ],
+        ]
+
+        codex_calls = [e["argv"] for e in trace if e["bin"] == "codex"]
+        assert codex_calls == [
+            ["exec", "--json", "--skip-git-repo-check", "codex one"],
+            ["exec", "resume", "--json", "--skip-git-repo-check", "codex-thr-42", "codex two"],
+            [
+                "exec",
+                "resume",
+                "--json",
+                "--skip-git-repo-check",
+                "codex-thr-42",
+                "stale_session codex",
+            ],
+            ["exec", "--json", "--skip-git-repo-check", "stale_session codex"],
+        ]
+
+        assert worker.shutdown() == 0
+    finally:
+        if worker._proc.poll() is None:
+            worker.shutdown()
+
+
+# --- 9. Toggleable Voice Permission Approval (setting + approve_agent_permission) ---
+
+
+def test_approve_agent_permission_disabled_enabled_and_ambiguous(tmp_path: Path) -> None:
+    acp_cmd, trace_file = _write_mock_acp_server(tmp_path)
+
+    # (a) Default setting (`allow_voice_approval=False`) blocks voice approval cleanly.
+    worker_off = WorkerHarness()
+    try:
+        init_off = worker_off.call(
+            "initialize",
+            {
+                "protocol_version": 1,
+                "plugin_id": "herlive.acp-agent-workbench",
+                "settings": {
+                    "default_harness": "custom_acp",
+                    "default_cwd": str(tmp_path),
+                    "custom_acp_command": acp_cmd,
+                    "auto_report_voice": True,
+                },
+            },
+        )
+        assert "approve_agent_permission" in init_off["tools"]
+
+        p_off = worker_off.call(
+            "ui.action",
+            {
+                "action_id": "workbench_sidebar",
+                "event": "send_prompt",
+                "payload": {"prompt": "need_permission voice off test"},
+            },
+        )
+        tid_off = p_off["data"]["active_thread_id"]
+        w_off = worker_off.wait_for_panel(
+            lambda p: any(
+                t["id"] == tid_off
+                and t["status"] == "waiting_approval"
+                and t["pending_permissions"]
+                for t in (p.get("data") or {}).get("threads", [])
+            )
+        )
+        assert w_off["data"]["allow_voice_approval"] is False
+
+        ev_off = worker_off.wait_for_event(
+            lambda ev: ev.get("event_type") == "agent_permission_required"
+        )
+        assert "disabled" in ev_off["content"].lower()
+        assert "click" in ev_off["content"].lower()
+
+        blocked = worker_off.call(
+            "tool.execute",
+            {"tool": "approve_agent_permission", "args": {"decision": "allow_once"}},
+        )
+        assert blocked["status"] == "not_sent"
+        assert blocked["delivery"] == "not_sent"
+        assert blocked["error_code"] == "voice_approval_disabled"
+        assert "Allow Voice Permission Approval" in blocked["evidence"]
+        assert worker_off.shutdown() == 0
+    finally:
+        if worker_off._proc.poll() is None:
+            worker_off.shutdown()
+
+    # (b) `allow_voice_approval=True`: allow_once, reject, no_pending, and ambiguous -> targeted.
+    worker_on = WorkerHarness()
+    try:
+        worker_on.call(
+            "initialize",
+            {
+                "protocol_version": 1,
+                "plugin_id": "herlive.acp-agent-workbench",
+                "settings": {
+                    "default_harness": "custom_acp",
+                    "default_cwd": str(tmp_path),
+                    "custom_acp_command": acp_cmd,
+                    "auto_report_voice": True,
+                    "allow_voice_approval": True,
+                },
+            },
+        )
+
+        # No pending permission yet.
+        none_res = worker_on.call(
+            "tool.execute",
+            {"tool": "approve_agent_permission", "args": {"decision": "allow_once"}},
+        )
+        assert none_res["status"] == "error"
+        assert none_res["error_code"] == "no_pending_permission"
+
+        # Invalid decision rejected.
+        bad_res = worker_on.call(
+            "tool.execute",
+            {"tool": "approve_agent_permission", "args": {"decision": "maybe"}},
+        )
+        assert bad_res["status"] == "error"
+        assert bad_res["error_code"] == "invalid_args"
+
+        # 1) Single pending permission -> allow_once without explicit thread_id/request_id.
+        p1 = worker_on.call(
+            "ui.action",
+            {
+                "action_id": "workbench_sidebar",
+                "event": "send_prompt",
+                "payload": {"prompt": "need_permission voice allow"},
+            },
+        )
+        tid1 = p1["data"]["active_thread_id"]
+        w1 = worker_on.wait_for_panel(
+            lambda p: any(
+                t["id"] == tid1 and t["status"] == "waiting_approval" and t["pending_permissions"]
+                for t in (p.get("data") or {}).get("threads", [])
+            )
+        )
+        assert w1["data"]["allow_voice_approval"] is True
+
+        ev_on = worker_on.wait_for_event(
+            lambda ev: ev.get("event_type") == "agent_permission_required"
+        )
+        assert "approve_agent_permission" in ev_on["content"]
+
+        allow_res = worker_on.call(
+            "tool.execute",
+            {"tool": "approve_agent_permission", "args": {"decision": "allow_once"}},
+        )
+        assert allow_res["status"] == "verified"
+        assert allow_res["delivery"] == "delivered"
+        assert tid1 in allow_res["evidence"]
+        assert "decision=allow_once" in allow_res["evidence"]
+
+        d1_stage = worker_on.wait_for_panel(
+            lambda p: p.get("action_id") == "workbench_stage"
+            and any(
+                t["id"] == tid1 and t["status"] == "done"
+                for t in (p.get("data") or {}).get("threads", [])
+            )
+        )
+        t1_done = next(t for t in d1_stage["data"]["threads"] if t["id"] == tid1)
+        assert "Approved and executed!" in t1_done["messages"][-1]["text"]
+
+        # 2) Reject path via approve_agent_permission.
+        p2 = worker_on.call(
+            "ui.action",
+            {"action_id": "workbench_sidebar", "event": "create_thread", "payload": {}},
+        )
+        tid2 = p2["data"]["active_thread_id"]
+        worker_on.call(
+            "ui.action",
+            {
+                "action_id": "workbench_sidebar",
+                "event": "send_prompt",
+                "payload": {"thread_id": tid2, "prompt": "need_permission voice reject"},
+            },
+        )
+        worker_on.wait_for_panel(
+            lambda p: any(
+                t["id"] == tid2 and t["status"] == "waiting_approval" and t["pending_permissions"]
+                for t in (p.get("data") or {}).get("threads", [])
+            )
+        )
+        rej_res = worker_on.call(
+            "tool.execute",
+            {
+                "tool": "approve_agent_permission",
+                "args": {"decision": "reject", "thread_id": tid2},
+            },
+        )
+        assert rej_res["status"] == "verified"
+        assert "decision=reject" in rej_res["evidence"]
+
+        d2 = worker_on.wait_for_panel(
+            lambda p: any(
+                t["id"] == tid2 and t["status"] == "done"
+                for t in (p.get("data") or {}).get("threads", [])
+            )
+        )
+        t2_done = next(t for t in d2["data"]["threads"] if t["id"] == tid2)
+        assert "Action rejected by user." in t2_done["messages"][-1]["text"]
+
+        # 3) Two threads simultaneously waiting -> ambiguous_permission, then resolve by thread_id.
+        pa = worker_on.call(
+            "ui.action",
+            {"action_id": "workbench_stage", "event": "create_thread", "payload": {}},
+        )
+        tid_a = pa["data"]["active_thread_id"]
+        worker_on.call(
+            "ui.action",
+            {
+                "action_id": "workbench_stage",
+                "event": "send_prompt",
+                "payload": {"thread_id": tid_a, "prompt": "need_permission ambig A"},
+            },
+        )
+        worker_on.wait_for_panel(
+            lambda p: any(
+                t["id"] == tid_a and t["status"] == "waiting_approval" and t["pending_permissions"]
+                for t in (p.get("data") or {}).get("threads", [])
+            )
+        )
+
+        pb = worker_on.call(
+            "ui.action",
+            {"action_id": "workbench_stage", "event": "create_thread", "payload": {}},
+        )
+        tid_b = pb["data"]["active_thread_id"]
+        worker_on.call(
+            "ui.action",
+            {
+                "action_id": "workbench_stage",
+                "event": "send_prompt",
+                "payload": {"thread_id": tid_b, "prompt": "need_permission ambig B"},
+            },
+        )
+        both_waiting = worker_on.wait_for_panel(
+            lambda p: p.get("badge") == "!2"
+            and any(
+                t["id"] == tid_a and t["status"] == "waiting_approval" and t["pending_permissions"]
+                for t in (p.get("data") or {}).get("threads", [])
+            )
+            and any(
+                t["id"] == tid_b and t["status"] == "waiting_approval" and t["pending_permissions"]
+                for t in (p.get("data") or {}).get("threads", [])
+            )
+        )
+        req_a = next(
+            t for t in both_waiting["data"]["threads"] if t["id"] == tid_a
+        )["pending_permissions"][0]["request_id"]
+        req_b = next(
+            t for t in both_waiting["data"]["threads"] if t["id"] == tid_b
+        )["pending_permissions"][0]["request_id"]
+
+        ambig = worker_on.call(
+            "tool.execute",
+            {"tool": "approve_agent_permission", "args": {"decision": "allow_once"}},
+        )
+        assert ambig["status"] == "error"
+        assert ambig["delivery"] == "not_sent"
+        assert ambig["error_code"] == "ambiguous_permission"
+        assert tid_a in ambig["evidence"]
+        assert tid_b in ambig["evidence"]
+        assert req_a in ambig["evidence"]
+        assert req_b in ambig["evidence"]
+
+        # Targeted resolution by thread_id unblocks Thread A only.
+        res_a = worker_on.call(
+            "tool.execute",
+            {
+                "tool": "approve_agent_permission",
+                "args": {"decision": "allow_once", "thread_id": tid_a},
+            },
+        )
+        assert res_a["status"] == "verified"
+        after_a = worker_on.wait_for_panel(
+            lambda p: any(
+                t["id"] == tid_a and t["status"] == "done"
+                for t in (p.get("data") or {}).get("threads", [])
+            )
+        )
+        tb_still = next(t for t in after_a["data"]["threads"] if t["id"] == tid_b)
+        assert tb_still["status"] == "waiting_approval"
+
+        # Resolve Thread B by exact request_id.
+        res_b = worker_on.call(
+            "tool.execute",
+            {
+                "tool": "approve_agent_permission",
+                "args": {"decision": "reject", "request_id": req_b},
+            },
+        )
+        assert res_b["status"] == "verified"
+        after_b = worker_on.wait_for_panel(
+            lambda p: any(
+                t["id"] == tid_b and t["status"] == "done"
+                for t in (p.get("data") or {}).get("threads", [])
+            )
+        )
+        tb_done = next(t for t in after_b["data"]["threads"] if t["id"] == tid_b)
+        assert "Action rejected by user." in tb_done["messages"][-1]["text"]
+
+        assert worker_on.shutdown() == 0
+    finally:
+        if worker_on._proc.poll() is None:
+            worker_on.shutdown()
+
+    for entry in _read_trace(trace_file):
+        if entry.get("event") == "started":
+            assert _wait_pid_dead(entry["pid"])

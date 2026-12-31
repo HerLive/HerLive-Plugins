@@ -1,35 +1,36 @@
-# ACP Agent Workbench (`herlive.acp-agent-workbench`)
+# ACP Agent Workbench
 
-Run **Claude Code**, **Codex CLI**, **Gemini CLI**, **OpenCode (ACP)**, or any stdio **Agent Client Protocol (ACP)** coding agent in parallel from inside HerLive — with real-time reasoning and tool-call streaming, interactive permission approval cards, dual Sidebar + Stage views, and optional voice progress updates.
+Run **Claude Code**, **Codex CLI**, **Gemini CLI**, **OpenCode (ACP)**, or any custom stdio **Agent Client Protocol (ACP)** coding agent in the background while staying in your live HerLive voice session.
 
-## Architecture
+![ACP Agent Workbench sidebar beside the live HerLive stage](assets/preview-sidebar.webp)
 
-Pure Python 3.11+ standard library runtime worker with zero external dependencies:
+![Full-stage ACP Agent Workbench with parallel threads](assets/preview-stage.webp)
 
-- [`herlive-plugin.toml`](herlive-plugin.toml) — Schema v1 manifest declaring sidebar & stage iframe UI actions, 3 non-blocking external tools, settings, artwork, and `zh-CN` localization.
-- [`acp_client.py`](acp_client.py) — Bidirectional asyncio ACP JSON-RPC 2.0 stdio client implementing `initialize` -> `session/new` -> `session/prompt`, `session/update` streaming (`agent_message_chunk`, `agent_thought_chunk`, `tool_call`, `tool_call_update`, `plan`), non-blocking `session/request_permission` approvals, `session/cancel`, and orphan-free process-group reaping.
-- [`cli_adapters.py`](cli_adapters.py) — Auto-detection via `shutil.which` + custom ACP command routing and stateful NDJSON streaming adapters for `claude`, `codex`, and `gemini`, plus ACP launch support for `opencode acp` and `custom_acp`.
-- [`worker.py`](worker.py) — HerLive JSON-RPC 2.0 stdio worker synchronizing both `workbench_sidebar` and `workbench_stage` via throttled `ui.update_panel` notifications, atomic bounded thread persistence (`<data_dir>/threads.json`, strictly `<= 180 KB` wire payloads), and optional `session.external_event` voice updates.
+## Key Capabilities
+
+- **Voice-first task delegation**: Ask HerLive during a call to hand off coding, debugging, or test runs to a background agent without pausing your conversation.
+- **Parallel threads & dual views**: Run multiple agent threads simultaneously across different repositories or harnesses, switching freely between the compact sidebar and the full-stage workbench.
+- **Multi-turn continuity (ACP & CLI `--resume`)**: Continue any existing thread with follow-up prompts while keeping full session context—natively over persistent ACP sessions or via CLI `--resume` for supported local CLIs.
+- **Live tool streaming & permission cards**: Follow reasoning, plans, and tool executions as they stream in, and approve or deny sensitive agent actions directly in the workbench.
+- **Optional voice permission approval**: Permission prompts require an explicit UI click by default; enable **Allow Voice Permission Approval** in plugin settings if you want to confirm pending requests verbally during a call.
 
 ## Supported Harnesses
 
-| Harness ID | Command | Protocol |
+| Harness | Local Command | Connection |
 | --- | --- | --- |
-| `claude` | `claude -p <prompt> --output-format stream-json --verbose` | `stream-json` |
-| `codex` | `codex exec --json <prompt>` | `jsonl` |
-| `gemini` | `gemini --output-format stream-json -p <prompt>` | `stream-json` |
-| `opencode` | `opencode acp` | `acp` |
-| `custom_acp` | Configured `custom_acp_command` (or `HERLIVE_ACP_MOCK_CMD`) | `acp` |
+| Auto-detect | Picks the first installed local CLI/ACP binary | Automatic |
+| Claude Code | `claude` | Local CLI (`--resume` follow-ups) |
+| Codex CLI | `codex` | Local CLI (`--resume` follow-ups) |
+| Gemini CLI | `gemini` | Local CLI (`--resume` follow-ups) |
+| OpenCode (ACP) | `opencode acp` | Persistent ACP session |
+| Custom ACP Command | Any stdio ACP server configured in settings | Persistent ACP session |
 
-## External Tools
+## Quick Start & Tips
 
-- `delegate_agent_task(prompt, cwd?, harness?, thread_id?)` — Starts a coding agent asynchronously in the background and returns `thread_id` immediately without blocking the real-time voice loop.
-- `check_agent_task(thread_id?)` — Read-only status, plan, pending approvals, tool calls, and latest reply inspection.
-- `cancel_agent_task(thread_id?)` — Sends `session/cancel` (ACP) or terminates the CLI process group cleanly.
-
-## Verification
-
-```sh
-pytest -q tests/test_acp_workbench.py
-python3 ../../skills/herlive-plugin-dev/scripts/verify_plugin.py . --smoke-test
-```
+1. Install at least one supported coding CLI (such as `claude`, `codex`, `gemini`, or `opencode`) on your `PATH`, or enter a custom stdio command in **Custom ACP Command** (for example, `opencode acp`).
+2. Open **Settings -> Plugins -> ACP Agent Workbench** to set your **Default Agent Harness**, **Default Workspace Directory**, **Voice Progress Updates**, and—optionally—**Allow Voice Permission Approval**.
+3. Open **Agent Workbench** from the workspace header (sidebar view) or the left navigation bar (full-stage view).
+4. During a live voice session, try saying:
+   - *"Delegate a task to run the test suite and summarize any failures in this repo."*
+   - *"Check how the background coding agent is doing."*
+   - *"Follow up on that thread and ask it to add a regression test."*

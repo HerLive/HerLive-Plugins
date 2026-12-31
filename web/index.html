@@ -111,6 +111,9 @@
         <span id="author"></span>
         <a id="source" target="_blank" rel="noopener noreferrer"></a>
       </div>
+      <section id="readmeSection" hidden>
+        <div id="readmeContent" class="markdown"></div>
+      </section>
       <details id="audit">
         <summary>
           <svg class="icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
@@ -135,6 +138,19 @@
         <textarea id="copyField" readonly rows="6"></textarea>
         <button class="primary" data-i18n="close">关闭</button>
       </form>
+    </dialog>
+    <dialog id="lightbox" aria-labelledby="lightboxCaption">
+      <div class="lightbox-bar">
+        <span id="lightboxCaption"></span>
+        <button id="lightboxClose" type="button" autofocus>
+          <svg class="icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M5.5 5.5l13 13M18.5 5.5l-13 13" />
+          </svg>
+        </button>
+      </div>
+      <div class="lightbox-stage">
+        <img id="lightboxImg" alt="" referrerpolicy="no-referrer" />
+      </div>
     </dialog>
 
     <!-- Gallery and drawer share the same paint servers at different preview sizes. -->

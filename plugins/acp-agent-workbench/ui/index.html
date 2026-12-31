@@ -667,6 +667,11 @@
         border: 1px solid var(--line);
         font-size: 12px;
       }
+      .perm-hint {
+        margin-top: 8px;
+        font-size: 11px;
+        color: var(--secondary);
+      }
       #plan {
         margin: 0 var(--margin);
         border-bottom: 1px solid var(--line);
@@ -1156,7 +1161,13 @@
         loaded = false,
         chromeKey = "",
         sending = false;
-      let data = { threads: [], harnesses: [], default_cwd: "", active_thread_id: null };
+      let data = {
+        threads: [],
+        harnesses: [],
+        default_cwd: "",
+        active_thread_id: null,
+        allow_voice_approval: false,
+      };
       let workspace = "",
         active = null,
         choice = "",
@@ -1451,7 +1462,14 @@
         const next = JSON.stringify([
           zh,
           active?.id,
-          data.threads.map((th) => [th.id, th.title, th.status, th.harness, th.cwd]),
+          data.threads.map((th) => [
+            th.id,
+            th.title,
+            th.status,
+            th.harness,
+            th.cwd,
+            !!th.has_session_context,
+          ]),
           data.harnesses.map((h) => h.label),
         ]);
         if (railKey === next) {
@@ -1488,7 +1506,10 @@
             th.status === "idle" ? icon("thread", "muted") : indicator(th.status),
             info,
           );
-          select.title = [title, th.cwd, statusName(th.status)].join("\n");
+          const resumeTip = th.has_session_context
+            ? t("Conversation context ready to resume", "支持延续上次会话上下文")
+            : "";
+          select.title = [title, th.cwd, statusName(th.status), resumeTip].filter(Boolean).join("\n");
           select.setAttribute("aria-current", selected);
           select.onclick = async () => {
             await invoke("select_thread", { thread_id: th.id });
@@ -1693,7 +1714,8 @@
       }
       function permissions(requests) {
         const container = $("permissions");
-        const key = JSON.stringify([zh, active?.id, requests]);
+        const voiceApproval = !!data.allow_voice_approval;
+        const key = JSON.stringify([zh, active?.id, voiceApproval, requests]);
         if (container.signature === key) return;
         container.signature = key;
         container.replaceChildren();
@@ -1739,6 +1761,21 @@
             actions.append(b);
           }
           card.append(actions);
+          card.append(
+            el(
+              "p",
+              "perm-hint",
+              voiceApproval
+                ? t(
+                    "Voice approval is on — you can also tell HerLive to allow or reject.",
+                    "已开启语音确认，也可直接口头告知 HerLive 允许或拒绝",
+                  )
+                : t(
+                    "Click to confirm (enable voice approval in plugin settings).",
+                    "仅支持点击确认（可在设置中开启语音确认）",
+                  ),
+            ),
+          );
           container.append(card);
         }
       }
@@ -1839,9 +1876,14 @@
           jump.onclick = () => $("permissions").scrollIntoView({ block: "start" });
           $("status").lastChild.replaceWith(jump);
         }
-        $("status").title = data.auto_report_voice
-          ? t("Automatic voice reports on", "已开启自动语音汇报")
-          : state;
+        const statusTips = [];
+        if (active?.has_session_context)
+          statusTips.push(
+            t("Follow-ups continue this session context", "后续消息将延续当前会话上下文"),
+          );
+        if (data.auto_report_voice)
+          statusTips.push(t("Automatic voice reports on", "已开启自动语音汇报"));
+        $("status").title = statusTips.length ? statusTips.join(" · ") : state;
       }
       async function submit() {
         if ($("submit").disabled) return;

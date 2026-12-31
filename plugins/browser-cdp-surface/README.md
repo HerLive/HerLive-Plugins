@@ -1,16 +1,19 @@
-# Browser CDP Surface (`herlive.browser-cdp-surface`)
+# Browser CDP Surface
 
-Official zero-dependency HerLive **Surface** plugin that observes and operates a Chrome, Chromium, Edge, or Brave tab directly over the **Chrome DevTools Protocol (CDP)**—without moving or stealing your host mouse or keyboard focus.
+Connect HerLive directly to a Chrome, Chromium, Edge, or Brave tab over the **Chrome DevTools Protocol (CDP)**—letting HerLive see live viewport screenshots, click, type, scroll, and navigate pages in the background without touching your host mouse or keyboard.
 
-## Highlights
+![Browser CDP Surface configuration in Settings -> Desktop](assets/preview-settings.webp)
 
-- **Pure Python 3.11+ standard library**: includes a complete RFC 6455 WebSocket client (`cdp_client.py`) with handshake verification, masked frames, fragmented messages, extended payload lengths, ping/pong handling, and direct HTTP target discovery (zero `pip` dependencies).
-- **Background browser automation**: captures real viewport JPEG screenshots via `Page.captureScreenshot`, extracts visible interactive DOM elements in HerLive's unified `0..1000` coordinate space, and dispatches `click` (left/right, single/double, `hover`), `type` (`Input.insertText` + optional `at`/`replace`/`submit`), `press` (shortcuts & navigation keys), `scroll` (`mouseWheel`), `drag`, `open_app`/`navigate` (`Page.navigate`), and `switch_window` across open tabs.
-- **Graceful offline behavior**: `initialize` never blocks if Chrome isn't running yet, and `observe`/`execute` return clear launch guidance when the configured debugging port is unreachable.
+## Key Capabilities
 
-## Quick Start
+- **Background browser operation**: Interacts directly with the target browser tab over CDP without moving your system cursor or stealing window focus from your active apps.
+- **Full page interaction**: Captures real viewport screenshots, identifies interactive page links and inputs, and supports clicking (left, right, double, hover), typing, keyboard shortcuts, scrolling, dragging, URL navigation, and tab switching.
+- **Flexible tab targeting**: Automatically attaches to the first regular webpage tab, or targets a specific tab by adding an optional **Target URL Filter** substring.
+- **Tunable viewport & screenshot quality**: Customize CDP host/port, fallback viewport dimensions, and JPEG screenshot quality directly inside **Settings -> Desktop**.
 
-1. Launch Chrome/Chromium with remote debugging enabled (using a separate profile directory if Chrome is already running):
+## Quick Start & Tips
+
+1. Launch Chrome or Chromium with remote debugging enabled (use a separate `--user-data-dir` if Chrome is already running):
 
    ```sh
    # macOS
@@ -23,11 +26,6 @@ Official zero-dependency HerLive **Surface** plugin that observes and operates a
    Start-Process chrome.exe "--remote-debugging-port=9222 --user-data-dir=$env:TEMP\chrome-cdp"
    ```
 
-2. Install and enable **Browser CDP Surface** in **Settings -> Plugins**, adjust host/port or optional URL filter in **Settings -> Desktop**, and select **Browser Tab (CDP)** as your active surface.
-
-## Validate & Test
-
-```sh
-python3 skills/herlive-plugin-dev/scripts/verify_plugin.py plugins/browser-cdp-surface --smoke-test
-pytest plugins/browser-cdp-surface/tests/test_browser_cdp_surface.py
-```
+2. Open any webpage you want HerLive to work with in that debugging browser window.
+3. Enable **Browser CDP Surface** in **Settings -> Plugins**, then open **Settings -> Desktop** and set **Collaboration Surface** to **Browser Tab (CDP)**.
+4. Leave **CDP Host** (`127.0.0.1`) and **CDP Port** (`9222`) at their defaults unless you launched Chrome on a different port, and optionally add a **Target URL Filter** (such as `github.com` or `docs`) to pin a specific tab.

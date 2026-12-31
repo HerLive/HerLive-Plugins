@@ -4,6 +4,7 @@ name = "Amber Atelier"
 version = "1.0.0"
 description = "Warm parchment and roasted-amber semantic palette for light and dark HerLive workspaces."
 author = "HerLive Team"
+readme = "README.md"
 min_core_protocol = 1
 permissions = ["skin:provide"]
 
@@ -16,6 +17,7 @@ tint = "#ead7bb"
 [i18n.zh-CN]
 name = "琥珀工坊"
 description = "以温润的纸白和深琥珀色为工作区配色，提供浅色和深色两套主题。"
+readme = "README.zh-CN.md"
 skins = { amber-atelier = "琥珀工坊" }
 
 [[contributes.skins]]

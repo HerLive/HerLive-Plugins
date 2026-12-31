@@ -4,6 +4,7 @@ name = "Session Notes & Actions"
 version = "1.0.0"
 description = "Full-stage workspace for persistent meeting notes, checkable action items, live call transcript capture, and clean Markdown export."
 author = "HerLive Team"
+readme = "README.md"
 min_core_protocol = 1
 permissions = [
   "ui:header_action",
@@ -25,6 +26,7 @@ tint = "#bbd9d0"
 [i18n.zh-CN]
 name = "会话纪要与待办"
 description = "整页式会议纪要与可执行待办工作台，支持实时摘录通话转写、勾选跟踪、语音回传与一键导出 Markdown。"
+readme = "README.zh-CN.md"
 
 [i18n.zh-CN.settings.default_template]
 label = "默认纪要模板"

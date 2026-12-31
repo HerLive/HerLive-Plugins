@@ -17,12 +17,14 @@ import datetime as dt
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
 import tomllib
+import urllib.parse
 import zipfile
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -32,6 +34,32 @@ FIXED_ZIP_TIME = (2025, 1, 1, 0, 0, 0)
 SKIP_DIRS = frozenset({"__pycache__", ".git", ".pytest_cache", "node_modules"})
 SKIP_FILES = frozenset({".DS_Store", "Thumbs.db", ".etag"})
 SKIP_SUFFIXES = (".pyc", ".pyo")
+MAX_README_BYTES = 64 * 1024
+MAX_MEDIA_SVG_BYTES = 64 * 1024
+MAX_MEDIA_RASTER_BYTES = 256 * 1024
+ALLOWED_MEDIA_EXTS = (".svg", ".png", ".webp")
+
+_MD_FENCE_RE = re.compile(r"^\s*(`{3,}|~{3,})")
+_MD_IMAGE_RE = re.compile(
+    r"!\[(?P<alt>[^\]]*)\]\("
+    r"(?P<target><[^>]+>|[^)\s]+)"
+    r"(?P<title>\s+(?:\"[^\"]*\"|'[^']*'))?"
+    r"\)"
+)
+_SVG_FORBIDDEN_TAG_RE = re.compile(
+    r"<\s*(?:script|foreignobject|iframe|object|embed|audio|video|animate|set|handler)\b",
+    re.IGNORECASE,
+)
+_SVG_EVENT_HANDLER_RE = re.compile(r"\bon[a-z]+\s*=", re.IGNORECASE)
+_SVG_UNSAFE_SCHEME_RE = re.compile(
+    r"(?:javascript|vbscript)\s*:|data\s*:\s*text/html", re.IGNORECASE
+)
+_SVG_EXTERNAL_REF_RE = re.compile(
+    r"""(?:(?:xlink:)?href|src)\s*=\s*["']\s*(?:https?:|file:|//)"""
+    r"""|url\s*\(\s*["']?\s*(?:https?:|file:|//)""",
+    re.IGNORECASE,
+)
+_SVG_IMPORT_RE = re.compile(r"@import\b", re.IGNORECASE)
 
 
 def _sha256_file(path: Path) -> str:
@@ -97,6 +125,199 @@ def _publish_artwork(
         "tone": tone,
         "tint": tint,
     }
+
+
+def _resolve_safe_plugin_file(plugin_dir: Path, rel_path: str, *, label: str) -> Path:
+    clean = rel_path.strip()
+    if not clean or "\\" in clean:
+        raise RuntimeError(f"Unsafe relative path for {label}: {rel_path!r}")
+    rel = PurePosixPath(clean)
+    if rel.is_absolute() or ".." in rel.parts or not rel.parts:
+        raise RuntimeError(f"Unsafe relative path for {label}: {rel_path!r}")
+    root = plugin_dir.resolve()
+    cursor = root
+    for part in rel.parts:
+        cursor = cursor / part
+        if cursor.is_symlink():
+            raise RuntimeError(f"Symlink not allowed for {label}: {rel_path!r}")
+    resolved = cursor.resolve()
+    if not resolved.is_relative_to(root):
+        raise RuntimeError(f"Path escapes plugin root for {label}: {rel_path!r}")
+    if not cursor.is_file():
+        raise RuntimeError(f"Missing file for {label}: {rel_path!r}")
+    return cursor
+
+
+def _validate_media_asset(src: Path, *, label: str) -> None:
+    lower = src.name.lower()
+    if not lower.endswith(ALLOWED_MEDIA_EXTS):
+        raise RuntimeError(
+            f"Unsupported image extension for {label}: {src.name!r} "
+            "(allowed: .svg, .png, .webp)"
+        )
+    raw = src.read_bytes()
+    if lower.endswith(".svg"):
+        if len(raw) > MAX_MEDIA_SVG_BYTES:
+            raise RuntimeError(f"SVG media exceeds {MAX_MEDIA_SVG_BYTES} bytes for {label}")
+        try:
+            text = raw.decode("utf-8")
+        except UnicodeDecodeError as exc:
+            raise RuntimeError(f"SVG media must be valid UTF-8 for {label}") from exc
+        if "<svg" not in text.lower():
+            raise RuntimeError(f"SVG media missing <svg> root for {label}")
+        if (
+            _SVG_FORBIDDEN_TAG_RE.search(text)
+            or _SVG_EVENT_HANDLER_RE.search(text)
+            or _SVG_UNSAFE_SCHEME_RE.search(text)
+            or _SVG_EXTERNAL_REF_RE.search(text)
+            or _SVG_IMPORT_RE.search(text)
+        ):
+            raise RuntimeError(f"SVG media failed static safety checks for {label}")
+        return
+    if len(raw) > MAX_MEDIA_RASTER_BYTES:
+        raise RuntimeError(f"Raster media exceeds {MAX_MEDIA_RASTER_BYTES} bytes for {label}")
+    if lower.endswith(".png") and not raw.startswith(b"\x89PNG\r\n\x1a\n"):
+        raise RuntimeError(f"Invalid PNG header for {label}")
+    if lower.endswith(".webp") and (len(raw) < 12 or raw[:4] != b"RIFF" or raw[8:12] != b"WEBP"):
+        raise RuntimeError(f"Invalid WebP header for {label}")
+
+
+def _rewrite_readme_images(
+    markdown_text: str,
+    *,
+    plugin_dir: Path,
+    plugin_id: str,
+    media_dir: Path,
+    clean_site_url: str,
+    label: str,
+) -> str:
+    assets_root = (plugin_dir / "assets").resolve()
+
+    def _replace(match: re.Match[str]) -> str:
+        alt = match.group("alt")
+        raw_target = match.group("target")
+        title = match.group("title") or ""
+        target = (
+            raw_target[1:-1]
+            if raw_target.startswith("<") and raw_target.endswith(">")
+            else raw_target
+        )
+        lower_target = target.lower()
+        if lower_target.startswith(("https://", "http://")):
+            return match.group(0)
+        norm = target[2:] if target.startswith("./") else target
+        rel_posix = PurePosixPath(norm)
+        if (
+            "\\" in norm
+            or rel_posix.is_absolute()
+            or ".." in rel_posix.parts
+            or len(rel_posix.parts) < 2
+            or rel_posix.parts[0] != "assets"
+        ):
+            raise RuntimeError(
+                f"{label} references image outside 'assets/': {target!r}"
+            )
+        src = _resolve_safe_plugin_file(plugin_dir, norm, label=f"{label} image {target!r}")
+        if not src.resolve().is_relative_to(assets_root):
+            raise RuntimeError(f"{label} image escapes assets/: {target!r}")
+        _validate_media_asset(src, label=f"{label} image {target!r}")
+        rel_under_assets = PurePosixPath(*rel_posix.parts[1:])
+        dest = media_dir / plugin_id / rel_under_assets
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(src, dest)
+        quoted_rel = urllib.parse.quote(rel_under_assets.as_posix(), safe="/")
+        return f"![{alt}]({clean_site_url}/media/{plugin_id}/{quoted_rel}{title})"
+
+    out_lines: list[str] = []
+    fence_char = ""
+    fence_len = 0
+    for line in markdown_text.splitlines(keepends=True):
+        fence_match = _MD_FENCE_RE.match(line)
+        if fence_match:
+            marker = fence_match.group(1)
+            if not fence_char:
+                fence_char = marker[0]
+                fence_len = len(marker)
+            elif (
+                marker[0] == fence_char
+                and len(marker) >= fence_len
+                and not line[fence_match.end() :].strip()
+            ):
+                fence_char = ""
+                fence_len = 0
+            out_lines.append(line)
+            continue
+        if fence_char:
+            out_lines.append(line)
+            continue
+        out_lines.append(_MD_IMAGE_RE.sub(_replace, line))
+    return "".join(out_lines)
+
+
+def _publish_readmes(
+    plugin_dir: Path,
+    manifest: dict[str, Any],
+    *,
+    plugin_id: str,
+    docs_dir: Path,
+    media_dir: Path,
+    clean_site_url: str,
+) -> tuple[str | None, dict[str, str]]:
+    """Publish top-level and localized plugin Markdown READMEs and rewrite relative asset images."""
+
+    def _publish_one(rel_path: str, dest_name: str, *, label: str) -> str:
+        if not rel_path.strip().lower().endswith(".md"):
+            raise RuntimeError(f"README must be a .md file for {label}: {rel_path!r}")
+        src = _resolve_safe_plugin_file(plugin_dir, rel_path, label=label)
+        raw = src.read_bytes()
+        if len(raw) > MAX_README_BYTES:
+            raise RuntimeError(f"README exceeds {MAX_README_BYTES} bytes for {label}")
+        try:
+            text = raw.decode("utf-8")
+        except UnicodeDecodeError as exc:
+            raise RuntimeError(f"README must be valid UTF-8 for {label}") from exc
+        rewritten = _rewrite_readme_images(
+            text,
+            plugin_dir=plugin_dir,
+            plugin_id=plugin_id,
+            media_dir=media_dir,
+            clean_site_url=clean_site_url,
+            label=label,
+        )
+        docs_dir.mkdir(parents=True, exist_ok=True)
+        (docs_dir / dest_name).write_text(rewritten, encoding="utf-8")
+        return f"{clean_site_url}/docs/{dest_name}"
+
+    readme_url: str | None = None
+    raw_readme = manifest.get("readme")
+    if isinstance(raw_readme, str) and raw_readme.strip():
+        readme_url = _publish_one(
+            raw_readme.strip(),
+            f"{plugin_id}.md",
+            label=f"{plugin_id} readme",
+        )
+    elif (plugin_dir / "README.md").exists() or (plugin_dir / "README.md").is_symlink():
+        readme_url = _publish_one(
+            "README.md",
+            f"{plugin_id}.md",
+            label=f"{plugin_id} readme",
+        )
+
+    localized_urls: dict[str, str] = {}
+    raw_i18n = manifest.get("i18n")
+    if isinstance(raw_i18n, dict):
+        for locale, table in sorted(raw_i18n.items()):
+            if not isinstance(locale, str) or not isinstance(table, dict):
+                continue
+            raw_loc_readme = table.get("readme")
+            if isinstance(raw_loc_readme, str) and raw_loc_readme.strip():
+                localized_urls[locale] = _publish_one(
+                    raw_loc_readme.strip(),
+                    f"{plugin_id}.{locale}.md",
+                    label=f"{plugin_id} i18n.{locale}.readme",
+                )
+
+    return readme_url, localized_urls
 
 
 def _detect_slots(manifest: dict[str, Any]) -> list[str]:
@@ -237,6 +458,8 @@ def build_site(
     official_ids: set[str] = set()
     packages_dir = out_dir / "packages"
     covers_dir = out_dir / "covers"
+    docs_dir = out_dir / "docs"
+    media_dir = out_dir / "media"
     for entry in sorted(plugins_root.iterdir(), key=lambda p: p.name):
         if entry.is_symlink() or not entry.is_dir():
             continue
@@ -262,6 +485,16 @@ def build_site(
             covers_dir=covers_dir,
             clean_site_url=clean_site_url,
         )
+        readme_url, localized_readmes = _publish_readmes(
+            entry,
+            manifest,
+            plugin_id=plugin_id,
+            docs_dir=docs_dir,
+            media_dir=media_dir,
+            clean_site_url=clean_site_url,
+        )
+        for loc, loc_readme_url in localized_readmes.items():
+            i18n_summary.setdefault(loc, {})["readme_url"] = loc_readme_url
         registry_item: dict[str, Any] = {
             "id": plugin_id,
             "name": str(manifest["name"]).strip(),
@@ -277,6 +510,8 @@ def build_site(
             "min_core_protocol": int(manifest.get("min_core_protocol", 1)),
             "homepage": f"{clean_site_url}/#{plugin_id}",
         }
+        if readme_url:
+            registry_item["readme_url"] = readme_url
         if i18n_summary:
             registry_item["i18n"] = i18n_summary
         if artwork_meta:

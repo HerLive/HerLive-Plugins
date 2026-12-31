@@ -4,6 +4,7 @@ name = "Browser CDP Surface"
 version = "1.0.0"
 description = "Operate a Chrome/Chromium tab directly over Chrome DevTools Protocol (CDP) with real viewport screenshots, DOM links, clicks, typing, scrolling, and navigation—without hijacking your host cursor."
 author = "HerLive Team"
+readme = "README.md"
 min_core_protocol = 1
 permissions = ["surface:provide", "network:outbound"]
 
@@ -16,6 +17,7 @@ tint = "#c3d9e1"
 [i18n.zh-CN]
 name = "浏览器 CDP 协作面"
 description = "通过 Chrome DevTools Protocol 直连浏览器标签页，实现后台截图、点击、输入、滚动与跳转，不抢占本机键鼠焦点。"
+readme = "README.zh-CN.md"
 surfaces = { browser-cdp = "浏览器 CDP 标签页" }
 
 [i18n.zh-CN.settings.cdp_host]
