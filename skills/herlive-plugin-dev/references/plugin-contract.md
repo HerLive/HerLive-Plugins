@@ -154,7 +154,7 @@ Every message is a single UTF-8 JSON object terminated by `\n`. Workers MUST flu
 
 | Method | Params | Expected Result |
 | --- | --- | --- |
-| `initialize` | `{"protocol_version": 1, "plugin_id": str, "settings": {...}, "permissions": [str]}` | `{"ok": true, ...}` |
+| `initialize` | `{"protocol_version": 1, "plugin_id": str, "locale": str, "settings": {...}, "permissions": [str]}` | `{"ok": true, ...}` |
 | `tool.execute` | `{"tool": str, "action_id": str, "generation": int, "args": {...}}` | `{"status": "verified"\|"error"\|"not_sent"\|"unknown", "delivery": "delivered"\|"not_sent", "evidence": str, "error_code"?: str}` |
 | `hook.invoke` | `{"hook": str, "payload": {...}}` | For `onBeforeToolCall`: `{"decision": "allow"\|"deny"\|"require_approval", "reason"?: str, "args"?: {...}}`; `onSessionStart`: `{"custom_instructions"?: str}`; `onBeforeCompact`: `{"pinned_facts"?: [str]}`; `onAfterToolCall`: `{"append_evidence"?: str}`; others: `{"ok": true}` |
 | `ui.action` | `{"action_id": str, "event": str, "payload": {...}}` | `PluginPanelState` object (or `{"panel": PluginPanelState}`) or `null` |
@@ -174,7 +174,7 @@ Every message is a single UTF-8 JSON object terminated by `\n`. Workers MUST flu
 
 | Method | Params | Expected Result |
 | --- | --- | --- |
-| `initialize` | `{"protocol_version": 1, "surface_id": str, "settings": {...}}` | `{"environment": {platform, os_label, modifier_key, form_factor, grounding_hint, os_habits, supports_menu_bar}, "capabilities": {surface, supports_ax, supports_windows, supports_menu_bar, supports_zoom}}` |
+| `initialize` | `{"protocol_version": 1, "surface_id": str, "locale": str, "settings": {...}}` | `{"environment": {platform, os_label, modifier_key, form_factor, grounding_hint, os_habits, supports_menu_bar}, "capabilities": {surface, supports_ax, supports_windows, supports_menu_bar, supports_zoom}}` |
 | `observe` | `{"include_frame": bool, "force_frame": bool, "query": str\|null, "max_depth": int\|null, "ax_timeout_ms": int, "wait_ms": int}` | `{"fg_label": str, "cursor_norm": [x, y]\|null, "frame_b64"?: str, "frame_mime"?: str, "frame_width"?: int, "frame_height"?: int, "view": {"window": str, "targets": [str]}}` |
 | `execute` | `{"order": {"op": str, "args": {...}}}` | `{"status": str, "delivery": str, "evidence": str, "await_vision": bool, "error_code"?: str, "executed_at_ms"?: int}` |
 | `shutdown` | `{}` | `{"ok": true}` (flush reply and exit `0`) |
@@ -191,8 +191,8 @@ Every message uses `bridge: "HerLivePluginBridge"` over `window.parent.postMessa
 
 ### Host -> Iframe Messages
 
-- **Initial handshake**: `{"bridge": "HerLivePluginBridge", "type": "ready", "plugin_id": str, "action_id": str, "mode": "sidebar"|"modal"|"stage", "theme": {"theme": "light"|"dark", "skin": str, "reducedMotion": bool, "highContrast": bool, "tokens": {"--scene": "...", ...}}}`
-- **Theme sync**: `{"bridge": "HerLivePluginBridge", "type": "theme", "theme": {"theme": "light"|"dark", "skin": str, "reducedMotion": bool, "highContrast": bool, "tokens": {"--scene": "...", ...}}}`
+- **Initial handshake**: `{"bridge": "HerLivePluginBridge", "type": "ready", "plugin_id": str, "action_id": str, "mode": "sidebar"|"modal"|"stage", "theme": {"theme": "light"|"dark", "skin": str, "locale": str, "reducedMotion": bool, "highContrast": bool, "tokens": {"--scene": "...", ...}}}`
+- **Theme sync**: `{"bridge": "HerLivePluginBridge", "type": "theme", "theme": {"theme": "light"|"dark", "skin": str, "locale": str, "reducedMotion": bool, "highContrast": bool, "tokens": {"--scene": "...", ...}}}`
 - **Panel state update**: `{"bridge": "HerLivePluginBridge", "type": "panel", "panel": PluginPanelState}`
 - **Host top-bar action click**: `{"bridge": "HerLivePluginBridge", "type": "chrome.action", "action_id": str}`
 - **Correlated response**: `{"bridge": "HerLivePluginBridge", "type": "response", "id": "<req_id>", "ok": true, "result": ...}` or `{"bridge": "HerLivePluginBridge", "type": "response", "id": "<req_id>", "ok": false, "error": "..."}`
@@ -228,8 +228,27 @@ Every message uses `bridge: "HerLivePluginBridge"` over `window.parent.postMessa
       "archive_url": "https://herlive.github.io/HerLive-Plugins/packages/herlive.amber-atelier-skin-1.0.0.zip",
       "sha256": null,
       "min_core_protocol": 1,
-      "homepage": "https://herlive.github.io/HerLive-Plugins/#herlive.amber-atelier-skin"
+      "homepage": "https://herlive.github.io/HerLive-Plugins/#herlive.amber-atelier-skin",
+      "i18n": {
+        "zh-CN": {
+          "name": "琥珀工坊",
+          "description": "以温润的纸白和深琥珀色为工作区配色，提供浅色和深色两套主题。"
+        }
+      },
+      "artwork": {
+        "cover_url": "https://herlive.github.io/HerLive-Plugins/covers/herlive.amber-atelier-skin.svg",
+        "cover_dark_url": "https://herlive.github.io/HerLive-Plugins/covers/herlive.amber-atelier-skin-dark.svg",
+        "tone": "#94623e",
+        "tint": "#ead7bb"
+      }
     }
   ]
 }
 ```
+
+---
+
+## 10. Optional `[artwork]` & `[i18n.<locale>]` Manifest Tables
+
+- **`[artwork]`**: `{ cover?: "assets/*.svg|png|webp", cover_dark?: "assets/*.svg|png|webp", tone?: "#hex", tint?: "#hex" }`. SVG covers must be UTF-8, `<= 64 KB`, include `viewBox` (recommended `0 0 240 120`), and contain zero active elements (`<script>`, `<foreignObject>`, `on*=`, external URLs). Raster PNG/WebP covers are capped at `256 KB`. See [`artwork-guide.md`](artwork-guide.md).
+- **`[i18n.<locale>]`**: Optional BCP-47 locale map (up to 16 locales, e.g. `[i18n.zh-CN]`) with keys `name`, `description`, `skins` (`{ <skin_id> = "..." }`), `surfaces` (`{ <surface_id> = "..." }`), `settings.<field_key>` (`{ label, description, placeholder, options }`), and `ui_actions.<action_id>` (`{ label, title }`). Missing fields fall back to top-level defaults.

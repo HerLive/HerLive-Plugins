@@ -5,7 +5,7 @@ description: Build, verify, smoke-test, and package schema-v1 HerLive plugins (`
 
 # HerLive Plugin Development Skill (`herlive-plugin-dev`)
 
-Use this skill whenever designing, scaffolding, implementing, testing, or publishing a HerLive plugin (`herlive-plugin.toml`, `schema_version = 1`, ADR-013). Always consult [`references/plugin-contract.md`](references/plugin-contract.md) for exact field regexes, enums, permissions, and wire payloads.
+Use this skill whenever designing, scaffolding, implementing, testing, or publishing a HerLive plugin (`herlive-plugin.toml`, `schema_version = 1`, ADR-013). Always consult [`references/plugin-contract.md`](references/plugin-contract.md) for exact field regexes, enums, permissions, and wire payloads, and [`references/artwork-guide.md`](references/artwork-guide.md) when crafting custom gallery cover artwork.
 
 ## Step 0: Self-Update Check (Mandatory First Step)
 
@@ -52,8 +52,10 @@ Supported `--slot` values: `skin`, `surface`, `personalization`, `tool_pack`, `u
 2. **ASCII Wire Identifiers**: `id` must match `^[a-z0-9][a-z0-9._-]{0,63}$`. Option/skin/surface/action IDs match `^[a-z0-9][a-z0-9_-]{0,47}$`. Settings field keys match `^[a-zA-Z][a-zA-Z0-9_]{0,47}$`. External tool names match `^[a-z][a-z0-9_]{0,63}$` and must not collide with any of the 27 reserved built-in tool names.
 3. **Least-Privilege Permissions**: Declare only permissions your plugin actually uses (out of the 20 exact permission strings in `references/plugin-contract.md`). Missing permissions fail validation immediately; extra permissions increase user review friction during install.
 4. **Secret Isolation**: Declare API keys or tokens as `type = "secret"` under `[[settings.fields]]` with no `default`. HerLive routes secrets exclusively to `0600 credentials.yaml`, masks them in UI catalogs, excludes them from `{key}` personalization templates, and registers them with `.herlive` export redaction.
-5. **Safe Paths & CSS Tokens**: All `cwd` and `entry` paths must be safe relative POSIX paths (no leading `/`, no `..`, no symlinks). `entry` for iframe UI actions must live under `ui/` and end in `.html` or `.htm`. Skins may override ONLY the 23 semantic tokens in `ALLOWED_SKIN_CSS_VARS` and never touch motion, layout, or pointer optics files.
-6. **KV-Cache Discipline**: L1 contributions (`custom_instructions`, `external_tools`) lock once before the first `observe` and stay byte-identical for the entire run. Never mutate tool catalogs mid-session; push asynchronous updates via append-only `session.external_event` (`<= 2,000` chars).
+5. **Safe Paths & CSS Tokens**: All `cwd`, `entry`, and artwork paths must be safe relative POSIX paths (no leading `/`, no `..`, no symlinks). `entry` for iframe UI actions must live under `ui/` and end in `.html` or `.htm`. Cover artwork under `[artwork]` must live under `assets/` (`.svg`/`.png`/`.webp`). Skins may override ONLY the 23 semantic tokens in `ALLOWED_SKIN_CSS_VARS` and never touch motion, layout, or pointer optics files.
+6. **Multilingual Display Strings (`[i18n.<locale>]`)**: Keep top-level `name`, `description`, and labels in clear default English (international fallback), and add optional `[i18n.zh-CN]` (or any BCP-47 locale tag, up to 16 locales) for localized marketplace cards, settings fields/options, skins, surfaces, and UI action titles. Never localize ASCII IDs or keys. Workers receive `"locale"` in `initialize`, and `iframe` panels receive `theme.locale` on `ready` and live language switches.
+7. **Cover Artwork (`[artwork]`)**: Follow [`references/artwork-guide.md`](references/artwork-guide.md) to draw a calm `240x120` transparent-background `assets/cover.svg` (one iconic tactile/geometric metaphor, zero text/screenshots, zero `<script>`/`<foreignObject>`/external URLs) paired with low-saturation mineral `tone`/`tint` hex colors, or omit `[artwork]` to use HerLive's built-in slot covers.
+8. **KV-Cache Discipline**: L1 contributions (`custom_instructions`, `external_tools`) lock once before the first `observe` and stay byte-identical for the entire run. Never mutate tool catalogs mid-session; push asynchronous updates via append-only `session.external_event` (`<= 2,000` chars).
 
 ## Step 4: `HookBus` & `HostContextAPI` Boundaries
 

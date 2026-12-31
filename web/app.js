@@ -183,37 +183,7 @@ const PERMISSIONS = {
   },
 };
 
-const FEATURED = new Map([
-  [
-    "herlive.amber-atelier-skin",
-    {
-      art: "amber",
-      category: "appearance",
-      name: "琥珀工坊",
-      description: "以温润的纸白和深琥珀色为工作区配色，提供浅色和深色两套主题。",
-    },
-  ],
-  [
-    "herlive.task-radar-assistant",
-    {
-      art: "radar",
-      category: "productivity",
-      name: "任务雷达",
-      description:
-        "在侧栏跟进会话里的待办。这个示例整合了个性化指令、异步工具、操作审核和事件监听，支持声明式面板和嵌入式网页两种界面。",
-    },
-  ],
-  [
-    "herlive.echo-remote-surface",
-    {
-      art: "remote",
-      category: "devices",
-      name: "远程桌面",
-      description:
-        "用于接入远程虚拟机、浏览器或移动设备的 JSON-RPC 2.0 示例。可用任意语言实现，预览画面在内存中模拟生成。",
-    },
-  ],
-]);
+const HEX_COLOR_RE = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
 
 const state = {
   lang: navigator.language.toLowerCase().startsWith("zh") ? "zh" : "en",
@@ -235,6 +205,32 @@ function webUrl(value, base) {
   }
 }
 
+function safeHex(value) {
+  return typeof value === "string" && HEX_COLOR_RE.test(value.trim()) ? value.trim() : "";
+}
+
+function parseI18n(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const out = {};
+  for (const [locale, entry] of Object.entries(raw)) {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) continue;
+    const name = typeof entry.name === "string" ? entry.name.trim() : "";
+    const description = typeof entry.description === "string" ? entry.description.trim() : "";
+    if (name || description) out[locale] = { name, description };
+  }
+  return out;
+}
+
+function parseArtwork(raw, base) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const coverUrl = webUrl(raw.cover_url, base)?.href || null;
+  const coverDarkUrl = webUrl(raw.cover_dark_url, base)?.href || null;
+  const tone = safeHex(raw.tone);
+  const tint = safeHex(raw.tint);
+  if (!coverUrl && !coverDarkUrl && !tone && !tint) return null;
+  return { coverUrl, coverDarkUrl, tone, tint };
+}
+
 function parsePlugin(entry, base) {
   const { id, name, version, slots = [], permissions = [], description = "", author = "" } = entry;
   if (
@@ -249,9 +245,8 @@ function parsePlugin(entry, base) {
   )
     throw new Error("Invalid plugin metadata");
 
-  // A custom feed can reuse an official ID. Keep its identity and copy separate.
+  // A custom feed can reuse an official ID; never confer official trust to custom feeds.
   const officialFeed = state.feed === DEFAULT_REGISTRY;
-  const featured = officialFeed ? FEATURED.get(id) : undefined;
   const trust = officialFeed && ["official", "verified"].includes(entry.trust) ? entry.trust : "external";
   let category = "tools";
   let art = "layers";
@@ -279,9 +274,10 @@ function parsePlugin(entry, base) {
     source,
     archive,
     digest: entry.sha256,
-    featured,
-    category: featured?.category || category,
-    art: featured?.art || art,
+    i18n: parseI18n(entry.i18n),
+    artwork: parseArtwork(entry.artwork, base),
+    category,
+    art,
   };
 }
 
@@ -292,20 +288,60 @@ function element(tag, text, className) {
   return node;
 }
 
-function artwork(art) {
-  const cover = element("span", "", `art ${art}`);
+function fallbackSvg(art) {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   svg.setAttribute("viewBox", "0 0 240 120");
   svg.setAttribute("aria-hidden", "true");
   const use = document.createElementNS(svg.namespaceURI, "use");
   use.setAttribute("href", "#" + art);
   svg.append(use);
-  cover.append(svg);
+  return svg;
+}
+
+function artwork(plugin) {
+  const cover = element("span", "", `art ${plugin.art}`);
+  if (plugin.artwork?.tone) cover.style.setProperty("--tone", plugin.artwork.tone);
+  if (plugin.artwork?.tint) cover.style.setProperty("--tint", plugin.artwork.tint);
+  const imgUrl = state.dark
+    ? plugin.artwork?.coverDarkUrl || plugin.artwork?.coverUrl
+    : plugin.artwork?.coverUrl || plugin.artwork?.coverDarkUrl;
+  if (imgUrl) {
+    const img = document.createElement("img");
+    img.className = "cover-img";
+    img.src = imgUrl;
+    img.alt = "";
+    img.loading = "lazy";
+    img.decoding = "async";
+    img.onerror = () => cover.replaceChildren(fallbackSvg(plugin.art));
+    cover.append(img);
+    return cover;
+  }
+  cover.append(fallbackSvg(plugin.art));
   return cover;
 }
 
+function pickLocale(map, lang) {
+  if (!map) return null;
+  const target = lang === "zh" ? "zh-cn" : "en";
+  const base = lang;
+  for (const [k, v] of Object.entries(map)) {
+    if (k.toLowerCase() === target) return v;
+  }
+  for (const [k, v] of Object.entries(map)) {
+    if (k.toLowerCase() === base) return v;
+  }
+  for (const [k, v] of Object.entries(map)) {
+    if (k.toLowerCase().startsWith(base + "-")) return v;
+  }
+  return null;
+}
+
 function localized(plugin) {
-  return state.lang === "zh" && plugin.featured ? plugin.featured : plugin;
+  const loc = pickLocale(plugin.i18n, state.lang);
+  return {
+    name: loc?.name || plugin.name,
+    description: loc?.description || plugin.description,
+  };
 }
 
 function renderGallery() {
@@ -324,12 +360,17 @@ function renderGallery() {
   for (const plugin of state.plugins) {
     if (state.category !== "all" && state.category !== plugin.category) continue;
     const { name, description } = localized(plugin);
+    const i18nTerms = Object.values(plugin.i18n || {}).flatMap((item) => [
+      item.name || "",
+      item.description || "",
+    ]);
     const terms = [
       plugin.id,
       plugin.name,
       name,
       plugin.description,
       description,
+      ...i18nTerms,
       plugin.author,
       t[plugin.category],
       t[plugin.trust],
@@ -353,7 +394,7 @@ function renderGallery() {
       element("small", `${t[plugin.category]} • ${t[plugin.trust]}`),
       element("span", t.view, "view"),
     );
-    card.append(artwork(plugin.art), caption);
+    card.append(artwork(plugin), caption);
     grid.append(card);
   }
   if (grid.childElementCount) return;
@@ -431,7 +472,7 @@ function syncDrawer() {
   const { name, description } = localized(plugin);
   const { archive, source, digest } = plugin;
   $("drawerHeading").textContent = state.feed === DEFAULT_REGISTRY ? t.details : $("feedInfo").textContent;
-  $("preview").replaceChildren(artwork(plugin.art));
+  $("preview").replaceChildren(artwork(plugin));
   $("pluginName").textContent = name;
   $("description").textContent = description;
   $("author").textContent = `${plugin.author || t.community} · v${plugin.version}`;
@@ -492,11 +533,10 @@ async function loadRegistry(value) {
     if (signal.aborted) return;
     if (data?.schema_version !== 1 || !Array.isArray(data.plugins))
       throw new Error("Invalid registry schema");
-    const featuredOrder = [...FEATURED.keys()];
-    const rank = (item) => (item.featured ? featuredOrder.indexOf(item.id) : featuredOrder.length);
+    const trustRank = (item) => (item.trust === "official" ? 0 : 1);
     state.plugins = data.plugins
       .map((entry) => parsePlugin(entry, response.url))
-      .sort((a, b) => rank(a) - rank(b));
+      .sort((a, b) => trustRank(a) - trustRank(b));
     state.status = "";
   } catch (error) {
     if (signal.aborted) return;
@@ -523,6 +563,10 @@ function changeFeed(value) {
 function applyTheme() {
   document.documentElement.dataset.theme = state.dark ? "dark" : "light";
   $("themeToggle").textContent = I18N[state.lang][state.dark ? "light" : "dark"];
+  if (state.plugins.length) {
+    renderGallery();
+    if (drawer.open) syncDrawer();
+  }
 }
 
 function applyLanguage() {

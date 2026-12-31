@@ -7,6 +7,17 @@ author = "HerLive Team"
 min_core_protocol = 1
 permissions = ["skin:provide"]
 
+[artwork]
+cover = "assets/cover.svg"
+cover_dark = "assets/cover-dark.svg"
+tone = "#94623e"
+tint = "#ead7bb"
+
+[i18n.zh-CN]
+name = "琥珀工坊"
+description = "以温润的纸白和深琥珀色为工作区配色，提供浅色和深色两套主题。"
+skins = { amber-atelier = "琥珀工坊" }
+
 [[contributes.skins]]
 id = "amber-atelier"
 label = "Amber Atelier"

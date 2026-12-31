@@ -28,9 +28,29 @@ PLUGIN_ID_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
 SLOT_OPTION_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,47}$")
 FIELD_KEY_RE = re.compile(r"^[a-zA-Z][a-zA-Z0-9_]{0,47}$")
 TOOL_NAME_RE = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
+LOCALE_TAG_RE = re.compile(r"^[a-zA-Z]{2,3}(?:-[a-zA-Z0-9]{2,8}){0,2}$")
+HEX_COLOR_RE = re.compile(r"^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$")
 UNSAFE_CSS_RE = re.compile(r"[;{}<>@\\]|url\s*\(|expression\s*\(|javascript:", re.IGNORECASE)
 SVG_PATH_RE = re.compile(r"^[MmLlHhVvCcSsQqTtAaZz0-9.,\s+-]+$")
 SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
+MAX_ARTWORK_SVG_BYTES = 64 * 1024
+MAX_ARTWORK_RASTER_BYTES = 256 * 1024
+ARTWORK_ALLOWED_EXTS = (".svg", ".png", ".webp")
+SVG_FORBIDDEN_TAG_RE = re.compile(
+    r"<\s*(?:script|foreignobject|iframe|object|embed|audio|video|animate|set|handler)\b",
+    re.IGNORECASE,
+)
+SVG_EVENT_HANDLER_RE = re.compile(r"\bon[a-z]+\s*=", re.IGNORECASE)
+SVG_UNSAFE_SCHEME_RE = re.compile(
+    r"(?:javascript|vbscript)\s*:|data\s*:\s*text/html", re.IGNORECASE
+)
+SVG_EXTERNAL_REF_RE = re.compile(
+    r"""(?:(?:xlink:)?href|src)\s*=\s*["']\s*(?:https?:|file:|//)"""
+    r"""|url\s*\(\s*["']?\s*(?:https?:|file:|//)""",
+    re.IGNORECASE,
+)
+SVG_IMPORT_RE = re.compile(r"@import\b", re.IGNORECASE)
+SVG_VIEWBOX_RE = re.compile(r"\bviewBox\s*=", re.IGNORECASE)
 
 ALLOWED_PERMISSIONS: frozenset[str] = frozenset(
     {
@@ -317,6 +337,160 @@ def _validate_command(
                 errors.append(f"{label} script does not exist: {script_arg!r}")
 
 
+def _validate_artwork_file(path: Path, label: str, errors: list[str]) -> None:
+    try:
+        raw = path.read_bytes()
+    except OSError as exc:
+        errors.append(f"{label} could not be read: {exc}")
+        return
+    lower = path.name.lower()
+    if lower.endswith(".svg"):
+        if len(raw) > MAX_ARTWORK_SVG_BYTES:
+            errors.append(f"{label} exceeds {MAX_ARTWORK_SVG_BYTES} byte SVG limit")
+            return
+        try:
+            text = raw.decode("utf-8")
+        except UnicodeDecodeError:
+            errors.append(f"{label} must be valid UTF-8 SVG")
+            return
+        if "<svg" not in text.lower():
+            errors.append(f"{label} must contain an <svg> root element")
+        if not SVG_VIEWBOX_RE.search(text):
+            errors.append(f"{label} must declare a viewBox attribute (recommended: 0 0 240 120)")
+        if SVG_FORBIDDEN_TAG_RE.search(text):
+            errors.append(f"{label} contains forbidden active/embedded SVG element")
+        if SVG_EVENT_HANDLER_RE.search(text):
+            errors.append(f"{label} must not contain inline on* event handlers")
+        if SVG_UNSAFE_SCHEME_RE.search(text):
+            errors.append(f"{label} contains unsafe URI scheme")
+        if SVG_EXTERNAL_REF_RE.search(text):
+            errors.append(f"{label} must be self-contained (external URLs are forbidden)")
+        if SVG_IMPORT_RE.search(text):
+            errors.append(f"{label} must not use CSS @import")
+    elif lower.endswith(".png"):
+        if len(raw) > MAX_ARTWORK_RASTER_BYTES:
+            errors.append(f"{label} exceeds {MAX_ARTWORK_RASTER_BYTES} byte PNG limit")
+        elif not raw.startswith(b"\x89PNG\r\n\x1a\n"):
+            errors.append(f"{label} is not a valid PNG file")
+    elif lower.endswith(".webp"):
+        if len(raw) > MAX_ARTWORK_RASTER_BYTES:
+            errors.append(f"{label} exceeds {MAX_ARTWORK_RASTER_BYTES} byte WebP limit")
+        elif len(raw) < 12 or raw[:4] != b"RIFF" or raw[8:12] != b"WEBP":
+            errors.append(f"{label} is not a valid WebP file")
+    else:
+        errors.append(f"{label} must end with .svg, .png, or .webp")
+
+
+def _validate_artwork(root: Path, artwork: Any, errors: list[str]) -> None:
+    if not isinstance(artwork, dict):
+        errors.append("[artwork] must be a table")
+        return
+    _check_extra_keys(
+        artwork, frozenset({"cover", "cover_dark", "tone", "tint"}), "[artwork]", errors
+    )
+    for key in ("cover", "cover_dark"):
+        raw = artwork.get(key)
+        if raw is None:
+            continue
+        checked = _check_safe_rel_path(root, raw, label=f"artwork.{key}", errors=errors)
+        if isinstance(raw, str):
+            parts = PurePosixPath(raw.strip()).parts
+            valid_ext = raw.strip().lower().endswith(ARTWORK_ALLOWED_EXTS)
+            if not parts or parts[0] != "assets" or not valid_ext:
+                errors.append(
+                    f"artwork.{key} must be a relative .svg/.png/.webp path under 'assets/'"
+                )
+            elif checked is not None:
+                if not checked.is_file():
+                    errors.append(f"artwork.{key} file not found: {raw!r}")
+                else:
+                    _validate_artwork_file(checked, f"artwork.{key}", errors)
+    for color_key in ("tone", "tint"):
+        raw_color = artwork.get(color_key, "")
+        if raw_color and (
+            not isinstance(raw_color, str) or not HEX_COLOR_RE.match(raw_color.strip())
+        ):
+            errors.append(f"artwork.{color_key} must be a hex color (#rgb/#rrggbb)")
+
+
+def _validate_i18n(i18n: Any, errors: list[str]) -> None:
+    if not isinstance(i18n, dict):
+        errors.append("[i18n] must be a table keyed by BCP-47 locale tags")
+        return
+    if len(i18n) > 16:
+        errors.append("[i18n] supports at most 16 locales")
+        return
+    for locale, table in i18n.items():
+        if not isinstance(locale, str) or not LOCALE_TAG_RE.match(locale):
+            errors.append(f"[i18n] invalid BCP-47 locale tag: {locale!r}")
+            continue
+        label = f"[i18n.{locale}]"
+        if not isinstance(table, dict):
+            errors.append(f"{label} must be a table")
+            continue
+        _check_extra_keys(
+            table,
+            frozenset({"name", "description", "skins", "surfaces", "settings", "ui_actions"}),
+            label,
+            errors,
+        )
+        for text_key in ("name", "description"):
+            val = table.get(text_key)
+            if val is not None and not isinstance(val, str):
+                errors.append(f"{label}.{text_key} must be a string")
+        for map_key in ("skins", "surfaces"):
+            slot_map = table.get(map_key)
+            if slot_map is None:
+                continue
+            if not isinstance(slot_map, dict):
+                errors.append(f"{label}.{map_key} must be a table")
+                continue
+            for item_id, item_label in slot_map.items():
+                if not isinstance(item_id, str) or not SLOT_OPTION_ID_RE.match(item_id.strip()):
+                    errors.append(f"{label}.{map_key} invalid slug key: {item_id!r}")
+                if not isinstance(item_label, str):
+                    errors.append(f"{label}.{map_key}[{item_id!r}] must be a string")
+        settings_map = table.get("settings")
+        if settings_map is not None:
+            if not isinstance(settings_map, dict):
+                errors.append(f"{label}.settings must be a table")
+            else:
+                for fkey, ftable in settings_map.items():
+                    if not isinstance(fkey, str) or not FIELD_KEY_RE.match(fkey.strip()):
+                        errors.append(f"{label}.settings invalid field key: {fkey!r}")
+                        continue
+                    if not isinstance(ftable, dict):
+                        errors.append(f"{label}.settings.{fkey} must be a table")
+                        continue
+                    _check_extra_keys(
+                        ftable,
+                        frozenset({"label", "description", "placeholder", "options"}),
+                        f"{label}.settings.{fkey}",
+                        errors,
+                    )
+                    opts = ftable.get("options")
+                    if opts is not None and not isinstance(opts, dict):
+                        errors.append(f"{label}.settings.{fkey}.options must be a table")
+        ui_map = table.get("ui_actions")
+        if ui_map is not None:
+            if not isinstance(ui_map, dict):
+                errors.append(f"{label}.ui_actions must be a table")
+            else:
+                for aid, atable in ui_map.items():
+                    if not isinstance(aid, str) or not SLOT_OPTION_ID_RE.match(aid.strip()):
+                        errors.append(f"{label}.ui_actions invalid action id: {aid!r}")
+                        continue
+                    if not isinstance(atable, dict):
+                        errors.append(f"{label}.ui_actions.{aid} must be a table")
+                        continue
+                    _check_extra_keys(
+                        atable,
+                        frozenset({"label", "title"}),
+                        f"{label}.ui_actions.{aid}",
+                        errors,
+                    )
+
+
 def validate_plugin(plugin_dir: Path) -> tuple[dict[str, Any] | None, list[str]]:
     """Validate `<plugin_dir>/herlive-plugin.toml` and referenced files.
 
@@ -353,6 +527,8 @@ def validate_plugin(plugin_dir: Path) -> tuple[dict[str, Any] | None, list[str]]
                 "author",
                 "min_core_protocol",
                 "permissions",
+                "artwork",
+                "i18n",
                 "settings",
                 "contributes",
             }
@@ -388,6 +564,12 @@ def validate_plugin(plugin_dir: Path) -> tuple[dict[str, Any] | None, list[str]]
                 errors.append(f"Unknown permission: {perm!r}")
             else:
                 perms.add(perm)
+
+    if "artwork" in data:
+        _validate_artwork(root, data["artwork"], errors)
+
+    if "i18n" in data:
+        _validate_i18n(data["i18n"], errors)
 
     if "settings" in data:
         _validate_settings(data["settings"], errors)
@@ -927,12 +1109,14 @@ def emit_registry_entry(
     trust: str = "verified",
     archive_url: str | None = None,
     sha256: str | None = None,
+    cover_url: str | None = None,
+    cover_dark_url: str | None = None,
 ) -> dict[str, Any]:
     if trust not in ("official", "verified"):
         raise ValueError("Registry trust tier must be 'official' or 'verified'")
     if sha256 is not None and not SHA256_RE.match(sha256):
         raise ValueError("sha256 must be a 64-character lowercase hex digest")
-    return {
+    entry: dict[str, Any] = {
         "id": manifest["id"],
         "name": manifest["name"],
         "version": manifest["version"],
@@ -947,6 +1131,33 @@ def emit_registry_entry(
         "min_core_protocol": int(manifest.get("min_core_protocol", 1)),
         "homepage": homepage or source_url,
     }
+    raw_i18n = manifest.get("i18n")
+    if isinstance(raw_i18n, dict):
+        i18n_summary: dict[str, dict[str, str]] = {}
+        for loc, table in raw_i18n.items():
+            if not isinstance(loc, str) or not isinstance(table, dict):
+                continue
+            item: dict[str, str] = {}
+            if str(table.get("name") or "").strip():
+                item["name"] = str(table["name"]).strip()
+            if str(table.get("description") or "").strip():
+                item["description"] = str(table["description"]).strip()
+            if item:
+                i18n_summary[loc] = item
+        if i18n_summary:
+            entry["i18n"] = i18n_summary
+    raw_art = manifest.get("artwork")
+    if isinstance(raw_art, dict) or cover_url or cover_dark_url:
+        tone = str(raw_art.get("tone") or "").strip() if isinstance(raw_art, dict) else ""
+        tint = str(raw_art.get("tint") or "").strip() if isinstance(raw_art, dict) else ""
+        if cover_url or cover_dark_url or tone or tint:
+            entry["artwork"] = {
+                "cover_url": cover_url,
+                "cover_dark_url": cover_dark_url,
+                "tone": tone,
+                "tint": tint,
+            }
+    return entry
 
 
 def main(argv: list[str] | None = None) -> int:

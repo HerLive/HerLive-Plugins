@@ -7,6 +7,24 @@ author = "HerLive Team"
 min_core_protocol = 1
 permissions = ["surface:provide"]
 
+[artwork]
+cover = "assets/cover.svg"
+tone = "#4b6a8a"
+tint = "#c5d7e9"
+
+[i18n.zh-CN]
+name = "远程桌面"
+description = "用于接入远程虚拟机、浏览器或移动设备的 JSON-RPC 2.0 表面插件模板，使用内存合成画面预览。"
+surfaces = { echo-remote = "远程桌面（Echo 沙箱）" }
+
+[i18n.zh-CN.settings.label]
+label = "远程窗口标识"
+description = "在观察快照中展示的远程表面窗口名称。"
+
+[i18n.zh-CN.settings.emit_synthetic_frame]
+label = "输出合成预览帧"
+description = "观察时返回内存合成测试帧（绝不采集真实私密桌面像素）。"
+
 [settings]
 mount_section = "desktop"
 

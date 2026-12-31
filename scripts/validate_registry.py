@@ -13,6 +13,8 @@ from typing import Any
 
 PLUGIN_ID_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
 SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
+LOCALE_TAG_RE = re.compile(r"^[a-zA-Z]{2,3}(?:-[a-zA-Z0-9]{2,8}){0,2}$")
+HEX_COLOR_RE = re.compile(r"^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$")
 
 ALLOWED_ROOT_KEYS = frozenset({"schema_version", "generated_at", "registry_url", "plugins"})
 ALLOWED_ENTRY_KEYS = frozenset(
@@ -30,6 +32,8 @@ ALLOWED_ENTRY_KEYS = frozenset(
         "sha256",
         "min_core_protocol",
         "homepage",
+        "i18n",
+        "artwork",
     }
 )
 ALLOWED_TRUST = frozenset({"official", "verified"})
@@ -162,6 +166,51 @@ def validate_registry_document(doc: Any) -> list[str]:
         if sha256 is not None:
             if not isinstance(sha256, str) or not SHA256_RE.match(sha256):
                 errors.append(f"{label}.sha256 must be null or 64 lowercase hex characters")
+
+        i18n = entry.get("i18n")
+        if i18n is not None:
+            if not isinstance(i18n, dict) or len(i18n) > 16:
+                errors.append(f"{label}.i18n must be an object with at most 16 locales")
+            else:
+                for loc, loc_val in i18n.items():
+                    if not isinstance(loc, str) or not LOCALE_TAG_RE.match(loc):
+                        errors.append(f"{label}.i18n contains invalid locale tag: {loc!r}")
+                        continue
+                    if not isinstance(loc_val, dict):
+                        errors.append(f"{label}.i18n[{loc!r}] must be an object")
+                        continue
+                    extra_loc = sorted(set(loc_val.keys()) - {"name", "description"})
+                    if extra_loc:
+                        errors.append(
+                            f"{label}.i18n[{loc!r}] contains unknown key(s): {', '.join(extra_loc)}"
+                        )
+                    for text_key in ("name", "description"):
+                        text_val = loc_val.get(text_key)
+                        if text_val is not None and not isinstance(text_val, str):
+                            errors.append(f"{label}.i18n[{loc!r}].{text_key} must be a string")
+
+        artwork = entry.get("artwork")
+        if artwork is not None:
+            if not isinstance(artwork, dict):
+                errors.append(f"{label}.artwork must be an object or null")
+            else:
+                extra_art = sorted(
+                    set(artwork.keys()) - {"cover_url", "cover_dark_url", "tone", "tint"}
+                )
+                if extra_art:
+                    errors.append(
+                        f"{label}.artwork contains unknown key(s): {', '.join(extra_art)}"
+                    )
+                for url_key in ("cover_url", "cover_dark_url"):
+                    url_val = artwork.get(url_key)
+                    if url_val is not None and not _is_https_url(url_val):
+                        errors.append(f"{label}.artwork.{url_key} must be null or https:// URL")
+                for color_key in ("tone", "tint"):
+                    color_val = artwork.get(color_key, "")
+                    if color_val and (
+                        not isinstance(color_val, str) or not HEX_COLOR_RE.match(color_val.strip())
+                    ):
+                        errors.append(f"{label}.artwork.{color_key} must be a hex color")
 
     return errors
 

@@ -16,6 +16,97 @@ _SYNTHETIC_PNG_B64 = (
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a8n8AAAAASUVORK5CYII="
 )
 
+_SLOT_ARTWORK_PALETTE: dict[str, tuple[str, str]] = {
+    "skin": ("#b37456", "#ecd6c8"),
+    "surface": ("#457687", "#c3d9e1"),
+    "personalization": ("#6c648c", "#d6d1e7"),
+    "tool_pack": ("#89615c", "#e6cec6"),
+    "ui": ("#397366", "#bbd9d0"),
+    "hook": ("#497869", "#c4ddd2"),
+}
+
+
+def _cover_svg_source(slot: str) -> str:
+    tone, _ = _SLOT_ARTWORK_PALETTE.get(slot, ("#4b6a8a", "#c5d7e9"))
+    if slot == "skin":
+        body = "\n".join(
+            [
+                '  <g filter="url(#s)">',
+                '    <circle cx="91" cy="60" r="32" fill="#c68d6a" fill-opacity=".82"',
+                '      stroke="#ffffffaa" />',
+                '    <circle cx="120" cy="60" r="32" fill="#ebc29e" fill-opacity=".84"',
+                '      stroke="#ffffffaa" />',
+                '    <circle cx="149" cy="60" r="32" fill="#ffefdb" fill-opacity=".88"',
+                '      stroke="#ffffffcc" />',
+                "  </g>",
+            ]
+        )
+    elif slot == "surface":
+        body = "\n".join(
+            [
+                '  <g filter="url(#s)">',
+                '    <rect x="52" y="22" width="84" height="64" rx="8"',
+                '      fill="url(#glass)" stroke="#ffffffaa" />',
+                '    <rect x="86" y="34" width="100" height="64" rx="8"',
+                '      fill="url(#glass)" stroke="#ffffffcc" />',
+                f'    <path d="M126 66h28m-9-9 9 9-9 9" fill="none" stroke="{tone}"',
+                '      stroke-width="2.4" stroke-linecap="round" />',
+                "  </g>",
+            ]
+        )
+    elif slot == "ui":
+        body = "\n".join(
+            [
+                '  <g filter="url(#s)">',
+                '    <rect x="54" y="22" width="108" height="42" rx="11"',
+                '      fill="url(#glass)" stroke="#ffffffb0" />',
+                f'    <rect x="82" y="54" width="104" height="42" rx="11" fill="{tone}"',
+                '      fill-opacity=".88" stroke="#ffffff88" />',
+                '    <path d="M68 38h52M68 48h72" stroke="#606d7a" stroke-width="2.8"',
+                '      stroke-linecap="round" opacity=".55" />',
+                '    <path d="M96 70h58M96 80h40" stroke="#ffffff" stroke-width="2.8"',
+                '      stroke-linecap="round" opacity=".82" />',
+                "  </g>",
+            ]
+        )
+    else:
+        body = "\n".join(
+            [
+                '  <g filter="url(#s)">',
+                '    <rect x="64" y="28" width="112" height="8" rx="4" fill="url(#glass)" />',
+                f'    <circle cx="98" cy="32" r="9.5" fill="{tone}"',
+                '      stroke="#ffffff" stroke-width="2" />',
+                '    <rect x="64" y="56" width="112" height="8" rx="4" fill="url(#glass)" />',
+                f'    <circle cx="146" cy="60" r="9.5" fill="{tone}"',
+                '      stroke="#ffffff" stroke-width="2" />',
+                '    <rect x="64" y="84" width="112" height="8" rx="4" fill="url(#glass)" />',
+                f'    <circle cx="114" cy="88" r="9.5" fill="{tone}"',
+                '      stroke="#ffffff" stroke-width="2" />',
+                "  </g>",
+            ]
+        )
+    return "\n".join(
+        [
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 120">',
+            "  <defs>",
+            '    <filter id="s" x="-40%" y="-40%" width="180%" height="180%">',
+            '      <feDropShadow dx="0" dy="4" stdDeviation="4"',
+            '        flood-color="#1c2434" flood-opacity=".18" />',
+            '      <feDropShadow dx="0" dy="1" stdDeviation=".8"',
+            '        flood-color="#1c2434" flood-opacity=".10" />',
+            "    </filter>",
+            '    <linearGradient id="glass" x2=".8" y2="1">',
+            '      <stop stop-color="#ffffff" />',
+            '      <stop offset=".5" stop-color="#ffffff" stop-opacity=".76" />',
+            '      <stop offset="1" stop-color="#f7fafe" stop-opacity=".55" />',
+            "    </linearGradient>",
+            "  </defs>",
+            body,
+            "</svg>",
+            "",
+        ]
+    )
+
 
 def _slug_from_id(plugin_id: str) -> str:
     tail = plugin_id.split(".")[-1]
@@ -373,6 +464,7 @@ def _ui_iframe_html(title: str) -> str:
     function applyTheme(snapshot) {{
       if (!snapshot || typeof snapshot !== "object") return;
       if (snapshot.theme) document.documentElement.dataset.theme = String(snapshot.theme);
+      if (snapshot.locale) document.documentElement.lang = String(snapshot.locale);
       if (snapshot.tokens && typeof snapshot.tokens === "object") {{
         for (const [k, v] of Object.entries(snapshot.tokens)) {{
           if (k.startsWith("--")) document.documentElement.style.setProperty(k, String(v));
@@ -502,6 +594,7 @@ def scaffold_plugin(
         )
     target.mkdir(parents=True, exist_ok=True)
 
+    tone, tint = _SLOT_ARTWORK_PALETTE.get(slot, ("#4b6a8a", "#c5d7e9"))
     header = "\n".join(
         [
             "schema_version = 1",
@@ -513,12 +606,21 @@ def scaffold_plugin(
             "min_core_protocol = 1",
         ]
     )
+    meta_blocks = (
+        "\n[artwork]\n"
+        'cover = "assets/cover.svg"\n'
+        f"tone = {_toml_str(tone)}\n"
+        f"tint = {_toml_str(tint)}\n"
+        "\n[i18n.zh-CN]\n"
+        f"name = {_toml_str(display_name)}\n"
+        f"description = {_toml_str(f'{display_name}（HerLive {slot} 插件）。')}\n"
+    )
 
-    files: dict[str, str] = {}
+    files: dict[str, str] = {"assets/cover.svg": _cover_svg_source(slot)}
     if slot == "skin":
         toml_body = f"""{header}
 permissions = ["skin:provide"]
-
+{meta_blocks}
 [[contributes.skins]]
 id = {_toml_str(slug)}
 label = {_toml_str(display_name)}
@@ -542,7 +644,7 @@ label = {_toml_str(display_name)}
     elif slot == "surface":
         toml_body = f"""{header}
 permissions = ["surface:provide"]
-
+{meta_blocks}
 [settings]
 mount_section = "desktop"
 
@@ -562,7 +664,7 @@ timeout_ms = 10000
     elif slot == "personalization":
         toml_body = f"""{header}
 permissions = ["personalization:inject"]
-
+{meta_blocks}
 [settings]
 mount_section = "general"
 
@@ -587,7 +689,7 @@ template = "Collaborate in a {{tone}} tone and summarize desktop actions briefly
         tool_name = f"check_{_snake_from_slug(slug)}"[:64]
         toml_body = f"""{header}
 permissions = ["tool:register", "session:inject_event"]
-
+{meta_blocks}
 [contributes.runtime]
 command = ["python3", "worker.py"]
 timeout_ms = 10000
@@ -616,7 +718,7 @@ description = "Short topic label to inspect."
     elif slot == "ui":
         toml_body = f"""{header}
 permissions = ["ui:header_action", "ui:sidebar", "context:meta"]
-
+{meta_blocks}
 [contributes.runtime]
 command = ["python3", "worker.py"]
 timeout_ms = 10000
@@ -644,7 +746,7 @@ entry = "ui/index.html"
     else:
         toml_body = f"""{header}
 permissions = ["hook:lifecycle", "hook:tool_gate", "hook:observe"]
-
+{meta_blocks}
 [contributes.runtime]
 command = ["python3", "worker.py"]
 timeout_ms = 10000

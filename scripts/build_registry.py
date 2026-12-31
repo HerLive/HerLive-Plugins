@@ -42,6 +42,63 @@ def _sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
+def _extract_registry_i18n(manifest: dict[str, Any]) -> dict[str, dict[str, str]]:
+    raw_i18n = manifest.get("i18n")
+    if not isinstance(raw_i18n, dict):
+        return {}
+    out: dict[str, dict[str, str]] = {}
+    for locale, table in raw_i18n.items():
+        if not isinstance(locale, str) or not isinstance(table, dict):
+            continue
+        item: dict[str, str] = {}
+        name = str(table.get("name") or "").strip()
+        desc = str(table.get("description") or "").strip()
+        if name:
+            item["name"] = name
+        if desc:
+            item["description"] = desc
+        if item:
+            out[locale] = item
+    return out
+
+
+def _publish_artwork(
+    plugin_dir: Path,
+    manifest: dict[str, Any],
+    *,
+    plugin_id: str,
+    covers_dir: Path,
+    clean_site_url: str,
+) -> dict[str, Any] | None:
+    raw_art = manifest.get("artwork")
+    if not isinstance(raw_art, dict):
+        return None
+    covers_dir.mkdir(parents=True, exist_ok=True)
+
+    def _copy_cover(rel_path: Any, suffix: str) -> str | None:
+        if not isinstance(rel_path, str) or not rel_path.strip():
+            return None
+        src = (plugin_dir / rel_path.strip()).resolve()
+        if not src.is_relative_to(plugin_dir.resolve()) or not src.is_file():
+            raise RuntimeError(f"Missing artwork file for {plugin_id}: {rel_path!r}")
+        dest_name = f"{plugin_id}{suffix}{src.suffix.lower()}"
+        shutil.copy2(src, covers_dir / dest_name)
+        return f"{clean_site_url}/covers/{dest_name}"
+
+    cover_url = _copy_cover(raw_art.get("cover"), "")
+    cover_dark_url = _copy_cover(raw_art.get("cover_dark"), "-dark")
+    tone = str(raw_art.get("tone") or "").strip()
+    tint = str(raw_art.get("tint") or "").strip()
+    if not cover_url and not cover_dark_url and not tone and not tint:
+        return None
+    return {
+        "cover_url": cover_url,
+        "cover_dark_url": cover_dark_url,
+        "tone": tone,
+        "tint": tint,
+    }
+
+
 def _detect_slots(manifest: dict[str, Any]) -> list[str]:
     contributes = manifest.get("contributes")
     if not isinstance(contributes, dict):
@@ -179,6 +236,7 @@ def build_site(
     official_entries: list[dict[str, Any]] = []
     official_ids: set[str] = set()
     packages_dir = out_dir / "packages"
+    covers_dir = out_dir / "covers"
     for entry in sorted(plugins_root.iterdir(), key=lambda p: p.name):
         if entry.is_symlink() or not entry.is_dir():
             continue
@@ -196,23 +254,34 @@ def build_site(
         archive_name = f"{plugin_id}-{version}.zip"
         archive_path = packages_dir / archive_name
         digest = _pack_deterministic_zip(entry, archive_path, root_name=entry.name)
-        official_entries.append(
-            {
-                "id": plugin_id,
-                "name": str(manifest["name"]).strip(),
-                "version": version,
-                "description": str(manifest.get("description") or "").strip(),
-                "author": str(manifest.get("author") or "HerLive Team").strip(),
-                "trust": "official",
-                "slots": _detect_slots(manifest),
-                "permissions": list(manifest.get("permissions") or []),
-                "source_url": f"{clean_repo_url}/tree/main/plugins/{entry.name}",
-                "archive_url": f"{clean_site_url}/packages/{archive_name}",
-                "sha256": digest,
-                "min_core_protocol": int(manifest.get("min_core_protocol", 1)),
-                "homepage": f"{clean_site_url}/#{plugin_id}",
-            }
+        i18n_summary = _extract_registry_i18n(manifest)
+        artwork_meta = _publish_artwork(
+            entry,
+            manifest,
+            plugin_id=plugin_id,
+            covers_dir=covers_dir,
+            clean_site_url=clean_site_url,
         )
+        registry_item: dict[str, Any] = {
+            "id": plugin_id,
+            "name": str(manifest["name"]).strip(),
+            "version": version,
+            "description": str(manifest.get("description") or "").strip(),
+            "author": str(manifest.get("author") or "HerLive Team").strip(),
+            "trust": "official",
+            "slots": _detect_slots(manifest),
+            "permissions": list(manifest.get("permissions") or []),
+            "source_url": f"{clean_repo_url}/tree/main/plugins/{entry.name}",
+            "archive_url": f"{clean_site_url}/packages/{archive_name}",
+            "sha256": digest,
+            "min_core_protocol": int(manifest.get("min_core_protocol", 1)),
+            "homepage": f"{clean_site_url}/#{plugin_id}",
+        }
+        if i18n_summary:
+            registry_item["i18n"] = i18n_summary
+        if artwork_meta:
+            registry_item["artwork"] = artwork_meta
+        official_entries.append(registry_item)
 
     # 4. Load and validate community PR entries (must be 'verified' and non-colliding).
     community_entries: list[dict[str, Any]] = []

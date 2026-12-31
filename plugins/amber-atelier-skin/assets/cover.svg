@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 120">
+  <defs>
+    <filter id="s" x="-40%" y="-40%" width="180%" height="180%">
+      <feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="#1c2434" flood-opacity=".19" />
+      <feDropShadow dx="0" dy="1" stdDeviation=".8" flood-color="#1c2434" flood-opacity=".12" />
+    </filter>
+    <radialGradient id="metal" cx=".36" cy=".24" r=".8">
+      <stop stop-color="#ffffff" />
+      <stop offset=".5" stop-color="#eac695" />
+      <stop offset="1" stop-color="#856040" />
+    </radialGradient>
+  </defs>
+  <g transform="translate(120 93)">
+    <g transform="rotate(-45)" filter="url(#s)">
+      <rect x="-18" y="-81" width="36" height="90" rx="6" fill="#fffaf2" stroke="#ffffff82" />
+      <rect x="-15" y="-78" width="30" height="19" rx="2" fill="#d8a278" />
+      <rect x="-15" y="-58" width="30" height="19" fill="#af6c41" />
+      <rect x="-15" y="-38" width="30" height="19" fill="#895435" />
+      <circle r="4" fill="#00000022" />
+      <circle r="3" fill="url(#metal)" />
+      <circle r="1.2" fill="#644c3690" />
+    </g>
+    <g transform="rotate(-15)" filter="url(#s)">
+      <rect x="-18" y="-81" width="36" height="90" rx="6" fill="#fffaf2" stroke="#ffffff82" />
+      <rect x="-15" y="-78" width="30" height="19" rx="2" fill="#e7be96" />
+      <rect x="-15" y="-58" width="30" height="19" fill="#d99866" />
+      <rect x="-15" y="-38" width="30" height="19" fill="#b77146" />
+      <circle r="4" fill="#00000022" />
+      <circle r="3" fill="url(#metal)" />
+      <circle r="1.2" fill="#644c3690" />
+    </g>
+    <g transform="rotate(15)" filter="url(#s)">
+      <rect x="-18" y="-81" width="36" height="90" rx="6" fill="#fffaf2" stroke="#ffffff82" />
+      <rect x="-15" y="-78" width="30" height="19" rx="2" fill="#edd7b9" />
+      <rect x="-15" y="-58" width="30" height="19" fill="#e7bd91" />
+      <rect x="-15" y="-38" width="30" height="19" fill="#d69e6b" />
+      <circle r="4" fill="#00000022" />
+      <circle r="3" fill="url(#metal)" />
+      <circle r="1.2" fill="#644c3690" />
+    </g>
+    <g transform="rotate(45)" filter="url(#s)">
+      <rect x="-18" y="-81" width="36" height="90" rx="6" fill="#fffaf2" stroke="#ffffff82" />
+      <rect x="-15" y="-78" width="30" height="19" rx="2" fill="#fff9ef" />
+      <rect x="-15" y="-58" width="30" height="19" fill="#f7e9d5" />
+      <rect x="-15" y="-38" width="30" height="19" fill="#f2d7b3" />
+      <circle r="4" fill="#00000022" />
+      <circle r="3" fill="url(#metal)" />
+      <circle r="1.2" fill="#644c3690" />
+    </g>
+  </g>
+</svg>

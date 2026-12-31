@@ -18,6 +18,37 @@ permissions = [
   "context:transcript",
 ]
 
+[artwork]
+cover = "assets/cover.svg"
+cover_dark = "assets/cover-dark.svg"
+tone = "#397366"
+tint = "#bbd9d0"
+
+[i18n.zh-CN]
+name = "任务雷达"
+description = "在侧栏跟进会话里的待办事项，整合个性化指令、异步外部工具、操作审核和声明式/网页双模侧栏。"
+
+[i18n.zh-CN.settings.focus_style]
+label = "协作风格"
+description = "影响任务雷达注入会话初始化指令的回复风格。"
+options = { brief = "简洁", structured = "结构化", coaching = "引导式" }
+
+[i18n.zh-CN.settings.block_destructive_clicks]
+label = "高风险点击需确认"
+description = "当点击动作标记需要确认时，通过工具门禁钩子请求审批。"
+
+[i18n.zh-CN.settings.blocked_keywords]
+label = "拦截输入关键字"
+description = "在键入动作前自动拦截的逗号分隔高危关键字。"
+
+[i18n.zh-CN.ui_actions.radar]
+label = "任务雷达"
+title = "任务雷达"
+
+[i18n.zh-CN.ui_actions.console]
+label = "雷达控制台"
+title = "任务雷达控制台"
+
 [settings]
 mount_section = "plugins"
 

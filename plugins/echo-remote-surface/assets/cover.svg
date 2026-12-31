@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 120">
+  <defs>
+    <filter id="s" x="-40%" y="-40%" width="180%" height="180%">
+      <feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="#1c2434" flood-opacity=".19" />
+      <feDropShadow dx="0" dy="1" stdDeviation=".8" flood-color="#1c2434" flood-opacity=".12" />
+    </filter>
+    <linearGradient id="glass" x2=".8" y2="1">
+      <stop stop-color="#ffffff" />
+      <stop offset=".5" stop-color="#ffffff" stop-opacity=".75" />
+      <stop offset="1" stop-color="#f7fafe" stop-opacity=".55" />
+    </linearGradient>
+    <linearGradient id="sky" x2=".8" y2="1">
+      <stop stop-color="#96b4ce" />
+      <stop offset=".5" stop-color="#dce6ea" />
+      <stop offset="1" stop-color="#e0d0c4" />
+    </linearGradient>
+    <clipPath id="screen">
+      <rect x="82" y="44" width="99" height="54" rx="4" />
+    </clipPath>
+  </defs>
+  <g filter="url(#s)">
+    <rect x="54" y="17" width="107" height="69" rx="7" fill="url(#glass)" />
+    <circle cx="62" cy="23" r="1.4" fill="#718ba8" />
+    <circle cx="67" cy="23" r="1.4" fill="#718ba8" />
+    <circle cx="72" cy="23" r="1.4" fill="#718ba8" />
+    <rect x="58" y="28" width="99" height="54" rx="4" fill="#7197b5" opacity=".42" />
+  </g>
+  <g filter="url(#s)">
+    <rect x="78" y="33" width="107" height="69" rx="7" fill="url(#glass)" />
+    <circle cx="86" cy="39" r="1.4" fill="#718ba8" />
+    <circle cx="91" cy="39" r="1.4" fill="#718ba8" />
+    <circle cx="96" cy="39" r="1.4" fill="#718ba8" />
+    <g clip-path="url(#screen)">
+      <rect x="82" y="44" width="99" height="54" fill="url(#sky)" />
+      <circle cx="151" cy="60" r="8" fill="#fff9e9" opacity=".94" />
+      <path d="M80 68Q98 54 124 71T184 64V100H80Z" fill="#a4bed1" />
+      <path d="M80 86Q101 95 140 73T190 70V100H80Z" fill="#769bb6" />
+      <path d="M80 73Q92 68 129 85T190 77V101H80Z" fill="#4f7496" />
+    </g>
+  </g>
+  <path
+    d="M161 83Q162 81 165 83L176 88Q180 91 175 92Q169 93 168 98Q166 102 164 97Z"
+    fill="#2e4358"
+    stroke="#ffffff"
+    stroke-width="1.5"
+  />
+</svg>
