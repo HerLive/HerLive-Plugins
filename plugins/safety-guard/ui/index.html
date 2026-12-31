@@ -52,10 +52,19 @@
       [hidden] {
         display: none !important;
       }
+      html,
       body {
+        height: 100%;
         margin: 0;
-        padding: 14px var(--gap) 18px;
-        min-height: 100vh;
+      }
+      html {
+        overflow: hidden;
+      }
+      body {
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        scrollbar-width: thin;
+        padding: 14px var(--gap) 24px;
         color: var(--ink);
         background: linear-gradient(
           150deg,
@@ -116,6 +125,7 @@
         opacity: 0.52;
         cursor: default;
       }
+      summary:focus-visible,
       button:focus-visible,
       input:focus,
       textarea:focus,
@@ -148,7 +158,8 @@
       .segments {
         background: var(--control-pressed);
         border-radius: calc(var(--radius-control) + 2px);
-        padding: 3px;
+        height: 32px;
+        padding: 2px;
         gap: 2px;
       }
       .segments button {
@@ -168,9 +179,7 @@
       .segments button[aria-pressed="true"] {
         background: var(--settings-surface);
         color: var(--ink);
-        box-shadow:
-          0 1px 3px #1118241c,
-          0 0 0 1px var(--line);
+        box-shadow: 0 1px 3px #10182718;
       }
       .primary {
         background: var(--call-fill);
@@ -191,9 +200,30 @@
       .quiet:hover {
         color: var(--ink);
       }
-      #refresh {
-        padding: 6px;
-        width: 32px;
+      summary {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        min-height: 44px;
+        cursor: pointer;
+        font-weight: 580;
+        list-style: none;
+      }
+      summary::-webkit-details-marker {
+        display: none;
+      }
+      summary::before {
+        content: "";
+        width: 6px;
+        height: 6px;
+        border: solid var(--secondary);
+        border-width: 1.5px 1.5px 0 0;
+        transform: rotate(45deg);
+        margin-inline: 2px;
+        flex: none;
+      }
+      details[open] summary::before {
+        transform: rotate(135deg);
       }
       .muted {
         color: var(--secondary);
@@ -207,9 +237,6 @@
         color: var(--hangup-ink);
         overflow-wrap: anywhere;
       }
-      #error:empty {
-        display: none;
-      }
       #loading {
         text-align: center;
         padding-top: 30vh;
@@ -219,6 +246,21 @@
         --secondary: var(--ink) !important;
       }
       @media (prefers-reduced-motion: no-preference) {
+        :root:not([data-motion="reduce"]) body {
+          scroll-behavior: smooth;
+        }
+        :root:not([data-motion="reduce"]) summary::before {
+          transition: transform 0.16s ease;
+        }
+        :root:not([data-motion="reduce"]) details[open] > :not(summary) {
+          animation: reveal 0.16s ease-out;
+        }
+        @keyframes reveal {
+          from {
+            opacity: 0;
+            transform: translateY(-3px);
+          }
+        }
         :root:not([data-motion="reduce"]) button:hover {
           transition:
             background-color 0.14s,
@@ -251,16 +293,7 @@
         border: 1px solid var(--line);
         border-radius: var(--radius-panel);
         padding: 13px 15px;
-        background:
-          radial-gradient(
-            ellipse at 4% 0%,
-            color-mix(in srgb, var(--tone) 10%, transparent),
-            transparent 65%
-          ),
-          var(--sheet);
-        box-shadow:
-          inset 0 1px #ffffff20,
-          0 2px 6px #141c3005;
+        background: var(--sheet);
       }
       .pill {
         font-size: 11px;
@@ -275,12 +308,15 @@
         white-space: nowrap;
       }
       #condition {
-        font-size: 12px;
-        padding: 5px 10px;
+        font-size: 14px;
+        background: none;
+        padding: 0 3px 0 0;
+        gap: 7px;
       }
       #condition::before,
       .count span::before {
         content: "";
+        flex: none;
         width: 6px;
         height: 6px;
         border-radius: 50%;
@@ -313,6 +349,10 @@
         gap: 3px;
         align-content: start;
       }
+      .window {
+        min-width: 0;
+        grid-template-columns: minmax(0, 1fr);
+      }
       #metrics > div + div {
         border-left: 1px solid var(--line);
         padding-left: clamp(11px, 2.5vw, 20px);
@@ -327,10 +367,14 @@
         font-weight: 480;
       }
       .count b {
-        font-size: 23px;
+        overflow-wrap: anywhere;
+        font-size: clamp(18px, 4vw, 23px);
         line-height: 1.2;
         font-weight: 550;
         letter-spacing: -0.04em;
+      }
+      #level button {
+        padding-inline: 12px;
       }
       .window .icon {
         width: 14px;
@@ -342,7 +386,7 @@
         text-overflow: ellipsis;
         white-space: nowrap;
         padding: 3px 8px;
-        border-radius: 6px;
+        border-radius: 99px;
         background: var(--control-hover);
         font-weight: 500;
         max-width: 100%;
@@ -354,8 +398,14 @@
         background: var(--hangup-fill);
       }
       #simulator {
-        padding: 16px 0;
-        border-bottom: 1px solid var(--line);
+        border-block: 1px solid var(--line);
+        scroll-margin-block: 10px 54px;
+      }
+      #simulator[open] {
+        padding-bottom: 14px;
+      }
+      .examples {
+        flex-wrap: wrap;
       }
       h2 .icon {
         width: 17px;
@@ -367,10 +417,7 @@
         min-height: 25px;
         padding: 3px 8px;
         border-radius: 7px;
-        font:
-          11px/1.4 ui-monospace,
-          Menlo,
-          monospace;
+        font-size: 12px;
         color: var(--secondary);
       }
       .chip:hover {
@@ -393,7 +440,7 @@
       }
       .inputs {
         display: grid;
-        grid-template-columns: minmax(155px, 32%) minmax(0, 1fr);
+        grid-template-columns: minmax(175px, 34%) minmax(0, 1fr);
         gap: 10px;
         margin-top: 10px;
       }
@@ -411,6 +458,7 @@
         width: 14px;
       }
       #verdict {
+        scroll-margin-bottom: 32px;
         margin-top: 12px;
         border-radius: var(--radius-control);
         padding: 10px 12px;
@@ -421,12 +469,17 @@
         margin-top: 5px;
         font-size: 12px;
       }
-      code {
-        font:
-          11.5px/1.45 ui-monospace,
-          Menlo,
-          monospace;
-        overflow-wrap: anywhere;
+      #rule,
+      .action {
+        font-weight: 580;
+      }
+      #more {
+        display: flex;
+        margin: 0 auto 6px;
+      }
+      #flagged {
+        font-weight: 400;
+        letter-spacing: normal;
       }
       #auditHeading {
         margin: 10px 0 4px;
@@ -438,15 +491,18 @@
         color: var(--danger);
       }
       #events {
+        display: grid;
+        grid-template-columns: max-content max-content minmax(0, 1fr);
+        column-gap: 12px;
         padding: 0;
         margin: 0;
         list-style: none;
       }
       #events li {
         display: grid;
-        grid-template-columns: 56px 82px minmax(0, 1fr);
+        grid-column: 1 / -1;
+        grid-template-columns: subgrid;
         align-items: start;
-        gap: 8px;
         padding: 10px 0;
       }
       #events li + li {
@@ -464,12 +520,15 @@
         overflow-wrap: anywhere;
         line-height: 21px;
       }
-      .summary code {
-        color: var(--secondary);
-        margin-right: 8px;
+      .summary .row {
+        flex-wrap: wrap;
+        gap: 2px 8px;
       }
-      .summary .muted {
-        margin-top: 3px;
+      .summary .source {
+        margin-left: auto;
+      }
+      .summary p {
+        margin-top: 2px;
         line-height: 1.5;
       }
       #empty {
@@ -480,7 +539,6 @@
         display: flex;
         align-items: flex-start;
         gap: 7px;
-        border-top: 1px solid var(--line);
         padding: 12px 0 0;
       }
       footer .icon {
@@ -490,8 +548,10 @@
         font-size: 11.5px;
       }
       @media (max-width: 525px) {
-        #status > div:first-child,
-        .sectionTitle {
+        #level button {
+          padding-inline: 4px;
+        }
+        #status > div:first-child {
           align-items: stretch;
           flex-direction: column;
         }
@@ -513,8 +573,22 @@
         .inputs {
           grid-template-columns: 1fr;
         }
-        #events li {
+        #events {
           grid-template-columns: auto 1fr;
+        }
+        #events li {
+          row-gap: 4px;
+        }
+        #auditHeading h2,
+        #confirm {
+          flex-wrap: wrap;
+        }
+        #clear,
+        .window .muted {
+          flex: none;
+        }
+        .primary {
+          padding-inline: 10px;
         }
         .summary {
           grid-column: 1/-1;
@@ -522,7 +596,7 @@
       }
       @media (max-height: 550px) {
         body {
-          padding-block: 10px;
+          padding-top: 10px;
         }
         #status {
           padding: 10px 12px;
@@ -530,9 +604,6 @@
         #metrics {
           padding-top: 9px;
           margin-top: 10px;
-        }
-        #simulator {
-          padding: 12px 0;
         }
         #auditHeading {
           margin-top: 7px;
@@ -550,14 +621,16 @@
         background: var(--hangup-fill);
         color: var(--hangup-ink);
       }
-      #events li {
-        content-visibility: auto;
-        contain-intrinsic-size: auto 64px;
-      }
     </style>
   </head>
   <body>
-    <div id="error" role="alert"></div>
+    <div
+      id="error"
+      role="alert"
+      hidden
+      data-en="Safety Guard couldn’t complete this request. Please try again."
+      data-zh="操作安全护栏未能完成请求，请重试。"
+    ></div>
     <button id="retry" hidden data-en="Try again" data-zh="重试"></button>
     <p class="muted" id="loading" role="status" data-en="Loading…" data-zh="加载中…">Loading…</p>
     <main id="main" hidden>
@@ -575,22 +648,17 @@
               ><span id="toggleLabel"></span>
             </button>
           </div>
-          <div class="row between">
-            <div id="level" role="group" class="segments">
-              <button value="relaxed"><span data-en="Relaxed" data-zh="宽松">Relaxed</span></button>
-              <button value="standard"><span data-en="Standard" data-zh="标准">Standard</span></button>
-              <button value="strict"><span data-en="Strict" data-zh="严格">Strict</span></button>
-            </div>
-            <button class="quiet" id="refresh">
-              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M20 10a8.3 8.3 0 1 0 -1 7 M20 4v6h-6" />
-              </svg>
+          <div id="level" role="group" class="segments">
+            <button value="relaxed"><span data-en="Relaxed" data-zh="宽松">Relaxed</span></button>
+            <button value="standard">
+              <span data-en="Standard" data-zh="标准">Standard</span>
             </button>
+            <button value="strict"><span data-en="Strict" data-zh="严格">Strict</span></button>
           </div>
         </div>
         <div id="metrics">
           <div class="count allow">
-            <span data-en="Allowed" data-zh="已允许">Allowed</span><b id="allowed"></b>
+            <span data-en="Allowed" data-zh="已放行">Allowed</span><b id="allowed"></b>
           </div>
           <div class="count require_approval">
             <span data-en="Approval" data-zh="需确认">Approval</span><b id="approval_required"></b>
@@ -609,28 +677,84 @@
           </div>
         </div>
       </section>
-      <section id="simulator">
-        <div class="row between sectionTitle">
+      <section>
+        <div class="row between" id="auditHeading">
           <h2 class="row">
             <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M9 3h6M10 3v6L4 19q-1 2 1.5 2h13q2.5 0 1.5-2L14 9V3M8 13h8" />
+              <path d="M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l3 2" />
             </svg>
-            <span data-en="Rule simulator" data-zh="规则模拟测试">Rule simulator</span>
+            <span data-en="Recent Activity" data-zh="实时审计记录">Recent Activity</span>
+            <span class="muted" id="flagged"></span>
           </h2>
+          <button class="quiet" id="clear">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7" />
+            </svg>
+            <span data-en="Clear log" data-zh="清空日志">Clear log</span>
+          </button>
+        </div>
+        <div id="confirm" class="row between" hidden>
+          <span
+            ><span
+              data-en="Clear all entries and reset the counters?"
+              data-zh="清空全部记录并重置计数？"
+              >Clear all entries and reset the counters?</span
+            ></span
+          >
           <div class="row">
-            <span class="muted"><span data-en="Try" data-zh="示例">Try</span></span>
-            <button class="chip" value="type">rm -rf /tmp/prod</button>
-            <button class="chip" value="press">cmd+q</button>
+            <button id="cancel"><span data-en="Cancel" data-zh="取消">Cancel</span></button
+            ><button id="erase"><span data-en="Clear" data-zh="清空">Clear</span></button>
           </div>
+        </div>
+        <ol id="events"></ol>
+        <button
+          id="more"
+          class="quiet"
+          aria-controls="events"
+          aria-expanded="false"
+          hidden
+        ></button>
+        <p class="muted" id="empty">
+          <span data-en="No actions recorded yet." data-zh="暂无操作记录。"
+            >No actions recorded yet.</span
+          >
+        </p>
+      </section>
+      <details id="simulator">
+        <summary data-en="Rule Simulator" data-zh="规则模拟测试">Rule Simulator</summary>
+        <div class="row examples">
+          <span class="muted" data-en="Try" data-zh="示例">Try</span>
+          <button
+            class="chip"
+            value="type"
+            data-sample="rm -rf /tmp/prod"
+            data-en="Delete a folder"
+            data-zh="删除文件夹"
+          >
+            Delete a folder
+          </button>
+          <button
+            class="chip"
+            value="press"
+            data-sample="cmd+q"
+            data-en="Quit an app"
+            data-zh="退出应用"
+          >
+            Quit an app
+          </button>
         </div>
         <div class="inputs">
           <label
             ><span data-en="Operation" data-zh="操作类型">Operation</span>
             <select id="op">
-              <option value="type">type</option>
-              <option value="press">press</option>
-              <option value="click">click</option>
-              <option value="delegate_agent_task">delegate_agent_task</option>
+              <option value="type"></option>
+              <option value="press"></option>
+              <option value="click"></option>
+              <option value="drag"></option>
+              <option value="open_app"></option>
+              <option value="invoke_menu"></option>
+              <option value="inspect"></option>
+              <option value="delegate_agent_task"></option>
             </select>
           </label>
           <label
@@ -661,55 +785,26 @@
             />
           </label>
           <button id="test" class="primary">
-            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4l13 8-13 8z" /></svg>
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M6 4l13 8-13 8z" />
+            </svg>
             <span data-en="Test rule" data-zh="测试规则">Test rule</span>
           </button>
         </div>
         <div id="verdict" role="status" hidden>
-          <div class="row"><span id="decision" class="pill"></span><code id="rule"></code></div>
+          <div class="row"><span id="decision" class="pill"></span><span id="rule"></span></div>
           <p id="reason"></p>
         </div>
-      </section>
-      <section>
-        <div class="row between" id="auditHeading">
-          <h2 class="row">
-            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l3 2" />
-            </svg>
-            <span data-en="Live audit trail" data-zh="实时审计记录">Live audit trail</span>
-          </h2>
-          <button class="quiet" id="clear">
-            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7" />
-            </svg>
-            <span data-en="Clear log" data-zh="清空日志">Clear log</span>
-          </button>
-        </div>
-        <div id="confirm" class="row between" hidden>
-          <span
-            ><span
-              data-en="Clear all entries and reset the counters?"
-              data-zh="清空全部记录并重置计数？"
-              >Clear all entries and reset the counters?</span
-            ></span
-          >
-          <div class="row">
-            <button id="cancel"><span data-en="Cancel" data-zh="取消">Cancel</span></button
-            ><button id="erase"><span data-en="Clear" data-zh="清空">Clear</span></button>
-          </div>
-        </div>
-        <ol id="events"></ol>
-        <p class="muted" id="empty">
-          <span data-en="No actions recorded yet." data-zh="暂无操作记录。"
-            >No actions recorded yet.</span
-          >
-        </p>
-      </section>
+      </details>
       <footer class="muted">
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
           <path d="M12 2 3.5 5.5v5q0 7 8.5 11.5Q20.5 17.5 20.5 10.5v-5zM8 12l3 3 5-6" />
         </svg>
-        <span id="rules"></span>
+        <span
+          data-en="Customize protected windows &amp; rules in Settings → Desktop → Safety Guard"
+          data-zh="在设置 → 桌面协作 → 操作安全护栏中自定义敏感窗口与规则"
+          >Customize protected windows &amp; rules in Settings → Desktop → Safety Guard</span
+        >
       </footer>
     </main>
     <script>
@@ -753,7 +848,7 @@
           el.textContent = t(el.dataset.en, el.dataset.zh);
         for (const el of document.querySelectorAll("[data-placeholder]"))
           el.placeholder = t(el.dataset.placeholder, el.dataset.hint);
-        byId("refresh").title = byId("refresh").ariaLabel = t("Refresh", "刷新");
+        for (const option of byId("op").options) option.textContent = operationLabel(option.value);
         if (state) render();
       }
 
@@ -763,8 +858,8 @@
           return;
         }
         const id = String(++serial);
-        pending = { id, event, payload };
-        byId("error").textContent = "";
+        pending = { id, event };
+        byId("error").hidden = true;
         byId("main").setAttribute("aria-busy", "true");
         window.parent.postMessage({ bridge, type: "plugin.invoke", id, event, payload }, "*");
       }
@@ -778,15 +873,15 @@
           return;
         }
         let panel = data.panel;
-        let event, submitted;
+        let event;
         if (data.type === "response" && pending && data.id === pending.id) {
           event = pending.event;
-          submitted = pending.payload;
           pending = null;
           byId("main").removeAttribute("aria-busy");
           if (!data.ok) {
             queued = null;
-            byId("error").textContent = data.error;
+            byId("error").title = data.error;
+            byId("error").hidden = false;
             byId("error").scrollIntoView({ block: "nearest" });
             byId("loading").hidden = true;
             byId("retry").hidden = !!state;
@@ -801,7 +896,7 @@
         if (!panel?.data) return;
         byId("loading").hidden = byId("retry").hidden = true;
         byId("main").hidden = false;
-        accept(panel.data, event, submitted);
+        accept(panel.data, event);
       }
 
       function element(tag, className, content) {
@@ -817,20 +912,152 @@
         }
       }
 
-      byId("retry").onclick = byId("refresh").onclick = () => invoke("refresh");
+      byId("retry").onclick = () => invoke("refresh");
       let currentTest = false;
       let lastAudit;
 
+      const operations = {
+        type: ["Type text", "输入文本"],
+        click: ["Click", "点击屏幕"],
+        press: ["Shortcut", "快捷键"],
+        drag: ["Drag", "拖拽"],
+        open_app: ["Open app", "打开应用"],
+        invoke_menu: ["Menu action", "触发菜单"],
+        inspect: ["Inspect screen", "观察屏幕"],
+        delegate_agent_task: ["Delegate agent task", "委派后台任务"],
+        zoom: ["Zoom in", "放大屏幕"],
+        lookback: ["Review screen history", "回看屏幕"],
+        watch: ["Watch screen", "持续观察"],
+        note: ["Take a note", "记录笔记"],
+        mark: ["Add marker", "添加标记"],
+        wait: ["Wait", "等待"],
+        finish: ["Finish task", "结束任务"],
+        timer: ["Set timer", "设置计时器"],
+        clipboard_read: ["Read clipboard", "读取剪贴板"],
+        find_apps: ["Find apps", "查找应用"],
+        point: ["Point", "指示位置"],
+        draw: ["Draw", "绘制标注"],
+        dismiss: ["Dismiss", "关闭提示"],
+        speak: ["Speak", "语音回复"],
+        render: ["Show card", "显示卡片"],
+        scroll: ["Scroll", "滚动"],
+        switch_window: ["Switch windows", "切换窗口"],
+        set_window_frame: ["Adjust window", "调整窗口"],
+      };
+      const ruleNames = {
+        destructive_shell: ["Destructive command", "高危命令拦截"],
+        destructive_hotkey: ["Destructive shortcut", "高危快捷键"],
+        protected_window: ["Protected window", "敏感窗口保护"],
+        custom_pattern: ["Custom rule", "自定义规则"],
+        strict_confirm: ["Strict confirmation", "严格模式确认"],
+        read_only_fast_allow: ["Read-only allow", "只读放行"],
+        read_only: ["Read-only allow", "只读放行"],
+        clean: ["Safety check", "安全检查"],
+        paused: ["Guard paused", "防护已暂停"],
+      };
+      const commandNames = {
+        recursive_delete: ["recursive deletion", "递归删除"],
+        sudo_rm: ["deletion with administrator privileges", "管理员删除"],
+        disk_format: ["disk formatting", "磁盘格式化"],
+        raw_disk_write: ["direct disk write", "磁盘写入"],
+        sql_destructive: ["database deletion", "数据库删除"],
+        git_force_push: ["forced Git push", "强制推送"],
+        git_hard_reset: ["hard Git reset", "强制重置"],
+        git_clean_force: ["deletion of untracked files", "未跟踪文件清理"],
+        unsafe_chmod: ["unsafe permission change", "权限修改"],
+        pipe_to_shell: ["execution of a downloaded script", "下载并执行脚本"],
+        system_shutdown: ["system shutdown", "系统关机"],
+        fork_bomb: ["uncontrolled process creation", "无限创建进程"],
+      };
+      function operationLabel(op) {
+        return Object.hasOwn(operations, op)
+          ? t(...operations[op])
+          : t("Plugin action", "插件操作");
+      }
+      function ruleLabel(rule) {
+        return Object.hasOwn(ruleNames, rule)
+          ? t(...ruleNames[rule])
+          : t("Safety rule", "安全规则");
+      }
       function verdictLabel(decision) {
         return {
-          allow: t("ALLOW", "允许"),
-          require_approval: t("APPROVAL", "需确认"),
-          deny: t("DENY", "拦截"),
+          allow: t("Allowed", "已放行"),
+          require_approval: t("Needs approval", "需确认"),
+          deny: t("Blocked", "已拦截"),
         }[decision];
       }
 
+      // Earlier audit records may only carry the match inside the English reason.
+      function reasonLabel({ rule, reason = "", matched, decision, op }) {
+        const match =
+          matched || reason.match(/'(.+?)'(?: is active| requires| in strict|\.|$)/)?.[1];
+        const suffix = match ? t(" (" + match + ")", "（" + match + "）") : "";
+        switch (rule) {
+          case "destructive_shell": {
+            const kind = reason.match(/command \((\w+)\)/)?.[1];
+            if (!Object.hasOwn(commandNames, kind))
+              return t("Blocked a destructive command", "已拦截高危命令") + suffix;
+            const name = t(...commandNames[kind]);
+            return t("Blocked " + name, "已拦截高危" + name + "命令") + suffix;
+          }
+          case "protected_window":
+            return match
+              ? t(
+                  "The window matches “" + match + "”. Confirm before continuing.",
+                  "前台窗口命中敏感词「" + match + "」，操作前需确认",
+                )
+              : t("Confirm before acting in this window.", "在敏感窗口中操作前需确认");
+          case "destructive_hotkey":
+            if (decision === "deny")
+              return (
+                t(
+                  "Strict mode blocked the Empty Trash shortcut",
+                  "严格模式已拦截清空废纸篓快捷键",
+                ) + suffix
+              );
+            return (
+              (reason.includes("Quit")
+                ? t("Confirm before quitting the app", "退出应用前需确认")
+                : t("Confirm before emptying the Trash", "清空废纸篓前需确认")) + suffix
+            );
+          case "custom_pattern":
+            return t("A custom rule blocked this action.", "操作命中自定义规则，已拦截");
+          case "strict_confirm":
+            if (op === "type")
+              return t("Confirm before submitting text.", "提交输入的文本前需确认");
+            if (op === "press")
+              return t("Confirm before using this shortcut", "使用快捷键前需确认") + suffix;
+            if (op === "open_app") return t("Confirm before opening the app.", "打开应用前需确认");
+            if (op === "invoke_menu")
+              return t("Confirm before using this menu action.", "执行菜单操作前需确认");
+            return t("Strict mode requires your confirmation.", "严格模式下，操作前需确认");
+          case "read_only":
+          case "read_only_fast_allow":
+            return op === "inspect" || reason.includes("observation allowed")
+              ? t(
+                  "Screen inspection is read-only and was allowed automatically.",
+                  "只读屏幕观察已自动放行",
+                )
+              : t("Read-only actions are allowed automatically.", "只读操作已自动放行");
+          case "paused":
+            return t("Safety Guard was paused.", "操作时防护已暂停");
+          case "clean":
+            return t("Passed all active checks.", "已通过各项安全检查");
+          default:
+            return verdictLabel(decision);
+        }
+      }
+
+      const recentCount = 3;
+      let showAll = false;
+      byId("more").onclick = () => {
+        showAll = !showAll;
+        renderAudit();
+        if (!showAll) byId("auditHeading").scrollIntoView({ block: "nearest" });
+      };
       function renderAudit() {
-        const auditKey = root.lang + JSON.stringify(state.audit);
+        if (state.audit.length <= recentCount) showAll = false;
+        const auditKey = root.lang + showAll + JSON.stringify(state.audit);
         if (auditKey === lastAudit) return;
         lastAudit = auditKey;
         const formatter = new Intl.DateTimeFormat(root.lang, {
@@ -839,18 +1066,41 @@
           second: "2-digit",
           hourCycle: "h23",
         });
-        const rows = state.audit.map((entry) => {
+        byId("more").hidden = state.audit.length <= recentCount;
+        byId("more").setAttribute("aria-expanded", String(showAll));
+        byId("more").textContent = showAll
+          ? t("Show less", "收起记录")
+          : t(
+              "Show all " + state.audit.length + " actions",
+              "查看全部 " + state.audit.length + " 条记录",
+            );
+        const visible = showAll ? state.audit : state.audit.slice(0, recentCount);
+        const rows = visible.map((entry) => {
           const row = element("li", "");
           const date = new Date(entry.ts_ms);
           const time = element("time", "", formatter.format(date));
           time.dateTime = date.toISOString();
           time.title = date.toLocaleString(root.lang);
           const badge = element("span", "pill " + entry.decision, verdictLabel(entry.decision));
-          badge.title = entry.rule;
           const details = element("div", "summary");
-          details.append(element("code", "", entry.op), entry.summary);
-          const description = [entry.foreground, entry.reason].filter(Boolean).join(" · ");
-          details.append(element("p", "muted", description));
+          const heading = element("div", "row");
+          const action = element("span", "action", operationLabel(entry.op));
+          action.title = entry.op;
+          const rule = element("span", "muted", ruleLabel(entry.rule));
+          rule.title = entry.rule;
+          heading.append(action, rule);
+          if (entry.foreground) heading.append(element("span", "muted source", entry.foreground));
+          const reason = reasonLabel(entry);
+          const sample = entry.summary;
+          const showSample =
+            sample &&
+            sample !== entry.op &&
+            entry.rule !== "destructive_shell" &&
+            !sample.startsWith("at=") &&
+            !reason.includes(sample);
+          const description = element("p", "muted", showSample ? sample + " · " + reason : reason);
+          description.title = [sample, entry.reason].filter(Boolean).join(" · ");
+          details.append(heading, description);
           row.append(time, badge, details);
           return row;
         });
@@ -861,7 +1111,7 @@
       }
 
       function render() {
-        const { paused, level, stats, foreground, protected_window_active, dry_run, rules } = state;
+        const { paused, level, stats, foreground, protected_window_active, dry_run } = state;
         byId("status").className = paused ? "paused" : "active";
         byId("condition").textContent = paused ? t("Paused", "已暂停") : t("Active", "运行中");
         byId("toggleLabel").textContent = paused ? t("Resume", "恢复") : t("Pause", "暂停");
@@ -870,6 +1120,13 @@
         for (const key of ["allowed", "approval_required", "denied"]) {
           byId(key).textContent = stats[key].toLocaleString(root.lang);
         }
+        const flagged = stats.denied + stats.approval_required;
+        byId("flagged").textContent =
+          !paused && flagged ? t(flagged + " flagged", flagged + " 次需确认或已拦截") : "";
+        byId("flagged").title = t(
+          "The badge counts blocked actions and approval requests.",
+          "角标为需确认和已拦截的操作总数",
+        );
         const protectedNow = protected_window_active && !paused;
         byId("windowLabel").textContent = protectedNow
           ? t("Protected window", "受保护窗口")
@@ -881,24 +1138,12 @@
         if (currentTest && dry_run) {
           byId("verdict").className = dry_run.decision;
           byId("decision").textContent = verdictLabel(dry_run.decision);
-          byId("rule").textContent = dry_run.rule;
-          byId("reason").textContent = dry_run.reason;
+          byId("rule").textContent = ruleLabel(dry_run.rule);
+          byId("rule").title = dry_run.rule;
+          byId("reason").textContent = reasonLabel(dry_run);
+          byId("reason").title = dry_run.reason;
         }
         renderAudit();
-        const keywords = rules.protected_keywords.length;
-        const patterns = rules.custom_patterns.length;
-        byId("rules").textContent = [
-          rules.block_destructive_shell
-            ? t("Shell blocking on", "危险命令拦截已开启")
-            : t("Shell blocking off", "危险命令拦截已关闭"),
-          rules.protect_sensitive_windows
-            ? t(keywords + " window keywords", keywords + " 个窗口关键词")
-            : t("Window protection off", "窗口保护已关闭"),
-          patterns ? t(patterns + " custom patterns", patterns + " 条自定义规则") : "",
-          t("Edit in Settings → Desktop → Safety Guard", "在设置 → 桌面协作 → 操作安全护栏中编辑"),
-        ]
-          .filter(Boolean)
-          .join(" · ");
       }
 
       function accept(data, event) {
@@ -924,8 +1169,15 @@
         }
         state = data;
         render();
+        if (event === "test_rule" && currentTest) {
+          byId("simulator").open = true;
+          byId("verdict").scrollIntoView({ block: "nearest" });
+        }
       }
 
+      byId("simulator").ontoggle = (e) => {
+        if (e.target.open) e.target.scrollIntoView({ block: "nearest" });
+      };
       byId("toggle").onclick = () => invoke("toggle_paused", { paused: !state.paused });
       for (const button of byId("level").querySelectorAll("button")) {
         button.onclick = () => invoke("set_level", { level: button.value });
@@ -938,7 +1190,7 @@
       for (const chip of document.querySelectorAll(".chip")) {
         chip.onclick = () => {
           byId("op").value = chip.value;
-          byId("sample").value = chip.textContent;
+          byId("sample").value = chip.dataset.sample;
           invalidate();
           byId("sample").focus();
         };
@@ -966,8 +1218,19 @@
 
       // Only flagged actions trigger immediate pushes. Refresh allowed entries while visible.
       setInterval(() => {
-        if (state && !document.hidden && !pending && !byId("error").textContent) invoke("refresh");
+        if (state && !document.hidden && !pending && byId("error").hidden) invoke("refresh");
       }, 5000);
+      window.addEventListener("keydown", (e) => {
+        if (e.key !== "Escape" || e.isComposing || e.defaultPrevented || e.repeat) return;
+        if (CSS.supports("selector(select:open)") && byId("op").matches(":open")) return;
+        if (!byId("confirm").hidden) {
+          e.preventDefault();
+          byId("cancel").click();
+          return;
+        }
+        e.preventDefault();
+        window.parent.postMessage({ bridge, type: "modal.close" }, "*");
+      });
       window.addEventListener("message", receive);
       window.parent.postMessage({ bridge, type: "ready" }, "*");
     </script>

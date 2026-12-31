@@ -26,9 +26,7 @@
           "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
         --radius-panel: 12px;
         --radius-control: 8px;
-        --jade: var(--call-fill);
         --wash: color-mix(in srgb, var(--call-fill) 10%, transparent);
-        --serif: var(--font-ui);
         --paper: color-mix(in srgb, var(--stage-base) 78%, var(--scene));
       }
       :root[data-theme="dark"] {
@@ -48,7 +46,6 @@
         --hangup-fill: #4a3035;
         --control-hover: rgb(230 235 240 / 6%);
         --control-pressed: rgb(230 235 240 / 10%);
-        --jade: var(--call-fill);
       }
       * {
         box-sizing: border-box;
@@ -82,7 +79,7 @@
       input,
       textarea {
         width: 100%;
-        caret-color: var(--jade);
+        caret-color: var(--call-fill);
       }
       input::placeholder,
       textarea::placeholder {
@@ -130,7 +127,7 @@
         cursor: default;
       }
       :focus-visible {
-        outline: 2px solid var(--jade);
+        outline: 2px solid var(--call-fill);
         outline-offset: 1px;
       }
       option {
@@ -172,7 +169,7 @@
       }
       .accent,
       [aria-pressed="true"] {
-        color: var(--jade);
+        color: var(--call-fill);
         background: var(--wash);
       }
       .spread {
@@ -210,7 +207,7 @@
         background: var(--surface-inset);
       }
       .field:focus-within {
-        border-color: var(--jade);
+        border-color: var(--call-fill);
       }
       .field input:focus,
       #body:focus,
@@ -219,10 +216,31 @@
         outline: none;
       }
       #desk {
-        display: grid;
-        grid-template-columns: 220px minmax(0, 1fr) clamp(290px, 26vw, 320px);
+        display: flex;
         height: 100dvh;
-        grid-template-rows: minmax(0, 1fr);
+      }
+      #library {
+        flex: 0 0 220px;
+      }
+      #canvas {
+        flex: 1;
+      }
+      #drawer {
+        flex: 0 0 clamp(290px, 26vw, 320px);
+      }
+      @media (width < 1120px) {
+        #library {
+          flex-basis: 196px;
+        }
+        #drawer {
+          flex-basis: 268px;
+        }
+      }
+      @media (width >= 808px) {
+        #desk.hideLibrary #library,
+        #desk.hideDrawer #drawer {
+          display: none;
+        }
       }
       #nav {
         display: none;
@@ -247,17 +265,19 @@
         font-weight: 620;
       }
       #library h2 svg {
-        color: var(--jade);
+        color: var(--call-fill);
         width: 20px;
         height: 20px;
       }
       #create {
+        gap: 3px;
         padding: 4px;
         border: 1px solid var(--line);
         border-radius: var(--radius-control);
         background: var(--surface-inset);
       }
       #create select {
+        padding-inline: 2px;
         font-weight: 500;
       }
       #notes {
@@ -298,7 +318,7 @@
       }
       .count {
         background: var(--wash);
-        color: var(--jade);
+        color: var(--call-fill);
         min-width: 19px;
         padding: 1px 5px;
         border-radius: 10px;
@@ -308,11 +328,24 @@
       #canvas {
         container-type: inline-size;
       }
+      #meta,
       #document {
         margin: 0 auto;
         width: 100%;
         max-width: 840px;
-        padding: 19px clamp(18px, 6cqw, 56px) 14px;
+        padding-inline: clamp(18px, 6cqw, 56px);
+      }
+      #meta {
+        padding-top: 16px;
+      }
+      #toggleDrawer {
+        margin-left: auto;
+      }
+      #meta button[aria-expanded="true"] {
+        color: var(--ink);
+      }
+      #document {
+        padding-bottom: 22px;
         min-height: 360px;
         flex: 1;
       }
@@ -333,7 +366,7 @@
         font-size: 12px;
       }
       #tagBar:focus-within {
-        color: var(--jade);
+        color: var(--call-fill);
       }
       #tools {
         border-block: 1px solid var(--line);
@@ -369,21 +402,13 @@
         flex: 1;
         min-height: 118px;
         resize: none;
-        font-size: 15px;
-        line-height: 1.8;
+        font: 14px/1.75 var(--font-ui);
         tab-size: 2;
-      }
-      #body {
-        font:
-          14px/1.85 ui-monospace,
-          "SF Mono",
-          Menlo,
-          monospace;
       }
       #preview :is(h1, h2, h3, h4, h5, h6) {
         line-height: 1.3;
         margin: 1.1em 0 0.5em;
-        font-family: var(--serif);
+        font-family: var(--font-ui);
       }
       #preview > :first-child {
         margin-top: 0;
@@ -399,7 +424,7 @@
         margin: 10px 0;
         padding: 3px 16px;
         color: var(--secondary);
-        border-left: 3px solid var(--jade);
+        border-left: 3px solid var(--call-fill);
       }
       #preview code,
       #preview pre {
@@ -420,7 +445,7 @@
       }
       #preview input {
         width: auto;
-        accent-color: var(--jade);
+        accent-color: var(--call-fill);
       }
       #document footer {
         padding-top: 12px;
@@ -465,8 +490,8 @@
         font-size: 12px;
       }
       #tabs [aria-pressed="true"] {
-        border-color: var(--jade);
-        color: var(--jade);
+        border-color: var(--call-fill);
+        color: var(--call-fill);
         background: none;
       }
       #progress {
@@ -478,7 +503,7 @@
       #progress div {
         height: 100%;
         border-radius: inherit;
-        background: var(--jade);
+        background: var(--call-fill);
         transition: width 0.22s ease;
       }
       #quick {
@@ -486,10 +511,10 @@
         border: 1px solid var(--line);
         padding: 9px;
         border-radius: var(--radius-panel);
-        box-shadow: 0 2px 5px #1a372c06;
+        box-shadow: 0 2px 5px var(--control-hover);
       }
       #quick:focus-within {
-        border-color: color-mix(in srgb, var(--jade) 65%, transparent);
+        border-color: color-mix(in srgb, var(--call-fill) 65%, transparent);
       }
       #taskTitle {
         padding: 3px 4px 8px;
@@ -511,7 +536,7 @@
         padding: 0;
       }
       #filters [aria-pressed="true"] {
-        color: var(--jade);
+        color: var(--call-fill);
         background: var(--wash);
         box-shadow: none;
       }
@@ -531,7 +556,7 @@
       }
       .taskName:hover {
         background: transparent;
-        color: var(--jade);
+        color: var(--call-fill);
       }
       .task small {
         font-size: 11px;
@@ -541,6 +566,20 @@
       .task .icon {
         color: var(--secondary);
         padding: 3px;
+      }
+      @media (hover: hover) {
+        .task .danger {
+          opacity: 0;
+          pointer-events: none;
+          transition:
+            opacity 150ms ease,
+            background 150ms,
+            color 150ms;
+        }
+        .task:is(:hover, :focus-within) .danger {
+          opacity: 1;
+          pointer-events: auto;
+        }
       }
       .task .danger:hover {
         color: var(--hangup-ink);
@@ -561,9 +600,9 @@
         transition: opacity 0.16s;
       }
       .check[aria-checked="true"] {
-        background: var(--jade);
+        background: var(--call-fill);
         color: var(--call-ink);
-        border-color: var(--jade);
+        border-color: var(--call-fill);
       }
       .check[aria-checked="true"] svg {
         opacity: 1;
@@ -580,18 +619,15 @@
         background: var(--faint);
         flex: none;
       }
-      .low,
       .live {
-        background: #76a591;
-      }
-      .live {
+        background: var(--call-fill);
         box-shadow: 0 0 0 4px var(--wash);
       }
       .medium {
-        background: #c79d58;
+        background: var(--call-fill);
       }
       .high {
-        background: #c37a63;
+        background: var(--hangup-ink);
       }
       #itemsFooter {
         margin-top: 16px;
@@ -625,7 +661,7 @@
         width: 32px;
         height: 32px;
         stroke-width: 1.2;
-        color: var(--jade);
+        color: var(--call-fill);
         margin-bottom: 8px;
       }
       #empty {
@@ -640,7 +676,7 @@
         margin-bottom: 16px;
       }
       #empty h2 {
-        font: 600 27px/1.25 var(--serif);
+        font: 600 27px/1.25 var(--font-ui);
         color: var(--ink);
       }
       #empty p {
@@ -688,10 +724,10 @@
         background: var(--call-fill);
         color: var(--call-ink);
         border-radius: var(--radius-control);
-        box-shadow: 0 5px 20px #19231f18;
+        box-shadow: 0 5px 20px var(--line);
         pointer-events: none;
       }
-      @media (max-width: 859.98px) {
+      @media (width < 808px) {
         body {
           display: flex;
           flex-direction: column;
@@ -711,6 +747,8 @@
           min-height: 0;
           height: auto;
         }
+        #meta button[aria-controls],
+        #meta:has(#noteInfo[hidden]),
         #desk > *,
         #tabs {
           display: none;
@@ -720,6 +758,7 @@
         #desk[data-page="drawer"] > #drawer {
           display: flex;
           width: 100%;
+          flex: 1;
           border: 0;
         }
         #drawer {
@@ -749,8 +788,8 @@
       [data-reduced="true"] * {
         transition: none !important;
       }
-      [data-contrast="true"] {
-        --jade: var(--ink);
+      [data-contrast="true"] :focus-visible {
+        outline-color: var(--ink);
       }
       [data-contrast="true"] :is(.muted, small) {
         color: var(--ink);
@@ -766,10 +805,7 @@
     </nav>
     <main id="desk" data-page="canvas">
       <aside id="library" class="stack scroll">
-        <div class="row spread">
-          <h2 class="row" data-icon="book" data-text="library"></h2>
-          <button class="icon muted" id="refresh" data-icon="refresh" data-label="refresh"></button>
-        </div>
+        <h2 class="row" data-icon="book" data-text="library"></h2>
         <label class="field row muted"
           ><span class="row" data-icon="search"></span
           ><input id="search" type="search" data-placeholder="search"
@@ -786,14 +822,15 @@
         <div id="notes"></div>
       </aside>
       <section id="canvas" class="stack scroll">
-        <div id="empty" class="empty" hidden>
-          <span data-icon="book"></span>
-          <h2 data-text="welcome"></h2>
-          <p data-text="intro"></p>
-          <button class="primary" id="start" data-text="new_note"></button>
-        </div>
-        <div id="document" class="stack" hidden>
-          <div class="row muted">
+        <div id="meta" class="row muted">
+          <button
+            class="icon"
+            id="toggleLibrary"
+            aria-controls="library"
+            data-icon="sidebar"
+            data-label="toggleLibrary"
+          ></button>
+          <div class="row grow" id="noteInfo" hidden>
             <span class="row grow truncate" data-icon="calendar"
               ><time id="date" class="truncate"></time
             ></span>
@@ -801,6 +838,21 @@
             <button class="icon" id="pin" data-icon="pin" data-label="pin"></button>
             <button class="icon danger" id="remove" data-icon="trash" data-label="deleteNote"></button>
           </div>
+          <button
+            class="icon"
+            id="toggleDrawer"
+            aria-controls="drawer"
+            data-icon="inspector"
+            data-label="toggleDrawer"
+          ></button>
+        </div>
+        <div id="empty" class="empty" hidden>
+          <span data-icon="book"></span>
+          <h2 data-text="welcome"></h2>
+          <p data-text="intro"></p>
+          <button class="primary" id="start" data-text="new_note"></button>
+        </div>
+        <div id="document" class="stack" hidden>
           <textarea id="title" maxlength="160" rows="1" data-placeholder="untitled"></textarea>
           <label id="tagBar" class="row"
             ><span class="row" data-icon="tag"></span><input id="tags" data-placeholder="tags"
@@ -922,9 +974,10 @@
         actions: ["Action items", "待办事项"],
         feed: ["Live call feed", "通话记录"],
         new_note: ["New note", "新建笔记"],
-        pull_transcript: ["Pull transcript", "提取转写"],
-        export_md: ["Export MD", "导出 MD"],
-        refresh: ["Refresh notes", "刷新笔记"],
+        export: ["Export MD", "导出 MD"],
+        needExportNote: ["Create a note before exporting.", "请先创建笔记再导出。"],
+        toggleLibrary: ["Toggle note library", "显示或隐藏笔记库"],
+        toggleDrawer: ["Toggle actions and transcript", "显示或隐藏待办与通话记录"],
         search: ["Search notes or tags", "搜索笔记或标签"],
         template: ["New note template", "新建笔记模板"],
         meeting_minutes: ["Meeting minutes", "会议纪要"],
@@ -1019,6 +1072,8 @@
         page: "M6 3h8l5 5v13H5V3zM14 3v6h5M9 13h6m-6 4h4",
         circle: "M21 12a9 9 0 1 1-9-9q2 0 4 1M8 11l4 4 9-10",
         wave: "M3 10v4m4-8v12m5-15v18m5-14v10m4-7v4",
+        sidebar: "M5 4h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V6q0-2 2-2M9 4v16",
+        inspector: "M5 4h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V6q0-2 2-2M15 4v16",
         refresh: "M20 10a8 8 0 1 0 0 5m0-11v6h-6",
         search: "M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0M16 16l5 5",
         plus: "M5 12h14M12 5v14",
@@ -1129,13 +1184,12 @@
       function chromeUpdate() {
         const count = actionsFor(active).filter((a) => !a.done).length;
         const chrome = {
-          title: ($("title").value.trim() || t("desk")).slice(0, 80),
-          subtitle: zh ? count + " 项待办" : count + (count === 1 ? " open action" : " open actions"),
-          badge: count ? String(count) : "",
+          title: t("desk"),
+          subtitle: count ? count + (zh ? " 项待办" : " open") : "",
+          badge: "",
           actions: [
-            { id: "new_note", label: t("new_note"), icon: "plus" },
-            { id: "pull_transcript", label: t("pull_transcript") },
-            { id: "export_md", label: t("export_md"), icon: "download", disabled: !active },
+            { id: "pull_transcript", label: t("pull") },
+            { id: "export_md", label: t("export") },
           ],
         };
         const key = JSON.stringify(chrome);
@@ -1215,7 +1269,38 @@
           }
         }
       });
+      // Below 196 + 540 + 268px, each side pane can borrow the other pane’s space.
+      const singlePane = matchMedia("(width < 1004px)");
+      let libraryOpen = true,
+        drawerOpen = true,
+        lastPane = "drawer";
+      function layout() {
+        const exclusive = singlePane.matches && libraryOpen && drawerOpen;
+        const library = libraryOpen && (!exclusive || lastPane === "library");
+        const drawer = drawerOpen && (!exclusive || lastPane === "drawer");
+        $("desk").classList.toggle("hideLibrary", !library);
+        $("desk").classList.toggle("hideDrawer", !drawer);
+        $("toggleLibrary").setAttribute("aria-expanded", library);
+        $("toggleDrawer").setAttribute("aria-expanded", drawer);
+      }
+      singlePane.onchange = layout;
+      $("toggleLibrary").onclick = () => {
+        libraryOpen = $("desk").classList.contains("hideLibrary");
+        lastPane = "library";
+        layout();
+      };
+      $("toggleDrawer").onclick = () => {
+        drawerOpen = $("desk").classList.contains("hideDrawer");
+        lastPane = "drawer";
+        layout();
+      };
+      layout();
       function navigate(page, tab = currentTab) {
+        if (page === "drawer") {
+          drawerOpen = true;
+          lastPane = "drawer";
+          layout();
+        }
         currentTab = tab;
         $("desk").dataset.page = page;
         for (const node of all("#nav [data-page]")) pressed(node, node.dataset.page === page);
@@ -1255,7 +1340,7 @@
       function draw() {
         const note = current();
         $("empty").hidden = !loaded || !!note;
-        $("document").hidden = !note;
+        $("document").hidden = $("noteInfo").hidden = !note;
         const draft = drafts.get(active);
         const source = draft || note;
         // Reassigning even the same text can move the caret or cancel IME composition.
@@ -1334,7 +1419,6 @@
         $("status").textContent = t("saving");
         clearTimeout(saveTimer);
         saveTimer = setTimeout(() => save(), 500);
-        chromeUpdate();
       }
       // Blur and autosave can race. Only the acknowledgement for the newest
       // snapshot may release the draft or allow a dependent export or switch.
@@ -1402,9 +1486,6 @@
         }
       }
       $("new").onclick = $("start").onclick = create;
-      $("refresh").onclick = async () => {
-        if (await save()) invoke("refresh");
-      };
       $("remove").onclick = () => {
         deleting = active;
         confirmMessage();
@@ -1742,7 +1823,8 @@
       }
       async function exportNote(copy) {
         const id = active;
-        if (!id || !(await save(id))) return;
+        if (!id) return toast(t("needExportNote"));
+        if (!(await save(id))) return;
         const result = await invoke("export_markdown", { note_id: id });
         const file = result?.last_export;
         if (!file || file.note_id !== id) {

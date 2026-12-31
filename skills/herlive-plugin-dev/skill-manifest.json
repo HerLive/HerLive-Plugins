@@ -6,7 +6,7 @@
   "files": {
     "SKILL.md": "dc70da88cc6e1df64273beefa53cf9e4a9e683b982cc90bf5157f27a9ff17394",
     "references/artwork-guide.md": "8ca24d46f75ed5d6a9ad425474d7e13f4fdfa31f66320e4ba25146fa19b12676",
-    "references/plugin-contract.md": "46bcc73e70e2d55223aa8b4b56489def22db54d9d384ac56d22ab3bbb21f91b6",
+    "references/plugin-contract.md": "1a585550021f11fe5fa514f9b06de99f5b40889ee2581ca48a0ff4024083d696",
     "scripts/check_update.py": "54d914cadf357e1654f9b5caae70bef2a5bf24184f37173dd7f880483ea0a759",
     "scripts/scaffold_plugin.py": "d670ac43e75cd13f78d02d4631417c0898d18861c9a428c57a3df0d52b75c50d",
     "scripts/verify_plugin.py": "be2b68ae844b04585795e38657fe99d1e4bb30f7bd827a039e783de412b8450c"

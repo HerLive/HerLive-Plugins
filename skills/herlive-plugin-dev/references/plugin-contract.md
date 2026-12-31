@@ -205,6 +205,7 @@ Every message uses `bridge: "HerLivePluginBridge"` over `window.parent.postMessa
 - **Read context**: `{"bridge": "HerLivePluginBridge", "type": "context.read", "id": "<req_id>", "scope": "context:meta" | "context:transcript" | "context:notes" | "context:history" | "context:screen" | "context:debug_surface", "params"?: {...}}`
 - **Invoke UI action**: `{"bridge": "HerLivePluginBridge", "type": "plugin.invoke", "id": "<req_id>", "event": str, "payload"?: {...}}`
 - **Inject external event**: `{"bridge": "HerLivePluginBridge", "type": "session.inject_event", "id": "<req_id>", "content": str, "event_type"?: str, "wake_policy"?: "idle_only" | "next_turn" | "urgent"}`
+- **Close host modal dialog** (e.g. on `Escape` inside a `mode = "modal"` iframe): `{"bridge": "HerLivePluginBridge", "type": "modal.close"}`
 
 ---
 

@@ -213,9 +213,17 @@ def build_harness_argv(
     if harness_id == "opencode":
         return [resolved, "acp"]
     if harness_id == "claude":
-        return [resolved, "-p", prompt, "--output-format", "stream-json", "--verbose"]
+        return [
+            resolved,
+            "-p",
+            prompt,
+            "--output-format",
+            "stream-json",
+            "--verbose",
+            "--include-partial-messages",
+        ]
     if harness_id == "codex":
-        return [resolved, "exec", "--json", prompt]
+        return [resolved, "exec", "--json", "--skip-git-repo-check", prompt]
     if harness_id == "gemini":
         return [resolved, "--output-format", "stream-json", "-p", prompt]
     raise ValueError(f"Unsupported harness: {harness_id!r}")
@@ -239,7 +247,7 @@ def _infer_tool_kind(tool_name: str) -> str:
 
 
 class ClaudeStreamParser:
-    """Stateful NDJSON parser for `claude -p ... --output-format stream-json --verbose`."""
+    """Stateful NDJSON parser for Claude Code `stream-json --verbose --include-partial-messages`."""
 
     def __init__(self) -> None:
         self._saw_text_delta = False
@@ -257,15 +265,20 @@ class ClaudeStreamParser:
         if etype == "stream_event" and isinstance(obj.get("event"), dict):
             return self.feed(obj["event"])
 
+        if etype == "message_start":
+            self._saw_text_delta = False
+            self._saw_thought_delta = False
+            return events
+
         if etype == "content_block_delta":
             delta = obj.get("delta") if isinstance(obj.get("delta"), dict) else {}
             dtype = str(delta.get("type") or "")
-            if dtype == "thinking_delta" or "thinking" in delta:
+            if dtype == "thinking_delta" or (not dtype and "thinking" in delta):
                 chunk = str(delta.get("thinking") or delta.get("text") or "")
                 if chunk:
                     self._saw_thought_delta = True
                     events.append({"kind": "thought_chunk", "text": chunk})
-            else:
+            elif dtype == "text_delta" or (not dtype and "text" in delta):
                 chunk = str(delta.get("text") or "")
                 if chunk:
                     self._saw_text_delta = True
@@ -327,21 +340,29 @@ class ClaudeStreamParser:
         if etype == "assistant":
             message = obj.get("message") if isinstance(obj.get("message"), dict) else obj
             blocks = message.get("content")
-            if isinstance(blocks, str) and blocks and not self._saw_text_delta:
-                events.append({"kind": "message_chunk", "text": blocks})
+            had_text = False
+            had_thinking = False
+            if isinstance(blocks, str) and blocks:
+                had_text = True
+                if not self._saw_text_delta:
+                    events.append({"kind": "message_chunk", "text": blocks})
             elif isinstance(blocks, list):
                 for block in blocks:
                     if not isinstance(block, dict):
                         continue
                     btype = str(block.get("type") or "")
-                    if btype == "thinking" and not self._saw_thought_delta:
-                        thought = str(block.get("thinking") or block.get("text") or "")
-                        if thought:
-                            events.append({"kind": "thought_chunk", "text": thought})
-                    elif btype == "text" and not self._saw_text_delta:
-                        text = str(block.get("text") or "")
-                        if text:
-                            events.append({"kind": "message_chunk", "text": text})
+                    if btype == "thinking":
+                        had_thinking = True
+                        if not self._saw_thought_delta:
+                            thought = str(block.get("thinking") or block.get("text") or "")
+                            if thought:
+                                events.append({"kind": "thought_chunk", "text": thought})
+                    elif btype == "text":
+                        had_text = True
+                        if not self._saw_text_delta:
+                            text = str(block.get("text") or "")
+                            if text:
+                                events.append({"kind": "message_chunk", "text": text})
                     elif btype == "tool_use":
                         name = str(block.get("name") or "Tool")
                         events.append(
@@ -358,9 +379,12 @@ class ClaudeStreamParser:
                                 },
                             }
                         )
-            # Reset delta tracking for subsequent assistant turns within the same CLI run.
-            self._saw_text_delta = False
-            self._saw_thought_delta = False
+            # Reset only the streamed delta flags whose finalized blocks arrived so per-block
+            # assistant snapshots under `--include-partial-messages` never duplicate text.
+            if had_text:
+                self._saw_text_delta = False
+            if had_thinking:
+                self._saw_thought_delta = False
             return events
 
         if etype == "user":
@@ -380,6 +404,8 @@ class ClaudeStreamParser:
                                 },
                             }
                         )
+            self._saw_text_delta = False
+            self._saw_thought_delta = False
             return events
 
         if etype == "result":
@@ -400,7 +426,7 @@ class ClaudeStreamParser:
 
 
 class CodexStreamParser:
-    """Stateful JSONL parser for `codex exec --json <prompt>`."""
+    """Stateful JSONL parser for `codex exec --json --skip-git-repo-check <prompt>`."""
 
     def __init__(self) -> None:
         self._seq = 0

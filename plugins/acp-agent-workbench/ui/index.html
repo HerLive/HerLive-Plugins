@@ -150,7 +150,7 @@
       small,
       time,
       .caption {
-        font-size: 11px;
+        font-size: 12px;
       }
       .caption {
         font-weight: 600;
@@ -159,7 +159,7 @@
         color: var(--secondary);
       }
       .tag {
-        font: 10px/1.5 var(--mono);
+        font-size: 11px;
         padding: 0 4px;
         border-radius: 4px;
         color: var(--secondary);
@@ -206,7 +206,7 @@
         border-right: 1px solid var(--line);
       }
       #controls {
-        padding: 18px 14px 16px;
+        padding: 18px 16px 16px;
         display: grid;
         gap: 10px;
         border-bottom: 1px solid var(--line);
@@ -250,16 +250,33 @@
         display: block;
         text-overflow: ellipsis;
         overflow: hidden;
-        font: 11px/1.7 var(--mono);
+        font: 12px/1.6 var(--mono);
+      }
+      #picker #scan {
+        margin-top: 4px;
+        border-top: 1px solid var(--line);
+        font-size: 12px;
+        color: var(--secondary);
+      }
+      #homeCue {
+        grid-column: 1 / -1;
+        font-size: 12px;
+        color: var(--secondary);
+        padding: 0;
+        min-height: 20px;
+        justify-content: start;
+        text-align: left;
       }
       .path {
         border: 1px solid transparent;
-        padding: 4px 6px;
+        padding: 4px 9px;
         gap: 7px;
         color: var(--secondary);
         border-radius: var(--radius-control);
+        background: var(--control-hover);
+        font-size: 12px;
       }
-      .path:focus-within {
+      #pathEditor:focus-within {
         background: var(--surface-inset);
         border-color: var(--blue);
       }
@@ -272,9 +289,6 @@
       #cwd:focus {
         color: var(--ink);
         text-overflow: clip;
-      }
-      #edit {
-        width: 13px;
       }
       #threadBar {
         padding: 12px 12px 7px 18px;
@@ -314,10 +328,8 @@
       }
       .thread .icon {
         margin-right: 3px;
-        visibility: hidden;
-      }
-      .thread:is(:hover, :focus-within, .active) .icon {
-        visibility: visible;
+        color: var(--secondary);
+        transition: opacity 140ms ease;
       }
       #threads p {
         padding: 0 10px;
@@ -352,7 +364,7 @@
         flex: none;
       }
       #feed {
-        padding: 26px 0 18px;
+        padding: 26px 0 32px;
         overflow-wrap: anywhere;
         font-size: 14px;
         line-height: 1.62;
@@ -463,7 +475,7 @@
         padding: 2px 4px 2px 12px;
         color: var(--secondary);
         border-bottom: 1px solid var(--line);
-        font: 11px var(--mono);
+        font-size: 12px;
       }
       details {
         font-size: 13px;
@@ -483,6 +495,23 @@
       }
       details[open] > summary .fold {
         transform: rotate(90deg);
+      }
+      .activity > summary {
+        width: fit-content;
+        max-width: 100%;
+        color: var(--secondary);
+        background: var(--control-hover);
+        padding: 4px 9px;
+        font-size: 12px;
+        gap: 6px;
+        border-radius: 99px;
+      }
+      .activity > summary:hover {
+        background: var(--control-pressed);
+        color: var(--ink);
+      }
+      .activity[open] > summary {
+        margin-bottom: 8px;
       }
       .reason {
         color: var(--secondary);
@@ -512,7 +541,7 @@
         display: block;
         overflow: hidden;
         text-overflow: ellipsis;
-        font: 11.5px/1.6 var(--mono);
+        font: 12px/1.6 var(--mono);
       }
       .tool pre {
         border-top: 1px solid var(--line);
@@ -558,10 +587,12 @@
       }
       [data-reduced="true"] * {
         animation: none !important;
+        transition: none !important;
       }
       @media (prefers-reduced-motion: reduce) {
         * {
           animation: none !important;
+          transition: none !important;
         }
       }
       #intro {
@@ -684,7 +715,7 @@
         font-size: 13px;
       }
       footer {
-        padding: 8px var(--margin) 18px;
+        padding: 8px var(--margin) 22px;
         flex: none;
       }
       #composer {
@@ -778,7 +809,7 @@
       }
       body.compact {
         flex-direction: column;
-        --margin: 12px;
+        --margin: 16px;
       }
       .compact #rail {
         width: 100%;
@@ -787,7 +818,7 @@
       }
       .compact #threadBar {
         order: -1;
-        padding: 8px 10px 0;
+        padding: 8px var(--margin) 0;
       }
       .compact #switcher {
         display: block;
@@ -798,21 +829,44 @@
       }
       .compact #trash {
         display: flex;
+        color: var(--secondary);
+        transition: opacity 140ms ease;
+      }
+      @media (hover: hover) {
+        .compact #threadBar:not(:hover, :focus-within) #trash,
+        .thread:not(:hover, :focus-within) .icon {
+          opacity: 0;
+          pointer-events: none;
+        }
       }
       .compact #controls {
         border: 0;
-        padding: 5px 10px 6px;
-        gap: 2px;
+        padding: 7px var(--margin) 12px;
+        gap: 6px;
+        grid-template-columns: 1fr 1fr;
+      }
+      .compact #controls:has(#pathEditor:not([hidden])) #choose {
+        display: none;
+      }
+      .compact #pathEditor {
+        grid-column: 1 / -1;
+      }
+      .compact #homeCue {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        display: block;
       }
       .compact #choose {
-        padding: 4px 10px;
+        padding: 4px 9px;
+        font-size: 12px;
+        border-radius: var(--radius-control);
       }
-      .compact :is(#threads, #threadCaption, #label, #report span) {
+      .compact :is(#threads, #threadCaption, #label, #choose .tag) {
         display: none;
       }
       .compact #feed {
-        font-size: 13px;
-        padding: 15px 0;
+        padding: 20px 0 26px;
       }
       .compact #intro {
         padding: 15px 0;
@@ -836,10 +890,12 @@
         padding: 9px;
       }
       .compact footer {
-        padding-bottom: 10px;
+        padding-bottom: 16px;
       }
       .compact #report {
         padding: 5px;
+        gap: 5px;
+        white-space: nowrap;
       }
       .compact .user {
         max-width: 96%;
@@ -850,6 +906,11 @@
       }
       .compact #plan {
         max-height: 20vh;
+      }
+      @media (max-width: 340px) {
+        .compact #tools:has(#status:not(:empty)) #report span {
+          display: none;
+        }
       }
       @media (max-height: 460px) {
         .compact #intro > svg {
@@ -875,20 +936,20 @@
     <nav id="rail">
       <div id="controls">
         <span class="caption" id="label"></span>
-        <div class="row">
-          <button id="choose" popovertarget="picker"></button>
-          <button class="icon" id="scan"></button>
+        <button id="choose" popovertarget="picker"></button>
+        <button id="project" class="path"><span class="clip" id="basename"></span></button>
+        <label class="path row" id="pathEditor" hidden>
+          <input id="cwd" spellcheck="false" autocomplete="off" />
+        </label>
+        <button id="homeCue" hidden></button>
+        <div id="picker" popover>
+          <div id="harnesses"></div>
+          <button id="scan"></button>
         </div>
-        <label class="path row"
-          ><span id="folder" class="row"></span
-          ><input id="cwd" spellcheck="false" autocomplete="off" /><span id="edit" class="row"></span
-        ></label>
-        <div id="picker" popover></div>
       </div>
       <div class="row" id="threadBar">
         <span class="caption" id="threadCaption"></span>
         <select id="switcher"></select>
-        <button class="icon" id="refresh"></button>
         <button class="icon danger" id="trash"></button>
         <button class="icon" id="create"></button>
       </div>
@@ -987,7 +1048,6 @@
         plus: "M5 12h14M12 5v14",
         down: "M6 9l6 6 6-6",
         fold: "M9 6l6 6-6 6",
-        refresh: "M20 5v6h-6M4 19v-6h6M20 11a8 8 0 0 0-15-3M4 13a8 8 0 0 0 15 3",
         trash: "M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7",
         folder: "M3 5h7l2 3h9v11H3z",
         edit: "M4 16L17 3l4 4L8 20l-5 1zM14 6l4 4",
@@ -1106,6 +1166,7 @@
       const current = () => data.harnesses.find((h) => h.id === (active?.harness || choice));
       const protocol = (h) => (h.protocol === "acp" ? "ACP" : "CLI");
       const pathValue = () => active?.cwd || workspace || data.default_cwd || "";
+      const basename = (path) => path.split(/[\\/]/).filter(Boolean).pop() || path;
       const settings = () => ({
         harness: current()?.id || active?.harness || "",
         cwd: $("cwd").value.trim() || pathValue(),
@@ -1169,7 +1230,8 @@
         if (switched) {
           $("prompt").value = drafts.get(active?.id) || "";
           grow();
-          $("checklist").open = !document.body.classList.contains("compact");
+          $("checklist").open = true;
+          editPath(false);
           notice("");
         }
         for (const key of drafts.keys())
@@ -1198,16 +1260,13 @@
       function chrome() {
         if (mode !== "stage") return;
         const state = {
-          title: threadTitle(active).slice(0, 80),
-          subtitle: [current()?.label, pathValue().split(/[\\/]/).filter(Boolean).pop()]
+          title: (active?.title ? threadTitle(active) : document.title).slice(0, 80),
+          subtitle: [current()?.label || active?.harness, basename(pathValue())]
             .filter(Boolean)
             .join(" · ")
             .slice(0, 96),
-          badge: active ? statusName(active.status) : "",
-          actions: [
-            { id: "new_thread", label: t("New thread", "新建会话") },
-            { id: "report_call", label: t("Report to call", "汇报到通话"), disabled: !active },
-          ],
+          badge: locked() || active?.status === "error" ? statusName(active.status) : "",
+          actions: [],
         };
         const key = JSON.stringify(state);
         if (key !== chromeKey) {
@@ -1303,16 +1362,21 @@
       $("switcher").onchange = async (e) => {
         await invoke("select_thread", { thread_id: e.target.value });
       };
-      $("refresh").onclick = async () => {
-        await invoke("refresh");
-      };
       $("scan").onclick = async () => {
         $("scan").disabled = true;
-        $("scan").firstChild.classList.add("spin");
         await invoke("refresh_harnesses");
         $("scan").disabled = false;
-        $("scan").firstChild.classList.remove("spin");
       };
+      function editPath(editing) {
+        $("project").hidden = editing;
+        $("pathEditor").hidden = !editing;
+        if (editing) {
+          $("cwd").focus();
+          $("cwd").select();
+        }
+      }
+      $("project").onclick = $("homeCue").onclick = () => editPath(true);
+      $("cwd").onblur = () => editPath(false);
       $("cwd").onkeydown = (e) => {
         if (e.isComposing) return;
         if (e.key === "Escape") $("cwd").value = pathValue();
@@ -1321,9 +1385,14 @@
       $("cwd").onchange = async () => {
         const config = settings();
         $("cwd").value = config.cwd;
-        if (!active) workspace = config.cwd;
-        if (active && config.cwd !== active.cwd)
-          await invoke("update_thread", { thread_id: active.id, ...config });
+        if (!active) {
+          workspace = config.cwd;
+          render();
+        }
+        if (active && config.cwd !== active.cwd) {
+          const ok = await invoke("update_thread", { thread_id: active.id, ...config });
+          if (!ok && $("cwd").value === config.cwd) $("cwd").value = pathValue();
+        }
       };
       function harnessDot(h) {
         const dot = el("span", h?.available ? "dot online" : "dot");
@@ -1339,11 +1408,13 @@
         if (harness) $("choose").append(el("span", "tag", protocol(harness)));
         $("choose").append(icon("down"));
         label($("choose"), [name, harness?.command, harness?.detail].filter(Boolean).join("\n"));
-        $("choose").disabled = !!locked() || !data.harnesses.length;
+        $("choose").disabled = !!locked() || !loaded;
+        $("scan").textContent = t("Rescan", "重新检测");
+        label($("scan"), t("Rescan agents", "重新检测代理"));
         const key = JSON.stringify([zh, data.harnesses, harness?.id]);
         if (key !== pickerKey) {
           pickerKey = key;
-          $("picker").replaceChildren(
+          $("harnesses").replaceChildren(
             ...data.harnesses.map((h) => {
               const info = el("span", "clip", h.label);
               info.append(el("small", "", h.command || t("Configure in settings", "在设置中配置")));
@@ -1367,6 +1438,13 @@
         label($("cwd"), t("Working directory", "工作目录") + "\n" + $("cwd").value);
         $("cwd").placeholder = t("Working directory", "工作目录");
         $("cwd").disabled = !!locked();
+        const path = pathValue();
+        $("basename").textContent = basename(path) || t("Set folder", "选择目录");
+        $("project").title = path;
+        $("project").setAttribute("aria-label", $("cwd").title);
+        $("project").disabled = $("homeCue").disabled = !!locked();
+        $("homeCue").hidden = !data.cwd_is_home || path !== data.default_cwd;
+        $("homeCue").textContent = t("Set project folder for voice delegation", "选择项目目录以便语音委派");
         $("create").disabled = !loaded || !data.harnesses.length;
         $("trash").disabled = !active || !!locked();
         $("switcher").disabled = !data.threads.length;
@@ -1397,7 +1475,7 @@
           const title = threadTitle(th);
           $("switcher").append(new Option(title, th.id, false, selected));
           const agent = data.harnesses.find((h) => h.id === th.harness)?.label || th.harness;
-          const repo = th.cwd?.split(/[\\/]/).filter(Boolean).pop();
+          const repo = basename(th.cwd || "");
           const info = el(
             "span",
             "clip",
@@ -1493,7 +1571,7 @@
         }
         return body;
       }
-      function toolCard(tool) {
+      function toolCard(tool, running) {
         const title = tool.title || tool.kind;
         const info = el("span", "clip", el("b", "", title));
         if (tool.args_summary) info.append(el("small", "", tool.args_summary));
@@ -1506,7 +1584,11 @@
           icon("fold", "fold"),
         );
         const card = el("details", "tool", summary);
-        card.dataset.key = tool.id;
+        card.dataset.key = "tool-" + tool.id;
+        if (running && ["in_progress", "running", "pending"].includes(tool.status)) {
+          card.classList.add("running");
+          card.open = true;
+        }
         if (tool.args_summary) card.append(el("pre", "args", tool.args_summary));
         if (tool.output) card.append(el("pre", "", tool.output));
         if (tool.diff) {
@@ -1521,7 +1603,19 @@
         if (!tool.output && !tool.args_summary && !tool.diff) card.append(el("pre", "args", title));
         return card;
       }
-      function message(msg) {
+      function activity(steps, tools) {
+        const parts = [];
+        if (steps.length)
+          parts.push(steps.length + t(steps.length === 1 ? " plan step" : " plan steps", " 项计划"));
+        if (tools.length)
+          parts.push(tools.length + t(tools.length === 1 ? " tool call" : " tool calls", " 次工具调用"));
+        const summary = el("summary", "", icon("list"), parts.join(" · "), icon("fold", "fold"));
+        const group = el("details", "activity", summary, ...steps.map(planStep));
+        group.dataset.key = "activity";
+        for (const tool of tools) group.append(toolCard(tool, false));
+        return group;
+      }
+      function message(msg, finished, steps) {
         if (msg.role !== "assistant")
           return el("article", msg.role === "user" ? "user" : "system", msg.text);
         const author = el(
@@ -1548,7 +1642,12 @@
           if (msg.streaming) summary.append(el("span", "dot pulse"));
           article.append(el("details", "reason", summary, el("p", "", msg.thought)));
         }
-        for (const tool of msg.tool_calls || []) article.append(toolCard(tool));
+        const completed = [];
+        for (const tool of msg.tool_calls || []) {
+          if (finished && ["completed", "done"].includes(tool.status)) completed.push(tool);
+          else article.append(toolCard(tool, !finished && locked()));
+        }
+        if (steps.length || completed.length) article.append(activity(steps, completed));
         if (msg.text) article.append(markdown(msg.text));
         if (msg.streaming && !msg.thought) author.append(el("span", "dot pulse"));
         return article;
@@ -1558,25 +1657,33 @@
         const feed = $("feed");
         if (switched) feed.replaceChildren();
         while (feed.childElementCount > messages.length) feed.lastChild.remove();
+        // The worker publishes a single thread plan, never a plan per message.
+        const last = messages.findLast((msg) => msg.role === "assistant");
+        const settled = active?.status === "done" && !!last && !last.streaming;
+        const planSteps = active?.plan || [];
+        plan(settled ? [] : planSteps);
         messages.forEach((msg, i) => {
           const old = feed.children[i];
-          const key = JSON.stringify([zh, current()?.label, msg]);
+          const finished = !msg.streaming && (msg !== last || settled);
+          const steps = settled && msg === last ? planSteps : [];
+          const key = JSON.stringify([zh, current()?.label, msg, finished, steps]);
           if (old?.signature === key) return;
-          const next = message(msg);
+          const next = message(msg, finished, steps);
           next.signature = key;
           next.dataset.id = msg.id;
           if (!old) {
             feed.append(next);
             return;
           }
-          const expanded = new Map();
+          const disclosures = new Map();
           if (old.dataset.id === msg.id)
-            for (const d of old.querySelectorAll("details[open]")) expanded.set(d.dataset.key, d);
+            for (const d of old.querySelectorAll("details")) disclosures.set(d.dataset.key, d);
           old.replaceWith(next);
           for (const d of next.querySelectorAll("details")) {
-            const previous = expanded.get(d.dataset.key);
-            if (!previous) continue;
-            d.open = true;
+            const previous = disclosures.get(d.dataset.key);
+            if (!previous || (d.open && !previous.classList.contains("running"))) continue;
+            d.open = previous.open;
+            if (!d.open) continue;
             d.querySelectorAll("pre").forEach((pre, j) => {
               const prior = previous.querySelectorAll("pre")[j];
               if (prior) pre.scrollTo(prior.scrollLeft, prior.scrollTop);
@@ -1635,7 +1742,16 @@
           container.append(card);
         }
       }
+      function planStep(step) {
+        return el(
+          "div",
+          "row step " + (step.status === "in_progress" ? "in_progress" : "muted"),
+          indicator(step.status),
+          el("span", "", step.content),
+        );
+      }
       function plan(steps) {
+        if ($("plan").hidden && steps.length) $("checklist").open = true;
         $("plan").hidden = !steps.length;
         if (!steps.length) return;
         const done = steps.filter((s) => s.status === "completed").length;
@@ -1645,16 +1761,7 @@
           el("small", "", done + " / " + steps.length),
           icon("fold", "fold"),
         );
-        $("steps").replaceChildren(
-          ...steps.map((step) =>
-            el(
-              "div",
-              "row step " + (step.status === "in_progress" ? "in_progress" : "muted"),
-              indicator(step.status),
-              el("span", "", step.content),
-            ),
-          ),
-        );
+        $("steps").replaceChildren(...steps.map(planStep));
       }
       function intro() {
         const available = data.harnesses.some((h) => h.available);
@@ -1676,13 +1783,7 @@
               );
         const quick = $("quick");
         quick.replaceChildren();
-        if (!loaded) return;
-        if (!available) {
-          const scan = el("button", "", icon("refresh"), t("Rescan agents", "重新检测代理"));
-          scan.onclick = () => $("scan").click();
-          quick.append(scan);
-          return;
-        }
+        if (!loaded || !available) return;
         for (const [kind, text] of [
           ["diff", t("Review git diff", "审查 Git 变更")],
           ["execute", t("Run test suite", "运行测试套件")],
@@ -1726,10 +1827,12 @@
           : !running && !current()?.available
             ? t("Unavailable", "不可用")
             : statusName(status);
-        $("status").replaceChildren(
-          status === "idle" ? harnessDot(current()) : indicator(status),
-          el("span", "clip", state),
-        );
+        $("status").replaceChildren();
+        if (status !== "done" || !current()?.available || active?.pending_permissions?.length)
+          $("status").append(
+            status === "idle" ? harnessDot(current()) : indicator(status),
+            el("span", "clip", state),
+          );
         if (active?.pending_permissions?.length) {
           const jump = el("button", "clip jump", t("Review", "查看授权"));
           label(jump, t("Review permission request", "查看授权请求"));
@@ -1783,8 +1886,6 @@
         label(stream, t("Conversation", "对话"));
         const reportText = t("Report to call", "汇报到通话");
         for (const [id, name, text] of [
-          ["scan", "refresh", t("Rescan agents", "重新检测代理")],
-          ["refresh", "refresh", t("Refresh threads", "刷新会话")],
           ["create", "plus", t("New thread", "新建会话")],
           ["trash", "trash", t("Delete thread", "删除会话")],
           ["dismiss", "close", t("Dismiss", "关闭")],
@@ -1800,7 +1901,6 @@
         $("keep").textContent = t("Cancel", "取消");
         $("confirm").textContent = t("Delete", "删除");
         rail();
-        plan(active?.plan || []);
         $("intro").hidden = !!(messages.length || requests.length || locked() || active?.error);
         if (!$("intro").hidden) intro();
         conversation(messages, switched);
@@ -1810,8 +1910,8 @@
         chrome();
         if (pinned) stream.scrollTop = stream.scrollHeight;
       }
-      $("folder").append(icon("folder"));
-      $("edit").append(icon("edit"));
+      $("project").prepend(icon("folder"));
+      $("pathEditor").prepend(icon("folder"));
       render();
       post("ready");
     </script>

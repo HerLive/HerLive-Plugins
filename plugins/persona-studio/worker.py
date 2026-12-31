@@ -202,15 +202,18 @@ class PersonaStudioWorker:
         preset = get_preset(self._profile["preset"])
         compiled = self._compiled_prompt_locked()
         is_zh = self._locale.lower().startswith("zh")
-        title = "协作人设工坊" if is_zh else "Persona Studio"
-        badge = preset.badge_zh if is_zh else preset.badge
         preset_label = preset.name_zh if is_zh else preset.name
+        title = (
+            f"协作人设工坊 · {preset_label}"
+            if is_zh
+            else f"Persona Studio · {preset_label}"
+        )
 
         return {
             "plugin_id": PLUGIN_ID,
             "action_id": ACTION_ID,
             "title": title,
-            "badge": badge,
+            "badge": "",
             "updated_at_ms": _now_ms(),
             "data": {
                 "active_preset": self._profile["preset"],

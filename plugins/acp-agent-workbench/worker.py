@@ -3,7 +3,7 @@
 
 Coordinates parallel coding-agent threads across ACP (`opencode acp`, custom ACP
 servers) and native streaming CLIs (`claude`, `codex`, `gemini`) using pure Python
-3.11+ stdlib `asyncio`, pushing throttled `ui.update_panel` snapshots to both
+3.9+ stdlib `asyncio`, pushing throttled `ui.update_panel` snapshots to both
 `workbench_sidebar` and `workbench_stage`, persisting bounded thread history,
 and emitting optional `session.external_event` voice progress updates.
 """
@@ -89,6 +89,14 @@ def _derive_thread_title(prompt: str) -> str:
 
 def _expand_cwd(raw: str) -> str:
     return os.path.expanduser(raw)
+
+
+def _is_home_dir(path_str: str) -> bool:
+    if not path_str:
+        return True
+    home = os.path.realpath(os.path.expanduser("~"))
+    target = os.path.realpath(_expand_cwd(path_str))
+    return target == home
 
 
 def _validate_cwd_dir(cwd: str) -> None:
@@ -221,6 +229,7 @@ class AcpWorkbenchWorker:
 
         self._default_harness = "auto"
         self._default_cwd = ""
+        self._last_used_cwd = ""
         self._custom_acp_command = ""
         self._auto_report_voice = True
         self._max_history_threads = DEFAULT_MAX_HISTORY_THREADS
@@ -305,10 +314,29 @@ class AcpWorkbenchWorker:
         self._harnesses = detect_harnesses(self._custom_acp_command)
         return self._harnesses
 
+    def _remember_cwd(self, raw_cwd: str | None) -> None:
+        clean = str(raw_cwd or "").strip()
+        if not clean:
+            return
+        expanded = _expand_cwd(clean)
+        if Path(expanded).is_dir():
+            self._last_used_cwd = expanded
+
     def _effective_default_cwd(self) -> str:
         if self._default_cwd:
-            return os.path.expanduser(self._default_cwd)
-        return os.getcwd()
+            return _expand_cwd(self._default_cwd)
+        if self._last_used_cwd:
+            candidate = _expand_cwd(self._last_used_cwd)
+            if Path(candidate).is_dir():
+                return candidate
+        active = self._find_thread(self._active_thread_id)
+        if active is not None:
+            active_cwd = str(active.get("cwd") or "").strip()
+            if active_cwd:
+                candidate = _expand_cwd(active_cwd)
+                if Path(candidate).is_dir():
+                    return candidate
+        return os.path.expanduser("~")
 
     def _threads_path(self) -> Path | None:
         if self._data_dir is None:
@@ -342,18 +370,15 @@ class AcpWorkbenchWorker:
             target.parent.mkdir(parents=True, exist_ok=True)
             bounded = bound_panel_data(
                 {
+                    "schema_version": 1,
                     "active_thread_id": self._active_thread_id,
+                    "last_used_cwd": self._last_used_cwd,
                     "threads": self._threads,
                 },
                 max_bytes=MAX_PANEL_DATA_BYTES,
             )
-            payload = {
-                "schema_version": 1,
-                "active_thread_id": bounded.get("active_thread_id"),
-                "threads": bounded.get("threads", []),
-            }
             tmp_path = target.with_name(f"{target.name}.tmp.{os.getpid()}")
-            raw = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+            raw = json.dumps(bounded, ensure_ascii=False, separators=(",", ":"))
             tmp_path.write_text(raw, encoding="utf-8")
             os.replace(tmp_path, target)
         except OSError as exc:
@@ -370,6 +395,9 @@ class AcpWorkbenchWorker:
             return
         if not isinstance(raw, dict):
             return
+        saved_last_cwd = raw.get("last_used_cwd")
+        if isinstance(saved_last_cwd, str) and saved_last_cwd.strip():
+            self._remember_cwd(saved_last_cwd)
         loaded_threads: list[dict[str, Any]] = []
         for item in raw.get("threads") or ():
             if not isinstance(item, dict) or not item.get("id"):
@@ -475,9 +503,11 @@ class AcpWorkbenchWorker:
             harnesses=self._harnesses,
         )
         raw_cwd = str(cwd or "").strip()
-        effective_cwd = (
-            os.path.expanduser(raw_cwd) if raw_cwd else self._effective_default_cwd()
-        )
+        if raw_cwd:
+            effective_cwd = _expand_cwd(raw_cwd)
+            self._remember_cwd(effective_cwd)
+        else:
+            effective_cwd = self._effective_default_cwd()
         now = _now_ms()
         thread = {
             "id": self._next_thread_id(),
@@ -515,9 +545,11 @@ class AcpWorkbenchWorker:
         return ""
 
     def _build_panel_data(self) -> dict[str, Any]:
+        effective_cwd = self._effective_default_cwd()
         raw = {
             "harnesses": self._harnesses,
-            "default_cwd": self._default_cwd or self._effective_default_cwd(),
+            "default_cwd": effective_cwd,
+            "cwd_is_home": _is_home_dir(effective_cwd),
             "auto_report_voice": self._auto_report_voice,
             "active_thread_id": self._active_thread_id,
             "threads": self._threads,
@@ -1169,6 +1201,7 @@ class AcpWorkbenchWorker:
                         reset_acp = True
                 if isinstance(payload.get("cwd"), str) and payload["cwd"].strip():
                     new_cwd = _expand_cwd(payload["cwd"].strip())
+                    self._remember_cwd(new_cwd)
                     if new_cwd != thread["cwd"]:
                         thread["cwd"] = new_cwd
                         reset_acp = True
@@ -1205,6 +1238,7 @@ class AcpWorkbenchWorker:
                             thread["protocol"] = new_proto
                     if isinstance(payload.get("cwd"), str) and payload["cwd"].strip():
                         new_cwd = _expand_cwd(payload["cwd"].strip())
+                        self._remember_cwd(new_cwd)
                         if new_cwd != thread["cwd"]:
                             old_client = self._acp_clients.pop(thread["id"], None)
                             if old_client is not None:
@@ -1378,6 +1412,7 @@ class AcpWorkbenchWorker:
                         thread["protocol"] = new_proto
                 if req_cwd:
                     new_cwd = _expand_cwd(req_cwd)
+                    self._remember_cwd(new_cwd)
                     if new_cwd != thread["cwd"]:
                         old_client = self._acp_clients.pop(thread["id"], None)
                         if old_client is not None:

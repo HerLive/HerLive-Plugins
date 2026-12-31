@@ -231,7 +231,12 @@ def test_worker_on_session_start_modal_persistence_and_settings_reconciliation(
         )
         assert init_res["ok"] is True
         assert init_res["active_preset"] == "careful_copilot"
-        assert any(n.get("method") == "ui.update_panel" for n in worker.notifications)
+        init_panels = [
+            n["params"] for n in worker.notifications if n.get("method") == "ui.update_panel"
+        ]
+        assert init_panels
+        assert init_panels[-1]["badge"] == ""
+        assert init_panels[-1]["title"] == "Persona Studio · Careful Copilot"
 
         panel = worker.call(
             "ui.action",
@@ -246,7 +251,8 @@ def test_worker_on_session_start_modal_persistence_and_settings_reconciliation(
         assert data["max_chars"] == 2_000
         assert data["compiled_chars"] == len(data["compiled_prompt"])
         assert len(data["presets"]) == 8
-        assert panel["badge"] == "Mind"
+        assert panel["badge"] == ""
+        assert panel["title"] == "Persona Studio · Mind Reader"
 
         panel = worker.call(
             "ui.action",
@@ -331,6 +337,8 @@ def test_worker_on_session_start_modal_persistence_and_settings_reconciliation(
             {"action_id": "persona_modal", "event": "reset_defaults", "payload": {}},
         )
         assert reset_panel["data"]["active_preset"] == "careful_copilot"
+        assert reset_panel["badge"] == ""
+        assert reset_panel["title"] == "Persona Studio · Careful Copilot"
         assert reset_panel["data"]["user_name"] == ""
         assert reset_panel["data"]["proactivity"] == "preset_default"
         assert reset_panel["data"]["verbosity"] == "preset_default"
@@ -363,8 +371,8 @@ def test_worker_zh_locale_in_memory_mode_and_preset_payload_schema() -> None:
                 "payload": {"preset": "nonexistent_persona"},
             },
         )
-        assert panel["title"] == "协作人设工坊"
-        assert panel["badge"] == "结对"
+        assert panel["title"] == "协作人设工坊 · 结对工程师"
+        assert panel["badge"] == ""
         assert panel["data"]["active_preset"] == "pair_programmer"
 
         expected_keys = {

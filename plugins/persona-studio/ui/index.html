@@ -52,10 +52,19 @@
       [hidden] {
         display: none !important;
       }
+      html,
       body {
+        height: 100%;
         margin: 0;
-        padding: 14px var(--gap) 18px;
-        min-height: 100vh;
+      }
+      html {
+        overflow: hidden;
+      }
+      body {
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        scrollbar-width: thin;
+        padding: 14px var(--gap) 24px;
         color: var(--ink);
         background: linear-gradient(
           150deg,
@@ -116,6 +125,7 @@
         opacity: 0.52;
         cursor: default;
       }
+      summary:focus-visible,
       button:focus-visible,
       input:focus,
       textarea:focus,
@@ -148,7 +158,8 @@
       .segments {
         background: var(--control-pressed);
         border-radius: calc(var(--radius-control) + 2px);
-        padding: 3px;
+        height: 32px;
+        padding: 2px;
         gap: 2px;
       }
       .segments button {
@@ -168,9 +179,7 @@
       .segments button[aria-pressed="true"] {
         background: var(--settings-surface);
         color: var(--ink);
-        box-shadow:
-          0 1px 3px #1118241c,
-          0 0 0 1px var(--line);
+        box-shadow: 0 1px 3px #10182718;
       }
       .primary {
         background: var(--call-fill);
@@ -191,9 +200,30 @@
       .quiet:hover {
         color: var(--ink);
       }
-      #refresh {
-        padding: 6px;
-        width: 32px;
+      summary {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        min-height: 44px;
+        cursor: pointer;
+        font-weight: 580;
+        list-style: none;
+      }
+      summary::-webkit-details-marker {
+        display: none;
+      }
+      summary::before {
+        content: "";
+        width: 6px;
+        height: 6px;
+        border: solid var(--secondary);
+        border-width: 1.5px 1.5px 0 0;
+        transform: rotate(45deg);
+        margin-inline: 2px;
+        flex: none;
+      }
+      details[open] summary::before {
+        transform: rotate(135deg);
       }
       .muted {
         color: var(--secondary);
@@ -219,6 +249,21 @@
         --secondary: var(--ink) !important;
       }
       @media (prefers-reduced-motion: no-preference) {
+        :root:not([data-motion="reduce"]) body {
+          scroll-behavior: smooth;
+        }
+        :root:not([data-motion="reduce"]) summary::before {
+          transition: transform 0.16s ease;
+        }
+        :root:not([data-motion="reduce"]) details[open] > :not(summary) {
+          animation: reveal 0.16s ease-out;
+        }
+        @keyframes reveal {
+          from {
+            opacity: 0;
+            transform: translateY(-3px);
+          }
+        }
         :root:not([data-motion="reduce"]) button:hover {
           transition:
             background-color 0.14s,
@@ -226,12 +271,9 @@
             box-shadow 0.14s;
         }
       }
-      #switcher {
-        margin-bottom: 13px;
-      }
-      #switcher .segments button {
-        flex: auto;
-        padding-inline: 14px;
+      #views {
+        max-width: 330px;
+        margin: 0 auto 14px;
       }
       #gallery {
         display: grid;
@@ -239,93 +281,55 @@
         gap: 10px;
       }
       .card {
-        position: relative;
         display: flex;
         flex-direction: column;
         align-items: stretch;
-        justify-content: center;
-        gap: 5px;
-        min-height: clamp(94px, calc(25vh - 36px), 130px);
+        gap: 6px;
+        min-height: clamp(78px, 25vh - 37px, 113px);
         text-align: left;
-        padding: 12px 14px;
+        padding: 12px 15px;
         border-radius: var(--radius-panel);
-        overflow: hidden;
-        background:
-          radial-gradient(
-            circle at 94% 86%,
-            color-mix(in srgb, var(--accent) 13%, transparent),
-            transparent 42%
-          ),
-          var(--sheet);
-        box-shadow:
-          inset 0 1px #ffffff20,
-          0 2px 4px #11223504;
+        background: var(--sheet);
       }
       .card:hover {
-        border-color: color-mix(in srgb, var(--accent) 50%, var(--line));
-        background-color: var(--surface-inset);
+        border-color: var(--faint);
+        background: var(--surface-inset);
       }
       .card[aria-pressed="true"] {
-        border-color: var(--accent);
-        background-color: color-mix(in srgb, var(--accent) 9%, var(--settings-surface));
-        box-shadow:
-          inset 0 0 0 0.5px var(--accent),
-          0 2px 6px #24203409;
+        border-color: var(--call-fill);
+        background: color-mix(in srgb, var(--call-fill) 5%, var(--settings-surface));
+        box-shadow: inset 0 0 0 0.5px var(--call-fill);
       }
-      .card strong {
+      .card strong,
+      #presetName {
         display: flex;
         align-items: center;
-        gap: 7px;
+        gap: 8px;
         font-size: 14px;
         letter-spacing: -0.012em;
-        font-weight: 620;
+        font-weight: 610;
       }
-      .card[aria-pressed="true"] strong::after {
-        content: "";
-        display: block;
-        flex-shrink: 0;
-        width: 14px;
-        height: 14px;
+      .preset-icon {
+        width: 18px;
+        height: 18px;
+        color: var(--secondary);
+      }
+      .card[aria-pressed="true"] .preset-icon,
+      #presetName .preset-icon {
+        color: var(--call-fill);
+      }
+      .check {
+        margin-left: auto;
+        width: 16px;
+        height: 16px;
+        padding: 2px;
+        stroke-width: 3;
+        color: var(--call-ink);
+        background: var(--call-fill);
         border-radius: 50%;
-        background: var(--accent);
-        mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill-rule='evenodd' d='M8 0a8 8 0 1 0 0 16A8 8 0 0 0 8 0ZM3.6 8l3.1 3.2 5.7-5.6-1.2-1.2-4.5 4.5L4.8 6.8Z'/%3E%3C/svg%3E")
-          center/contain;
-      }
-      .motif {
-        width: clamp(44px, 8.8vw, 66px);
-        height: auto;
-        color: var(--accent);
-        position: absolute;
-        right: 10px;
-        top: 50%;
-        transform: translateY(-50%);
-        pointer-events: none;
       }
       .card .muted {
-        display: block;
         font-weight: 400;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        margin-right: clamp(42px, 8.5vw, 65px);
-      }
-      .traits {
-        display: flex;
-        gap: 5px;
-        margin-top: 4px;
-        max-width: calc(100% - 34px);
-      }
-      .traits span {
-        padding: 2px 6px;
-        font-size: 11px;
-        letter-spacing: 0.01em;
-        font-weight: 500;
-        border-radius: 99px;
-        background: color-mix(in srgb, var(--accent) 10%, transparent);
-        color: color-mix(in srgb, var(--ink) 55%, var(--accent));
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
       }
       #note {
         display: flex;
@@ -352,106 +356,84 @@
       #editor .segments button {
         padding-inline: 2px;
       }
-      #presetName {
-        display: flex;
-        gap: 9px;
-        align-items: center;
-        font-size: 15px;
-      }
-      #presetName svg {
-        position: static;
-        width: 32px;
-        transform: none;
+      #identity {
+        flex-wrap: wrap;
+        gap: 4px 12px;
+        padding-block: 4px;
       }
       textarea {
-        resize: vertical;
+        resize: none;
         margin-top: 6px;
         display: block;
         min-height: 64px;
       }
       #actions {
         justify-content: flex-end;
+        flex-wrap: wrap;
       }
       #notice {
         margin-right: auto;
       }
       #preview {
-        padding-top: 12px;
-        border-top: 1px solid var(--line);
+        border-block: 1px solid var(--line);
+        min-width: 0;
+        scroll-margin-block: 12px 54px;
       }
       #budget {
-        font-size: 12px;
-      }
-      .track {
-        margin: 8px 0;
-        height: 4px;
-        background: var(--control-pressed);
-        border-radius: 4px;
-        overflow: hidden;
-      }
-      #bar {
-        background: var(--call-fill);
-        height: 100%;
-      }
-      .over #bar {
-        background: var(--hangup-ink);
+        margin-left: auto;
+        white-space: nowrap;
+        font-weight: 400;
       }
       .over #budget {
         color: var(--hangup-ink);
       }
       pre {
         white-space: pre-wrap;
-        overflow: auto;
         overflow-wrap: anywhere;
-        max-height: 160px;
-        padding: 11px 13px;
-        margin: 0;
+        padding: 12px 14px;
+        margin: 0 0 12px;
         background: var(--surface-inset);
         border: 1px solid var(--line);
         border-radius: var(--radius-control);
-        font:
-          12px/1.55 ui-monospace,
-          Menlo,
-          monospace;
+        font: 12px/1.6 var(--font-ui);
       }
       @media (max-height: 545px) {
         body {
-          padding-block: 10px;
+          padding-top: 10px;
         }
-        #switcher {
+        #views {
           margin-bottom: 10px;
         }
         #gallery {
           gap: 8px;
         }
         .card {
-          min-height: clamp(92px, 25vh - 30px, 107px);
+          min-height: clamp(72px, 25vh - 33px, 105px);
           padding: 9px 12px;
           gap: 3px;
         }
         #note {
           margin-top: 10px;
         }
-        #editor {
-          gap: 8px;
-        }
       }
       @media (max-width: 520px) {
-        #gallery,
         .field {
           grid-template-columns: minmax(0, 1fr);
-        }
-        .field {
           gap: 4px;
         }
-        #switcher .segments button {
-          padding-inline: 7px;
-        }
-        #switcher .icon:not(#refresh .icon) {
-          display: none;
+      }
+      @media (max-width: 435px) {
+        #gallery {
+          grid-template-columns: 1fr;
         }
         .card {
-          min-height: 96px;
+          min-height: 74px;
+        }
+        #views .icon {
+          display: none;
+        }
+        #views button {
+          padding-inline: 4px;
         }
       }
     </style>
@@ -461,34 +443,36 @@
     <button id="retry" hidden data-en="Try again" data-zh="重试"></button>
     <p class="muted" id="loading" role="status" data-en="Loading…" data-zh="加载中…">Loading…</p>
     <main id="main" hidden>
-      <div id="switcher" class="row between">
-        <div class="segments" id="views">
-          <button value="gallery" aria-pressed="true" aria-controls="gallery">
-            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z" />
-            </svg>
-            <span data-en="Presets" data-zh="预设">Presets</span>
-          </button>
-          <button value="editor" aria-pressed="false" aria-controls="editor">
-            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-              <path
-                d="M3 7h5m4 0h9M3 17h10m4 0h4M8 5v4a2 2 0 0 0 4 0V5a2 2 0 0 0-4 0ZM13 15v4a2 2 0 0 0 4 0v-4a2 2 0 0 0-4 0Z"
-              />
-            </svg>
-            <span data-en="Customize &amp; preview" data-zh="自定义与预览"
-              >Customize &amp; preview</span
-            >
-          </button>
-        </div>
-        <button id="refresh" class="quiet">
+      <div class="segments" id="views">
+        <button value="gallery" aria-pressed="true" aria-controls="gallery">
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M20 10a8.3 8.3 0 1 0 -1 7 M20 4v6h-6" />
+            <path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z" />
           </svg>
+          <span data-en="Presets" data-zh="预设">Presets</span>
+        </button>
+        <button value="editor" aria-pressed="false" aria-controls="editor">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M3 7h5m4 0h9M3 17h10m4 0h4M8 5v4a2 2 0 0 0 4 0V5a2 2 0 0 0-4 0ZM13 15v4a2 2 0 0 0 4 0v-4a2 2 0 0 0-4 0Z"
+            />
+          </svg>
+          <span data-en="Customize" data-zh="自定义与预览">Customize</span>
         </button>
       </div>
+      <template id="presetIcon">
+        <svg class="icon preset-icon" viewBox="0 0 24 24" aria-hidden="true"><path /></svg>
+      </template>
+      <template id="selection">
+        <svg class="icon check" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="m5 12 4.5 4.5L19 7" />
+        </svg>
+      </template>
       <section id="gallery"></section>
       <section id="editor" hidden>
-        <h2 id="presetName"></h2>
+        <div class="row" id="identity">
+          <h2 id="presetName"></h2>
+          <p class="muted" id="traits"></p>
+        </div>
         <label class="field"
           ><span data-en="Your name" data-zh="你的称呼">Your name</span
           ><input
@@ -505,7 +489,9 @@
               <span data-en="Default" data-zh="默认">Default</span>
             </button>
             <button value="low"><span data-en="Low" data-zh="较低">Low</span></button>
-            <button value="balanced"><span data-en="Balanced" data-zh="适中">Balanced</span></button>
+            <button value="balanced">
+              <span data-en="Balanced" data-zh="适中">Balanced</span>
+            </button>
             <button value="high"><span data-en="High" data-zh="较高">High</span></button>
           </div>
         </div>
@@ -516,8 +502,12 @@
               <span data-en="Default" data-zh="默认">Default</span>
             </button>
             <button value="terse"><span data-en="Terse" data-zh="简洁">Terse</span></button>
-            <button value="balanced"><span data-en="Balanced" data-zh="适中">Balanced</span></button>
-            <button value="detailed"><span data-en="Detailed" data-zh="详细">Detailed</span></button>
+            <button value="balanced">
+              <span data-en="Balanced" data-zh="适中">Balanced</span>
+            </button>
+            <button value="detailed">
+              <span data-en="Detailed" data-zh="详细">Detailed</span>
+            </button>
           </div>
         </div>
         <label
@@ -531,32 +521,29 @@
         </label>
         <div class="row" id="actions">
           <span role="status" class="muted" id="notice"></span>
-          <button id="reset" class="quiet"><span data-en="Reset" data-zh="重置">Reset</span></button>
+          <button id="reset" class="quiet">
+            <span data-en="Reset" data-zh="重置">Reset</span>
+          </button>
           <button id="apply" class="primary">
             <span data-en="Apply changes" data-zh="应用更改">Apply changes</span>
           </button>
         </div>
-        <section id="preview">
-          <div class="row between">
-            <h2 id="compiled">
-              <span data-en="Compiled L1 prompt preview" data-zh="L1 提示词编译预览"
-                >Compiled L1 prompt preview</span
-              >
-            </h2>
+        <details id="preview">
+          <summary>
+            <span id="compiled" data-en="View generated instructions" data-zh="查看生成的提示词"
+              >View generated instructions</span
+            >
             <span id="budget" class="muted"></span>
-          </div>
-          <div class="track"><div id="bar"></div></div>
-          <pre tabindex="0" id="prompt" aria-labelledby="compiled"></pre>
-        </section>
+          </summary>
+          <pre id="prompt" aria-labelledby="compiled"></pre>
+        </details>
       </section>
       <p class="muted" id="note">
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
           <path d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M12 7v5l3 2" />
         </svg>
-        <span
-          data-en="Changes take effect on your next call to preserve the KV cache prefix."
-          data-zh="为保留 KV 缓存前缀，更改将在下次通话开始时生效。"
-          >Changes take effect on your next call to preserve the KV cache prefix.</span
+        <span data-en="Changes apply on your next live call." data-zh="更改将在下次通话时生效"
+          >Changes apply on your next live call.</span
         >
       </p>
     </main>
@@ -601,7 +588,6 @@
           el.textContent = t(el.dataset.en, el.dataset.zh);
         for (const el of document.querySelectorAll("[data-placeholder]"))
           el.placeholder = t(el.dataset.placeholder, el.dataset.hint);
-        byId("refresh").title = byId("refresh").ariaLabel = t("Refresh", "刷新");
         if (state) render();
       }
 
@@ -665,86 +651,52 @@
         }
       }
 
-      byId("retry").onclick = byId("refresh").onclick = () => invoke("refresh");
+      byId("retry").onclick = () => invoke("refresh");
       const draft = {};
       const fields = ["user_name", "proactivity", "verbosity", "custom_prompt"];
       const dirty = () => fields.some((key) => draft[key] !== state[key]);
       const local = (preset, key) => t(preset[key], preset[key + "_zh"] || preset[key]);
 
-      // Each engraved figure uses a different orbit, so presets remain distinct without color.
-      const figures = {
-        mind_reader: ["#796197", "#c2a9ed", 12, 5, 10, 19, 30],
-        careful_copilot: ["#427668", "#8ecab5", 6, 8, 11, 18, 60],
-        meeting_scribe: ["#966339", "#e9b37f", 8, 0, 23, 10, 22.5],
-        voice_dictation: ["#426f93", "#95c7ed", 7, 0, 7, 20, 0],
-        pair_programmer: ["#58699b", "#a9b6ef", 4, 9, 13, 17, 90],
-        screen_tutor: ["#9a5e65", "#e9a2b1", 10, 11, 6, 14, 36],
-        quiet_desk: ["#687143", "#b7c989", 7, 0, 21, 10, 0],
-        custom: ["#77698d", "#b9acd8", 8, 9, 10, 16, 45],
+      const icons = {
+        mind_reader: "M10 3q1 8 8 9-7 1-8 9-1-8-8-9 7-1 8-9ZM19 2v6m-3-3h6",
+        careful_copilot: "M12 2 4 5v6q0 7 8 11 8-4 8-11V5zM8.5 12l2.5 2.5 5-5",
+        meeting_scribe: "M5 3h14v18H5zM9 8h6m-6 4h6m-6 4h3",
+        voice_dictation: "M3 10v4m4.5-8v12M12 3v18m4.5-14v10M21 10v4",
+        pair_programmer: "M7 7l-5 5 5 5m10-10 5 5-5 5m-3-14-4 18",
+        screen_tutor: "M4 3l16 8-7 2-2 7zM13 13l7 7",
+        quiet_desk: "M20.5 14A9 9 0 0 1 10 3.5 9 9 0 1 0 20.5 14Z",
+        custom:
+          "M3 7h4m4 0h10M3 17h10m4 0h4M7 5v4a2 2 0 0 0 4 0V5a2 2 0 0 0-4 0ZM13 15v4a2 2 0 0 0 4 0v-4a2 2 0 0 0-4 0Z",
       };
-
-      function motif(id) {
-        const [light, dark, count, offset, rx, ry, angle] = figures[id];
-        const ns = "http://www.w3.org/2000/svg";
-        const svg = document.createElementNS(ns, "svg");
-        svg.setAttribute("viewBox", "-30 -30 60 60");
-        svg.setAttribute("class", "motif");
-        svg.setAttribute("aria-hidden", "true");
-        svg.style.setProperty("--accent", root.dataset.theme === "dark" ? dark : light);
-        for (let i = 0; i < count; i++) {
-          const shape = document.createElementNS(ns, "ellipse");
-          const step = i - (count - 1) / 2;
-          const wave = id === "voice_dictation";
-          const ripple = id === "quiet_desk";
-          shape.setAttribute("cx", wave ? step * 6 : 0);
-          shape.setAttribute("cy", ripple ? step * 4 : -offset);
-          shape.setAttribute("rx", wave ? 4 : rx);
-          shape.setAttribute("ry", wave ? ry - 4 * Math.abs(step) : ry);
-          shape.setAttribute("transform", "rotate(" + i * angle + ")");
-          shape.setAttribute("stroke", "currentColor");
-          shape.setAttribute("stroke-opacity", ".72");
-          shape.setAttribute("stroke-width", count > 8 ? ".95" : "1.25");
-          shape.setAttribute("fill", "currentColor");
-          shape.setAttribute("fill-opacity", ".065");
-          svg.append(shape);
-        }
-        return svg;
-      }
-
-      // The full description remains available on hover and to screen readers.
       const captions = {
-        mind_reader: ["Anticipate the next step", "预判下一步，主动推进"],
-        careful_copilot: ["Explain before acting", "先说明，再操作"],
-        meeting_scribe: ["Capture decisions and tasks", "静默记录决议与待办"],
-        voice_dictation: ["Polish speech into prose", "将口语润色成文"],
-        pair_programmer: ["Debug alongside you", "结对调试，定位根因"],
-        screen_tutor: ["Guide you step by step", "用指针分步引导"],
-        quiet_desk: ["Reply only when asked", "只在被呼叫时回应"],
-        custom: ["Start with your own rules", "从自己的指令开始"],
+        mind_reader: ["Anticipates your next step.", "预判下一步，主动帮你推进。"],
+        careful_copilot: ["Explains changes before acting.", "操作前先说明，关键步骤会请你确认。"],
+        meeting_scribe: ["Captures decisions and next steps.", "静静记下会议决议和待办事项。"],
+        voice_dictation: ["Turns speech into polished text.", "把口述内容整理成流畅的文字。"],
+        pair_programmer: ["Helps you find and fix bugs.", "和你一起定位问题，修复代码。"],
+        screen_tutor: ["Points out each step as you go.", "用指针标出每一步，由你亲手操作。"],
+        quiet_desk: ["Speaks only when you ask.", "只在你开口询问时回应。"],
+        custom: ["Follows your own instructions.", "按照你写的指令与你协作。"],
       };
+
       function render() {
         const focused = document.activeElement;
         const cards = state.presets.map((preset) => {
           const card = element("button", "card");
           card.value = preset.id;
-          const figure = motif(preset.id);
-          card.style.setProperty("--accent", figure.style.getPropertyValue("--accent"));
+          const icon = byId("presetIcon").content.firstElementChild.cloneNode(true);
+          icon.querySelector("path").setAttribute("d", icons[preset.id] || icons.custom);
           const name = local(preset, "name");
-          const tagline = local(preset, "tagline");
-          const traits = element("span", "traits");
-          const tags = local(preset, "traits");
-          const visibleTags = preset.id === "screen_tutor" ? tags.slice(-2) : tags.slice(0, 2);
-          for (const trait of visibleTags) traits.append(element("span", "", trait));
-          card.title = tagline;
-          card.setAttribute("aria-description", tagline);
-          card.append(
-            figure,
-            element("strong", "", name),
-            element("span", "muted", t(...captions[preset.id])),
-            traits,
-          );
-          if (preset.id === state.active_preset)
-            byId("presetName").replaceChildren(figure.cloneNode(true), name);
+          const heading = element("strong", "", name);
+          heading.prepend(icon);
+          const caption = captions[preset.id];
+          card.title = local(preset, "tagline");
+          card.append(heading, element("span", "muted", caption ? t(...caption) : card.title));
+          if (preset.id === state.active_preset) {
+            heading.append(byId("selection").content.cloneNode(true));
+            byId("presetName").replaceChildren(icon.cloneNode(true), name);
+            byId("traits").textContent = local(preset, "traits").join(" · ");
+          }
           card.onclick = () => {
             invoke("select_preset", { preset: preset.id });
           };
@@ -823,7 +775,6 @@
           : { text: state.compiled_prompt, count: state.compiled_chars };
         byId("prompt").textContent = text;
         byId("budget").textContent = count + " / " + state.max_chars;
-        byId("bar").style.width = Math.min(100, (100 * count) / state.max_chars) + "%";
         byId("preview").classList.toggle("over", !!clipped);
         byId("notice").textContent = clipped
           ? t("Over the limit. The preview is shortened.", "已超出限制，预览已截短。")
@@ -877,8 +828,17 @@
           updateEditor();
         };
       }
-      byId("apply").onclick = () => invoke("update_profile", { preset: state.active_preset, ...draft });
+      byId("preview").ontoggle = (e) => {
+        if (e.target.open) e.target.scrollIntoView({ block: "nearest" });
+      };
+      byId("apply").onclick = () =>
+        invoke("update_profile", { preset: state.active_preset, ...draft });
       byId("reset").onclick = () => invoke("reset_defaults");
+      window.addEventListener("keydown", (e) => {
+        if (e.key !== "Escape" || e.isComposing || e.defaultPrevented || e.repeat) return;
+        e.preventDefault();
+        window.parent.postMessage({ bridge, type: "modal.close" }, "*");
+      });
       window.addEventListener("message", receive);
       window.parent.postMessage({ bridge, type: "ready" }, "*");
     </script>

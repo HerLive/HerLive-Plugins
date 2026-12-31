@@ -1087,22 +1087,51 @@ def test_acp_cancel_turn_and_zero_orphans(tmp_path: Path) -> None:
 
 
 def test_cli_stream_parsers_claude_codex_gemini() -> None:
-    # Claude Code stream-json
+    # Claude Code stream-json (including `--include-partial-messages` `stream_event` envelopes)
     claude = ClaudeStreamParser()
     events: list[dict[str, Any]] = []
     for line in (
+        {"type": "stream_event", "event": {"type": "message_start", "message": {"id": "msg_1"}}},
         {
-            "type": "content_block_delta",
-            "delta": {"type": "thinking_delta", "thinking": "Inspecting module..."},
+            "type": "stream_event",
+            "event": {
+                "type": "content_block_delta",
+                "delta": {"type": "thinking_delta", "thinking": "Inspecting module..."},
+            },
         },
         {
-            "type": "content_block_delta",
-            "delta": {"type": "text_delta", "text": "Running tests. "},
+            "type": "stream_event",
+            "event": {
+                "type": "content_block_delta",
+                "delta": {"type": "signature_delta", "signature": "sig-ignored"},
+            },
+        },
+        {
+            "type": "stream_event",
+            "event": {
+                "type": "content_block_delta",
+                "delta": {"type": "text_delta", "text": "Running tests. "},
+            },
+        },
+        {
+            "type": "stream_event",
+            "event": {
+                "type": "content_block_start",
+                "content_block": {"type": "tool_use", "id": "toolu_1", "name": "Bash", "input": {}},
+            },
+        },
+        {
+            "type": "stream_event",
+            "event": {
+                "type": "content_block_delta",
+                "delta": {"type": "input_json_delta", "partial_json": '{"command":"pytest -q"}'},
+            },
         },
         {
             "type": "assistant",
             "message": {
                 "content": [
+                    {"type": "thinking", "thinking": "Inspecting module..."},
                     {"type": "text", "text": "Running tests. "},
                     {
                         "type": "tool_use",
@@ -1130,14 +1159,16 @@ def test_cli_stream_parsers_claude_codex_gemini() -> None:
     ):
         events.extend(claude.feed(line))
 
-    # Delta deduplication ensures "Running tests. " is emitted once, not duplicated.
+    # Delta deduplication ensures thinking & text streamed via `stream_event` are emitted once.
     msg_chunks = [e["text"] for e in events if e["kind"] == "message_chunk"]
+    thought_chunks = [e["text"] for e in events if e["kind"] == "thought_chunk"]
     assert msg_chunks == ["Running tests. "]
-    assert any(e["kind"] == "thought_chunk" and "Inspecting" in e["text"] for e in events)
+    assert thought_chunks == ["Inspecting module..."]
     assert any(
         e["kind"] == "tool_call"
         and e["tool_call"]["id"] == "toolu_1"
         and e["tool_call"]["kind"] == "execute"
+        and "pytest -q" in e["tool_call"]["args_summary"]
         for e in events
     )
     assert any(
@@ -1280,6 +1311,13 @@ def test_cli_stream_runner_with_mock_cli_binaries(tmp_path: Path) -> None:
         [
             {"type": "tool_use", "id": "c1", "name": "Read", "input": {"file_path": "README.md"}},
             {"type": "tool_result", "tool_use_id": "c1", "content": "ok", "is_error": False},
+            {
+                "type": "stream_event",
+                "event": {
+                    "type": "content_block_delta",
+                    "delta": {"type": "text_delta", "text": "Claude ok"},
+                },
+            },
             {"type": "assistant", "message": {"content": [{"type": "text", "text": "Claude ok"}]}},
         ],
     )
@@ -1308,6 +1346,23 @@ def test_cli_stream_runner_with_mock_cli_binaries(tmp_path: Path) -> None:
     assert detected["gemini"]["available"] is True
     assert detected["opencode"]["available"] is False
 
+    assert build_harness_argv("claude", prompt="hello", path=fake_path) == [
+        str(bin_dir / "claude"),
+        "-p",
+        "hello",
+        "--output-format",
+        "stream-json",
+        "--verbose",
+        "--include-partial-messages",
+    ]
+    assert build_harness_argv("codex", prompt="hello", path=fake_path) == [
+        str(bin_dir / "codex"),
+        "exec",
+        "--json",
+        "--skip-git-repo-check",
+        "hello",
+    ]
+
     async def _run_all() -> dict[str, list[dict[str, Any]]]:
         collected: dict[str, list[dict[str, Any]]] = {}
         for hid in ("claude", "codex", "gemini"):
@@ -1320,7 +1375,7 @@ def test_cli_stream_runner_with_mock_cli_binaries(tmp_path: Path) -> None:
         return collected
 
     results = asyncio.run(_run_all())
-    assert any(e.get("text") == "Claude ok" for e in results["claude"])
+    assert [e["text"] for e in results["claude"] if e["kind"] == "message_chunk"] == ["Claude ok"]
     assert any(e.get("text") == "Codex ok" for e in results["codex"])
     assert any(e.get("text") == "Gemini ok" for e in results["gemini"])
 
@@ -1594,3 +1649,251 @@ def test_acp_unit_helpers() -> None:
     }
     assert build_acp_permission_outcome(opts[:2], "reject") == {"outcome": "cancelled"}
     assert build_acp_permission_outcome(opts, "cancelled") == {"outcome": "cancelled"}
+
+
+def test_smart_default_cwd_persistence_and_voice_inheritance(tmp_path: Path) -> None:
+    acp_cmd, _ = _write_mock_acp_server(tmp_path)
+    data_dir = tmp_path / "cwd-state"
+    proj_a = tmp_path / "proj-a"
+    proj_b = tmp_path / "proj-b"
+    proj_c = tmp_path / "proj-c"
+    proj_d = tmp_path / "proj-d"
+    proj_setting = tmp_path / "proj-setting"
+    for folder in (proj_a, proj_b, proj_c, proj_d, proj_setting):
+        folder.mkdir()
+
+    # 1. Fresh worker without default_cwd setting falls back to home and marks cwd_is_home=True.
+    worker1 = WorkerHarness()
+    try:
+        worker1.call(
+            "initialize",
+            {
+                "protocol_version": 1,
+                "plugin_id": "herlive.acp-agent-workbench",
+                "data_dir": str(data_dir),
+                "settings": {
+                    "default_harness": "custom_acp",
+                    "default_cwd": "",
+                    "custom_acp_command": acp_cmd,
+                    "auto_report_voice": False,
+                },
+            },
+        )
+        home_panel = worker1.call(
+            "ui.action",
+            {"action_id": "workbench_sidebar", "event": "open", "payload": {}},
+        )
+        assert home_panel["data"]["default_cwd"] == os.path.expanduser("~")
+        assert home_panel["data"]["cwd_is_home"] is True
+
+        # Setting cwd via create_thread persists last_used_cwd and flips cwd_is_home to False.
+        created = worker1.call(
+            "ui.action",
+            {
+                "action_id": "workbench_sidebar",
+                "event": "create_thread",
+                "payload": {"cwd": str(proj_a)},
+            },
+        )
+        tid = created["data"]["active_thread_id"]
+        assert created["data"]["default_cwd"] == str(proj_a)
+        assert created["data"]["cwd_is_home"] is False
+
+        # Updating thread to a valid directory updates last_used_cwd; invalid path does not.
+        updated = worker1.call(
+            "ui.action",
+            {
+                "action_id": "workbench_sidebar",
+                "event": "update_thread",
+                "payload": {"thread_id": tid, "cwd": str(proj_b)},
+            },
+        )
+        assert updated["data"]["default_cwd"] == str(proj_b)
+        assert updated["data"]["cwd_is_home"] is False
+
+        invalid_upd = worker1.call(
+            "ui.action",
+            {
+                "action_id": "workbench_sidebar",
+                "event": "update_thread",
+                "payload": {"thread_id": tid, "cwd": str(tmp_path / "does-not-exist")},
+            },
+        )
+        assert invalid_upd["data"]["default_cwd"] == str(proj_b)
+
+        # Explicit cwd on send_prompt updates last_used_cwd as well.
+        worker1.call(
+            "ui.action",
+            {
+                "action_id": "workbench_sidebar",
+                "event": "send_prompt",
+                "payload": {
+                    "thread_id": tid,
+                    "prompt": "full_stream check cwd",
+                    "cwd": str(proj_c),
+                },
+            },
+        )
+        worker1.wait_for_panel(
+            lambda p: any(
+                t["id"] == tid and t["status"] == "done"
+                for t in (p.get("data") or {}).get("threads", [])
+            )
+        )
+        assert worker1.shutdown() == 0
+    finally:
+        if worker1._proc.poll() is None:
+            worker1.shutdown()
+
+    persisted = json.loads((data_dir / "threads.json").read_text(encoding="utf-8"))
+    assert persisted["last_used_cwd"] == str(proj_c)
+
+    # 2. Restart worker: voice delegate_agent_task without cwd inherits persisted last_used_cwd
+    # even when no threads remain, and explicit cwd on delegate_agent_task updates last_used_cwd.
+    worker2 = WorkerHarness()
+    try:
+        worker2.call(
+            "initialize",
+            {
+                "protocol_version": 1,
+                "plugin_id": "herlive.acp-agent-workbench",
+                "data_dir": str(data_dir),
+                "settings": {
+                    "default_harness": "custom_acp",
+                    "default_cwd": "",
+                    "custom_acp_command": acp_cmd,
+                    "auto_report_voice": False,
+                },
+            },
+        )
+        reloaded = worker2.call(
+            "ui.action",
+            {"action_id": "workbench_stage", "event": "open", "payload": {}},
+        )
+        assert reloaded["data"]["default_cwd"] == str(proj_c)
+        assert reloaded["data"]["cwd_is_home"] is False
+
+        # Delete prior thread so active_thread is None -> voice delegation uses last_used_cwd.
+        worker2.call(
+            "ui.action",
+            {
+                "action_id": "workbench_stage",
+                "event": "delete_thread",
+                "payload": {"thread_id": tid},
+            },
+        )
+        voice_res = worker2.call(
+            "tool.execute",
+            {"tool": "delegate_agent_task", "args": {"prompt": "full_stream voice task"}},
+        )
+        assert voice_res["status"] == "verified"
+        assert f"cwd={proj_c}" in voice_res["evidence"]
+        m_voice = re.search(r"thread (thr-[0-9-]+)", voice_res["evidence"])
+        assert m_voice is not None
+        voice_tid = m_voice.group(1)
+        worker2.wait_for_panel(
+            lambda p: any(
+                t["id"] == voice_tid and t["status"] == "done"
+                for t in (p.get("data") or {}).get("threads", [])
+            )
+        )
+
+        # Explicit cwd passed to delegate_agent_task updates last_used_cwd.
+        explicit_res = worker2.call(
+            "tool.execute",
+            {
+                "tool": "delegate_agent_task",
+                "args": {"prompt": "full_stream explicit cwd", "cwd": str(proj_d)},
+            },
+        )
+        assert f"cwd={proj_d}" in explicit_res["evidence"]
+        m_exp = re.search(r"thread (thr-[0-9-]+)", explicit_res["evidence"])
+        assert m_exp is not None
+        exp_tid = m_exp.group(1)
+        exp_done = worker2.wait_for_panel(
+            lambda p: any(
+                t["id"] == exp_tid and t["status"] == "done"
+                for t in (p.get("data") or {}).get("threads", [])
+            )
+        )
+        assert exp_done["data"]["default_cwd"] == str(proj_d)
+        assert exp_done["data"]["cwd_is_home"] is False
+        assert worker2.shutdown() == 0
+    finally:
+        if worker2._proc.poll() is None:
+            worker2.shutdown()
+
+    # 3. Stale last_used_cwd falls back to active_thread["cwd"]; explicit setting beats both.
+    saved = json.loads((data_dir / "threads.json").read_text(encoding="utf-8"))
+    saved["last_used_cwd"] = str(tmp_path / "removed-dir")
+    (data_dir / "threads.json").write_text(json.dumps(saved), encoding="utf-8")
+
+    worker3 = WorkerHarness()
+    try:
+        worker3.call(
+            "initialize",
+            {
+                "protocol_version": 1,
+                "plugin_id": "herlive.acp-agent-workbench",
+                "data_dir": str(data_dir),
+                "settings": {
+                    "default_harness": "custom_acp",
+                    "default_cwd": "",
+                    "custom_acp_command": acp_cmd,
+                    "auto_report_voice": False,
+                },
+            },
+        )
+        fallback_res = worker3.call(
+            "tool.execute",
+            {"tool": "delegate_agent_task", "args": {"prompt": "full_stream active fallback"}},
+        )
+        assert f"cwd={proj_d}" in fallback_res["evidence"]
+        m_fb = re.search(r"thread (thr-[0-9-]+)", fallback_res["evidence"])
+        assert m_fb is not None
+        fb_tid = m_fb.group(1)
+        worker3.wait_for_panel(
+            lambda p: any(
+                t["id"] == fb_tid and t["status"] == "done"
+                for t in (p.get("data") or {}).get("threads", [])
+            )
+        )
+        assert worker3.shutdown() == 0
+    finally:
+        if worker3._proc.poll() is None:
+            worker3.shutdown()
+
+    worker4 = WorkerHarness()
+    try:
+        worker4.call(
+            "initialize",
+            {
+                "protocol_version": 1,
+                "plugin_id": "herlive.acp-agent-workbench",
+                "data_dir": str(data_dir),
+                "settings": {
+                    "default_harness": "custom_acp",
+                    "default_cwd": str(proj_setting),
+                    "custom_acp_command": acp_cmd,
+                    "auto_report_voice": False,
+                },
+            },
+        )
+        setting_res = worker4.call(
+            "tool.execute",
+            {"tool": "delegate_agent_task", "args": {"prompt": "full_stream setting priority"}},
+        )
+        assert f"cwd={proj_setting}" in setting_res["evidence"]
+        m_set = re.search(r"thread (thr-[0-9-]+)", setting_res["evidence"])
+        assert m_set is not None
+        set_tid = m_set.group(1)
+        worker4.wait_for_panel(
+            lambda p: any(
+                t["id"] == set_tid and t["status"] == "done"
+                for t in (p.get("data") or {}).get("threads", [])
+            )
+        )
+        assert worker4.shutdown() == 0
+    finally:
+        if worker4._proc.poll() is None:
+            worker4.shutdown()
