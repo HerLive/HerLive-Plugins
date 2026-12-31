@@ -747,8 +747,8 @@ class AcpWorkbenchWorker:
 
     def _build_live_activities(self, *, now_ms: int | None = None) -> list[dict[str, Any]]:
         now = now_ms if now_ms is not None else _now_ms()
-        active_candidates: list[tuple[int, int, dict[str, Any], str]] = []
-        terminal_candidates: list[tuple[int, dict[str, Any], str]] = []
+        active_candidates: list[tuple[int, tuple[int, str], dict[str, Any], str]] = []
+        terminal_candidates: list[tuple[tuple[int, int, str], dict[str, Any], str]] = []
 
         for thread in self._threads:
             pending_perms = [
@@ -766,15 +766,22 @@ class AcpWorkbenchWorker:
             else:
                 continue
 
+            created_at_ms = int(thread.get("created_at_ms") or 0)
             updated_at_ms = int(thread.get("updated_at_ms") or 0)
+            # Active threads keep immutable creation order so concurrent streaming tasks never
+            # swap pill slots on every token tick; finished threads show most recently completed.
             if status in ("waiting_approval", "running"):
                 rank = 0 if status == "waiting_approval" else 1
-                active_candidates.append((rank, -updated_at_ms, thread, status))
+                active_candidates.append(
+                    (rank, (-created_at_ms, str(thread.get("id") or "")), thread, status)
+                )
             elif (
                 updated_at_ms > 0
                 and (now - updated_at_ms) <= RECENT_TERMINAL_ACTIVITY_WINDOW_MS
             ):
-                terminal_candidates.append((-updated_at_ms, thread, status))
+                terminal_candidates.append(
+                    ((-updated_at_ms, -created_at_ms, str(thread.get("id") or "")), thread, status)
+                )
 
         active_candidates.sort(key=lambda item: (item[0], item[1]))
         terminal_candidates.sort(key=lambda item: item[0])

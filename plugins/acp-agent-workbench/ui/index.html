@@ -1152,7 +1152,8 @@
         active = null,
         choice = "",
         lastError = "",
-        deleting = null;
+        deleting = null,
+        pendingSelectId = null;
       const locked = () => active && ["running", "waiting_approval"].includes(active.status);
       const current = () => data.harnesses.find((h) => h.id === (active?.harness || choice));
       const protocol = (h) => (h.protocol === "acp" ? "ACP" : "CLI");
@@ -1214,7 +1215,14 @@
         loaded = true;
         const previous = active?.id;
         data = panel.data;
-        active = data.threads.find((item) => item.id === data.active_thread_id) || null;
+        if (pendingSelectId && data.active_thread_id === pendingSelectId) {
+          pendingSelectId = null;
+        }
+        const effectiveActiveId =
+          pendingSelectId && data.threads.some((item) => item.id === pendingSelectId)
+            ? pendingSelectId
+            : data.active_thread_id;
+        active = data.threads.find((item) => item.id === effectiveActiveId) || null;
         if (!choice || !data.harnesses.some((h) => h.id === choice))
           choice = (data.harnesses.find((h) => h.available) || data.harnesses[0])?.id || "";
         const switched = previous !== active?.id;
@@ -1351,7 +1359,13 @@
       $("report").onclick = report;
       $("trash").onclick = () => askDelete(active);
       $("switcher").onchange = async (e) => {
-        await invoke("select_thread", { thread_id: e.target.value });
+        const tid = e.target.value;
+        pendingSelectId = tid;
+        try {
+          await invoke("select_thread", { thread_id: tid });
+        } finally {
+          if (pendingSelectId === tid) pendingSelectId = null;
+        }
       };
       $("scan").onclick = async () => {
         $("scan").disabled = true;
@@ -1499,7 +1513,14 @@
           select.title = [title, th.cwd, statusName(th.status), resumeTip].filter(Boolean).join("\n");
           select.setAttribute("aria-current", selected);
           select.onclick = async () => {
-            await invoke("select_thread", { thread_id: th.id });
+            pendingSelectId = th.id;
+            active = th;
+            render(true);
+            try {
+              await invoke("select_thread", { thread_id: th.id });
+            } finally {
+              if (pendingSelectId === th.id) pendingSelectId = null;
+            }
           };
           const del = button("trash", t("Delete thread", "删除会话"), () => askDelete(th));
           del.classList.add("danger");
