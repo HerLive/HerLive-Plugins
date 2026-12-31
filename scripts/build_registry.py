@@ -533,6 +533,10 @@ def build_site(
                 raise RuntimeError(
                     f"Community plugin id {pid!r} collides with an official plugin"
                 )
+            if pid.startswith("herlive."):
+                raise RuntimeError(
+                    f"Community plugin id {pid!r} cannot use reserved official prefix 'herlive.'"
+                )
             if item.get("trust") != "verified":
                 raise RuntimeError(
                     f"Community plugin {pid!r} must have trust='verified' (not 'official')"

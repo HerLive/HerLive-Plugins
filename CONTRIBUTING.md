@@ -20,7 +20,7 @@ Community plugins are listed in [`community/registry.json`](community/registry.j
      --sha256 <64-char-lowercase-hex>
    ```
 
-3. Add the entry to `community/registry.json` with `"trust": "verified"` (the `"official"` trust tier is reserved for first-party plugins in `plugins/`).
+3. Add the entry to `community/registry.json` with `"trust": "verified"` and your own namespace (e.g. `yourname.my-plugin` — the `"official"` trust tier and `herlive.*` ID prefix are reserved for first-party plugins in `plugins/`).
 4. Verify the full registry build locally before opening your PR:
 
    ```sh

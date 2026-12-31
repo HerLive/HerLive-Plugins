@@ -39,6 +39,7 @@ ALLOWED_ENTRY_KEYS = frozenset(
     }
 )
 ALLOWED_TRUST = frozenset({"official", "verified"})
+RESERVED_OFFICIAL_PREFIX = "herlive."
 ALLOWED_SLOTS = frozenset(
     {
         "skin",
@@ -145,6 +146,10 @@ def validate_registry_document(doc: Any) -> list[str]:
         trust = entry.get("trust", "verified")
         if trust not in ALLOWED_TRUST:
             errors.append(f"{label}.trust must be 'official' or 'verified', got {trust!r}")
+        elif trust == "verified" and pid.startswith(RESERVED_OFFICIAL_PREFIX):
+            errors.append(
+                f"{label}.id {pid!r} uses reserved official prefix {RESERVED_OFFICIAL_PREFIX!r} with trust='verified'"
+            )
 
         min_proto = entry.get("min_core_protocol", 1)
         if isinstance(min_proto, bool) or not isinstance(min_proto, int) or min_proto < 1:

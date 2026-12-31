@@ -1,0 +1,7 @@
+# Require maintainer review on first-party plugins, registry tooling, AI skill, web gallery, CI, and community listings.
+/plugins/ @Kermit-C @Maekfei @jokerdao2022
+/scripts/ @Kermit-C @Maekfei @jokerdao2022
+/skills/ @Kermit-C @Maekfei @jokerdao2022
+/web/ @Kermit-C @Maekfei @jokerdao2022
+/.github/ @Kermit-C @Maekfei @jokerdao2022
+/community/registry.json @Kermit-C @Maekfei @jokerdao2022
