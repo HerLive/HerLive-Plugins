@@ -1,0 +1,31 @@
+schema_version = 1
+id = "herlive.echo-remote-surface"
+name = "Echo Remote Surface"
+version = "1.0.0"
+description = "Minimal language-agnostic JSON-RPC 2.0 Surface template with synthetic in-memory frames for remote VMs, browsers, or mobile devices."
+author = "HerLive Team"
+min_core_protocol = 1
+permissions = ["surface:provide"]
+
+[settings]
+mount_section = "desktop"
+
+[[settings.fields]]
+key = "label"
+type = "string"
+label = "Remote Label"
+description = "Window label reported in observe snapshots."
+default = "Echo Sandbox VM"
+
+[[settings.fields]]
+key = "emit_synthetic_frame"
+type = "boolean"
+label = "Emit Synthetic Frame"
+description = "Return a synthetic 1x1 PNG frame during observe (never captures real desktop pixels)."
+default = true
+
+[[contributes.surfaces]]
+id = "echo-remote"
+label = "Echo Remote Surface"
+command = ["python3", "surface_worker.py"]
+timeout_ms = 10000

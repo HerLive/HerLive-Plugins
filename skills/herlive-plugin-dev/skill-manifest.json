@@ -1,0 +1,13 @@
+{
+  "version": "1.0.0",
+  "min_core_protocol": 1,
+  "changelog": "Initial release of herlive-plugin-dev skill, contract reference, and tooling.",
+  "base_url": "https://raw.githubusercontent.com/HerLive/HerLive/main/skills/herlive-plugin-dev",
+  "files": {
+    "SKILL.md": "33df5d7f5eabd2ec6b9854776ac0b8970412c3d6a18a2c33fefb582709feb04f",
+    "references/plugin-contract.md": "8cfae2f992d2cd34aaf41c025ea324579661387e019503465f1fd31f8bb91bb5",
+    "scripts/check_update.py": "54d914cadf357e1654f9b5caae70bef2a5bf24184f37173dd7f880483ea0a759",
+    "scripts/scaffold_plugin.py": "decf7ce5c1d1fc57575f74b341164a08bde88f99b14ca27bfaa1b2a7b2654c34",
+    "scripts/verify_plugin.py": "a06ad4799dc6971f3324b40f2fe946b7e2e3b161ce7f7d434e6845bf12f761d2"
+  }
+}

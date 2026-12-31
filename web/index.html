@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>HerLive Plugin Registry · 官方插件市场</title>
+    <meta
+      name="description"
+      content="Official open plugin gallery, verified registry feed, and self-updating AI development skill for HerLive."
+    />
+    <link rel="icon" type="image/svg+xml" href="./logo.svg" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="container topbar-inner">
+        <a class="brand" href="./">
+          <img src="./logo.svg" alt="HerLive" width="28" height="28" />
+          <span class="brand-name">HerLive</span>
+          <span class="brand-pill" data-i18n="brandTag">Plugins</span>
+        </a>
+        <div class="topbar-actions">
+          <a
+            class="ghost-link"
+            href="./registry.json"
+            target="_blank"
+            rel="noopener noreferrer"
+            >registry.json</a
+          >
+          <a
+            class="ghost-link"
+            href="https://github.com/HerLive/HerLive-Plugins"
+            target="_blank"
+            rel="noopener noreferrer"
+            >GitHub</a
+          >
+          <button type="button" class="icon-pill" id="langToggle" aria-label="Toggle language">
+            EN
+          </button>
+          <button type="button" class="icon-pill" id="themeToggle" aria-label="Toggle color theme">
+            ◐
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="container">
+      <section class="hero">
+        <p class="eyebrow" data-i18n="eyebrow">OPEN REAL-TIME INTERACTION ECOSYSTEM</p>
+        <h1 data-i18n="heroTitle">HerLive 官方插件市场</h1>
+        <p class="hero-sub" data-i18n="heroSub">
+          面向实时桌面协作的可插拔表面、外观皮肤、个性化设定、外部工具、安全 Hook 与自定义侧栏。所有官方包均经
+          CI 自动打包并附带 SHA-256 校验，客户端可直接一键安装。
+        </p>
+
+        <div class="ai-banner">
+          <div class="ai-banner-text">
+            <strong data-i18n="aiTitle">AI 一键共创插件（自升级 Skill）</strong>
+            <p data-i18n="aiDesc">
+              把下面这句话直接发给 Claude Code / Codex / Cursor / Antigravity，Agent 会自动拉取并升级
+              <code>herlive-plugin-dev</code> Skill，按最新协议脚手架、实现并冒烟验证你的插件。
+            </p>
+          </div>
+          <div class="ai-banner-actions">
+            <button type="button" class="btn-primary" id="copySkillPrompt" data-i18n="copyAiPrompt">
+              复制 AI 开发指令
+            </button>
+            <a
+              class="btn-secondary"
+              href="./skills/herlive-plugin-dev/SKILL.md"
+              target="_blank"
+              rel="noopener noreferrer"
+              data-i18n="viewSkill"
+              >查看 SKILL.md</a
+            >
+          </div>
+        </div>
+      </section>
+
+      <section class="controls" aria-label="Filter and registry controls">
+        <div class="controls-row">
+          <label class="search-box">
+            <span class="sr-only" data-i18n="searchLabel">搜索插件</span>
+            <input
+              id="searchInput"
+              type="search"
+              placeholder="搜索插件名称、ID、槽位或权限…"
+              autocomplete="off"
+            />
+          </label>
+          <form class="source-form" id="sourceForm">
+            <input
+              id="registryInput"
+              type="url"
+              placeholder="./registry.json 或自定义 registry.json URL"
+              aria-label="Registry feed URL"
+            />
+            <button type="submit" class="btn-secondary" data-i18n="loadSource">加载源</button>
+            <button type="button" class="btn-ghost" id="resetSource" data-i18n="resetSource">
+              默认源
+            </button>
+          </form>
+        </div>
+
+        <div class="filter-bar">
+          <div class="chip-group" id="slotFilters" role="group" aria-label="Filter by slot"></div>
+          <div class="chip-group" id="trustFilters" role="group" aria-label="Filter by trust"></div>
+        </div>
+
+        <div class="feed-meta" id="feedMeta"></div>
+      </section>
+
+      <section id="statusBanner" class="status-banner" hidden></section>
+
+      <section id="pluginGrid" class="plugin-grid" aria-live="polite"></section>
+    </main>
+
+    <footer class="footer">
+      <div class="container footer-inner">
+        <span>HerLive Plugin Registry · Schema v1 · Apache-2.0</span>
+        <span class="footer-links">
+          <a
+            href="https://github.com/HerLive/HerLive-Plugins/blob/main/CONTRIBUTING.md"
+            target="_blank"
+            rel="noopener noreferrer"
+            data-i18n="submitPlugin"
+            >提交社区插件 PR</a
+          >
+          ·
+          <a
+            href="./skills/herlive-plugin-dev/skill-manifest.json"
+            target="_blank"
+            rel="noopener noreferrer"
+            >skill-manifest.json</a
+          >
+        </span>
+      </div>
+    </footer>
+
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

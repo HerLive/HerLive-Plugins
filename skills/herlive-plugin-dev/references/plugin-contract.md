@@ -1,0 +1,231 @@
+# HerLive Plugin Contract Reference (Schema v1, ADR-013)
+
+Authoritative wire and manifest reference synchronized with `server/contracts/plugins.py`, `server/providers/cua/rpc_surface.py`, `client/src/protocol/types.ts`, and `client/src/protocol/workspace.ts`.
+
+---
+
+## 1. `herlive-plugin.toml` Top-Level Schema (`schema_version = 1`)
+
+All tables enforce strict keys (`extra = "forbid"`). All wire/disk identifiers are strictly ASCII.
+
+| Field | Type | Constraints |
+| --- | --- | --- |
+| `schema_version` | `int` | Required, literal `1` |
+| `id` | `str` | Required, regex `^[a-z0-9][a-z0-9._-]{0,63}$` |
+| `name` | `str` | Required, non-empty, max `96` chars |
+| `version` | `str` | Required, non-empty, max `96` chars |
+| `description` | `str` | Optional, default `""` |
+| `author` | `str` | Optional, default `""` |
+| `min_core_protocol` | `int` | Optional, default `1`, must be `>= 1` |
+| `permissions` | `list[str]` | Subset of the 19 permissions below |
+| `[settings]` | table | `mount_section` (`general \| appearance \| pointer \| desktop \| models \| plugins`, default `plugins`) + `[[settings.fields]]` |
+| `[contributes]` | table | `skins`, `surfaces`, `personalization`, `talker_presets`, `external_tools`, `hooks`, `ui_actions`, `runtime` |
+
+### `[[settings.fields]]`
+
+- `key`: regex `^[a-zA-Z][a-zA-Z0-9_]{0,47}$` (unique within plugin)
+- `type`: `"boolean" | "enum" | "string" | "number" | "slider" | "secret" | "color" | "path"`
+- `label`: non-empty, max `80` chars; optional `description`, `placeholder`, `default`, `min`, `max`, `step`
+- `enum` requires non-empty `options = [{id, label}]` with unique ASCII slug IDs (`^[a-z0-9][a-z0-9_-]{0,47}$`); `default` defaults to first option ID.
+- `secret` fields ignore/forbid hardcoded defaults (`default = None`), persist exclusively in `0600 credentials.yaml`, and are excluded from `{key}` personalization templates.
+
+---
+
+## 2. All 19 Permissions
+
+| Category | Exact Permission IDs |
+| --- | --- |
+| **Context Read** | `context:meta`, `context:transcript`, `context:notes`, `context:history`, `context:screen`, `context:debug_surface` |
+| **Slots** | `surface:provide`, `provider:register`, `skin:provide`, `personalization:inject`, `tool:register` |
+| **Session & Hooks** | `session:inject_event`, `hook:lifecycle`, `hook:tool_gate`, `hook:observe` |
+| **Workspace UI** | `ui:header_action`, `ui:sidebar`, `ui:modal` |
+| **Network** | `network:outbound` |
+
+### Mandatory Permission Coupling
+
+- `contributes.skins` -> requires `skin:provide`
+- `contributes.surfaces` -> requires `surface:provide`
+- `contributes.personalization` -> requires `personalization:inject`
+- `contributes.talker_presets` -> requires `provider:register`
+- `contributes.external_tools` -> requires `tool:register` **and** `[contributes.runtime]`
+- `contributes.hooks.lifecycle` -> requires `hook:lifecycle` **and** `[contributes.runtime]`
+- `contributes.hooks.tool_gate` -> requires `hook:tool_gate` **and** `[contributes.runtime]`
+- `contributes.hooks.observe` -> requires `hook:observe` **and** `[contributes.runtime]`
+- `contributes.ui_actions` -> requires `ui:header_action`, plus `ui:sidebar` for `mode = "sidebar"` and `ui:modal` for `mode = "modal"`
+
+---
+
+## 3. `SkinContribution` & `ALLOWED_SKIN_CSS_VARS` (23 Tokens)
+
+Each `[[contributes.skins]]` requires `id` (`^[a-z0-9][a-z0-9_-]{0,47}$`), `label` (max `64` chars), and at least one non-empty `light` or `dark` token table.
+
+Allowed CSS variable keys (exact set of 23):
+
+```text
+--scene            --stage-base       --stage-warm       --stage-cool
+--ink              --secondary        --call-fill        --call-ink
+--hangup-ink       --hangup-fill      --focus-shade      --control-hover
+--control-pressed  --surface-inset    --settings-surface --settings-nav
+--settings-divider --surface          --line             --faint
+--liquid-tint      --liquid-solid     --edge-outer
+```
+
+CSS value safety rules: non-empty, max `128` chars, must not contain `;`, `{`, `}`, `<`, `>`, `@`, `\`, `url(`, `expression(`, or `javascript:` (case-insensitive).
+
+---
+
+## 4. `ExternalToolContribution`
+
+Max `64` tools per plugin, unique names, requires `[contributes.runtime]` and `tool:register`.
+
+| Field | Type / Default | Constraints |
+| --- | --- | --- |
+| `name` | `str` | Regex `^[a-z][a-z0-9_]{0,63}$`, must NOT collide with `RESERVED_BUILTIN_TOOLS` |
+| `description` | `str` | Non-empty, max `600` chars |
+| `parameters` | JSON Schema object | `{"type": "object", "properties": {...}, "required": [...], "additionalProperties": bool}` |
+| `is_read_only` | `bool` (`true`) | Risk tier `0` when `true` |
+| `focus_impact` | `"unaffected" \| "takeover" \| "mutation"` (`"unaffected"`) | Focus scheduling policy in Core `Operator` |
+| `freshness_policy` | `"current_only" \| "current_or_extended" \| "read_only_same_turn" \| "always"` (`"current_only"`) | Revision freshness gate |
+| `visual_freshness_policy` | `"always" \| "current_or_minor"` (`"always"`) | Visual staleness policy |
+| `counts_toward_budget` | `bool` (`false`) | Whether execution consumes turn action budget |
+| `parks_pointer` | `bool` (`false`) | Whether pointer parks during execution |
+| `timeout_ms` | `int` (`7500`) | Range `1000..60000` |
+
+Reserved built-in tool names (27, forbidden for external tools): `inspect`, `zoom`, `lookback`, `watch`, `note`, `mark`, `point`, `draw`, `dismiss`, `click`, `type`, `press`, `scroll`, `drag`, `open_app`, `switch_window`, `set_window_frame`, `invoke_menu`, `speak`, `render`, `silence`, `timer`, `wait`, `finish`, `move`, `focus`, `find_apps`.
+
+---
+
+## 5. `HookContribution`
+
+| Field | Allowed Values / Bounds | Default |
+| --- | --- | --- |
+| `lifecycle` | `onSessionStart`, `onBeforeCompact`, `onAfterCompact`, `onSessionEnd` | `[]` |
+| `tool_gate` | `onBeforeToolCall`, `onAfterToolCall` | `[]` |
+| `observe` | `onTranscriptUpdate`, `onTurnBoundary`, `onViewChanged`, `onObservation`, `onAssistantResponse`, `onPointerActivity`, `onSubagentEvent` | `[]` |
+| `sync_timeout_ms` | `20..2000` | `500` |
+| `gate_timeout_ms` | `10..500` | `80` |
+
+Gate decisions: `"allow" | "deny" | "require_approval"` with **Deny-Overrides** across plugins. Risk tiers: `0` (read-only), `1` (visual hint: `point`, `draw`, `dismiss`, `speak`, `render`), `2` (input mutation). Hooks cannot silently escalate risk tier.
+
+---
+
+## 6. `UiActionContribution` & Declarative Blocks
+
+| Field | Type / Default | Constraints |
+| --- | --- | --- |
+| `id`, `icon` | `str` (`icon = "plugins"`) | Regex `^[a-z0-9][a-z0-9_-]{0,47}$`, `id` unique within plugin |
+| `label` | `str` | Non-empty, max `48` chars |
+| `title` | `str` (defaults to `label`) | Max `80` chars |
+| `icon_path` | `str \| null` | Optional SVG path `d` attribute, max `512` chars, regex `^[MmLlHhVvCcSsQqTtAaZz0-9.,\s+-]+$` |
+| `mode` | `"sidebar" \| "modal"` (`"sidebar"`) | Requires `ui:sidebar` or `ui:modal` respectively |
+| `renderer` | `"declarative" \| "iframe"` (`"declarative"`) | `iframe` requires `entry` |
+| `entry` | `str \| null` | Safe relative POSIX path under `ui/` ending in `.html` or `.htm` |
+| `default_badge` | `str` (`""`) | Max `16` chars |
+
+### Declarative `PluginPanelState` & Block Union
+
+```json
+{
+  "plugin_id": "herlive.task-radar-assistant",
+  "action_id": "radar",
+  "title": "Task Radar",
+  "badge": "2",
+  "updated_at_ms": 1735625000000,
+  "blocks": [
+    {"kind": "status", "label": "Worker", "value": "Online", "tone": "ok"},
+    {"kind": "markdown", "text": "Summary text"},
+    {"kind": "kv", "items": [{"key": "Mode", "value": "structured"}]},
+    {"kind": "list", "title": "Tasks", "items": [{"title": "Audit logs", "subtitle": "Done", "badge": "done"}]},
+    {"kind": "input", "id": "new_task", "label": "Queue task", "action": "add_task", "placeholder": "Title...", "submit_label": "Add"},
+    {"kind": "button", "label": "Clear completed", "action": "clear_completed", "tone": "secondary"}
+  ]
+}
+```
+
+---
+
+## 7. JSON-RPC 2.0 Worker Protocols (Newline-Delimited Over Stdio)
+
+Every message is a single UTF-8 JSON object terminated by `\n`. Workers MUST flush `stdout` after every line and write diagnostic logs only to `stderr`.
+
+### 7.1 Runtime Plugin Worker (`[contributes.runtime]`)
+
+**Host -> Worker requests** (`{"jsonrpc":"2.0","id":N,"method":...,"params":{...}}`):
+
+| Method | Params | Expected Result |
+| --- | --- | --- |
+| `initialize` | `{"protocol_version": 1, "plugin_id": str, "settings": {...}, "permissions": [str]}` | `{"ok": true, ...}` |
+| `tool.execute` | `{"tool": str, "action_id": str, "generation": int, "args": {...}}` | `{"status": "verified"\|"error"\|"not_sent"\|"unknown", "delivery": "delivered"\|"not_sent", "evidence": str, "error_code"?: str}` |
+| `hook.invoke` | `{"hook": str, "payload": {...}}` | For `onBeforeToolCall`: `{"decision": "allow"\|"deny"\|"require_approval", "reason"?: str, "args"?: {...}}`; `onSessionStart`: `{"custom_instructions"?: str}`; `onBeforeCompact`: `{"pinned_facts"?: [str]}`; `onAfterToolCall`: `{"append_evidence"?: str}`; others: `{"ok": true}` |
+| `ui.action` | `{"action_id": str, "event": str, "payload": {...}}` | `PluginPanelState` object (or `{"panel": PluginPanelState}`) or `null` |
+| `shutdown` | `{}` | `{"ok": true}` (flush reply, cancel timers, exit `0`) |
+
+**Worker -> Host notifications & requests** (no `"id"` for notifications; include `"id"` when awaiting a reply):
+
+| Method | Params | Required Permission |
+| --- | --- | --- |
+| `ui.update_panel` | `PluginPanelState` (`action_id`, `title`, `badge`, `blocks`, `updated_at_ms`) | `ui:header_action` + (`ui:sidebar` or `ui:modal`) |
+| `session.external_event` | `{"event_id"?: str, "event_type"?: str, "content": str (<=2000 chars), "wake_policy": "idle_only"\|"next_turn"\|"urgent"}` | `session:inject_event` |
+| `context.read` | `{"scope": "context:meta"\|..., "params"?: {...}}` | Declared `context:*` permission |
+
+### 7.2 Surface Plugin Worker (`[[contributes.surfaces]]`, `RpcSurfaceProvider`)
+
+**Host -> Worker requests**:
+
+| Method | Params | Expected Result |
+| --- | --- | --- |
+| `initialize` | `{"protocol_version": 1, "surface_id": str, "settings": {...}}` | `{"environment": {platform, os_label, modifier_key, form_factor, grounding_hint, os_habits, supports_menu_bar}, "capabilities": {surface, supports_ax, supports_windows, supports_menu_bar, supports_zoom}}` |
+| `observe` | `{"include_frame": bool, "force_frame": bool, "query": str\|null, "max_depth": int\|null, "ax_timeout_ms": int, "wait_ms": int}` | `{"fg_label": str, "cursor_norm": [x, y]\|null, "frame_b64"?: str, "frame_mime"?: str, "frame_width"?: int, "frame_height"?: int, "view": {"window": str, "targets": [str]}}` |
+| `execute` | `{"order": {"op": str, "args": {...}}}` | `{"status": str, "delivery": str, "evidence": str, "await_vision": bool, "error_code"?: str, "executed_at_ms"?: int}` |
+| `shutdown` | `{}` | `{"ok": true}` (flush reply and exit `0`) |
+
+All coordinates (`cursor_norm`, `at`, `rect`) use top-left normalized `0..1000` integers.
+
+---
+
+## 8. `HerLivePluginBridge` (`postMessage` Protocol for Sandboxed `iframe`)
+
+Every message uses `bridge: "HerLivePluginBridge"` over `window.parent.postMessage(...)` and `window.addEventListener("message", ...)`.
+
+### Host -> Iframe Messages
+
+- **Initial handshake**: `{"bridge": "HerLivePluginBridge", "type": "ready", "plugin_id": str, "action_id": str, "theme": {"theme": "light"|"dark", "skin": str, "reducedMotion": bool, "highContrast": bool, "tokens": {"--scene": "...", ...}}}`
+- **Theme sync**: `{"bridge": "HerLivePluginBridge", "type": "theme", "theme": {"theme": "light"|"dark", "skin": str, "reducedMotion": bool, "highContrast": bool, "tokens": {"--scene": "...", ...}}}`
+- **Panel state update**: `{"bridge": "HerLivePluginBridge", "type": "panel", "panel": PluginPanelState}`
+- **Correlated response**: `{"bridge": "HerLivePluginBridge", "type": "response", "id": "<req_id>", "ok": true, "result": ...}` or `{"bridge": "HerLivePluginBridge", "type": "response", "id": "<req_id>", "ok": false, "error": "..."}`
+
+### Iframe -> Host Messages
+
+- **Ready signal**: `{"bridge": "HerLivePluginBridge", "type": "ready"}`
+- **Read context**: `{"bridge": "HerLivePluginBridge", "type": "context.read", "id": "<req_id>", "scope": "context:meta" | "context:transcript" | "context:notes" | "context:history" | "context:screen" | "context:debug_surface", "params"?: {...}}`
+- **Invoke UI action**: `{"bridge": "HerLivePluginBridge", "type": "plugin.invoke", "id": "<req_id>", "event": str, "payload"?: {...}}`
+- **Inject external event**: `{"bridge": "HerLivePluginBridge", "type": "session.inject_event", "id": "<req_id>", "content": str, "event_type"?: str, "wake_policy"?: "idle_only" | "next_turn" | "urgent"}`
+
+---
+
+## 9. `PluginRegistryDocument` (Schema v1 for `HerLive/HerLive-Plugins`)
+
+```json
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-31T00:00:00Z",
+  "registry_url": "https://herlive.github.io/HerLive-Plugins/registry.json",
+  "plugins": [
+    {
+      "id": "herlive.amber-atelier-skin",
+      "name": "Amber Atelier",
+      "version": "1.0.0",
+      "description": "Warm light and dark semantic palette.",
+      "author": "HerLive Team",
+      "trust": "official",
+      "slots": ["skin"],
+      "permissions": ["skin:provide"],
+      "source_url": "https://github.com/HerLive/HerLive-Plugins/tree/main/plugins/amber-atelier-skin",
+      "archive_url": "https://herlive.github.io/HerLive-Plugins/packages/herlive.amber-atelier-skin-1.0.0.zip",
+      "sha256": null,
+      "min_core_protocol": 1,
+      "homepage": "https://herlive.github.io/HerLive-Plugins/#herlive.amber-atelier-skin"
+    }
+  ]
+}
+```

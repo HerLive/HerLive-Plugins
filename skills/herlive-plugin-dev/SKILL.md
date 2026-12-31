@@ -1,0 +1,107 @@
+---
+name: herlive-plugin-dev
+description: Build, verify, smoke-test, and package schema-v1 HerLive plugins (`herlive-plugin.toml`) across skins, remote RPC surfaces, personalization, Talker presets, external tools, HookBus handlers, and declarative/iframe workspace UI panels.
+---
+
+# HerLive Plugin Development Skill (`herlive-plugin-dev`)
+
+Use this skill whenever designing, scaffolding, implementing, testing, or publishing a HerLive plugin (`herlive-plugin.toml`, `schema_version = 1`, ADR-013). Always consult [`references/plugin-contract.md`](references/plugin-contract.md) for exact field regexes, enums, permissions, and wire payloads.
+
+## Step 0: Self-Update Check (Mandatory First Step)
+
+Before authoring or editing a plugin, run the built-in self-updater so your local contract reference and validator scripts match the latest HerLive schema:
+
+```sh
+python3 <skill-dir>/scripts/check_update.py
+```
+
+The script uses a `2.0 s` HTTP timeout, caches `ETag` in `.etag` (`304 Not Modified` fast-path), verifies exact SHA-256 checksums for every file into a staging directory before atomic replacement inside `<skill-dir>` only, rejects path traversal (`..`) and symlinks, and exits `0` silently when offline.
+
+## Step 1: Choose the Right Slot(s)
+
+A single `herlive-plugin.toml` may combine multiple orthogonal slots. Pick the narrowest set of slots and permissions needed:
+
+| Goal | Slot / Manifest Key | Required Permission(s) | Runtime Subprocess? |
+| --- | --- | --- | --- |
+| Custom light/dark workspace palette | `[[contributes.skins]]` | `skin:provide` | No |
+| Remote Linux/SSH, VM, browser, or mobile desktop backend | `[[contributes.surfaces]]` | `surface:provide` | Yes (surface command via `RpcSurfaceProvider`) |
+| Session-init L1 persona / instructions template | `[contributes.personalization]` | `personalization:inject` | No |
+| Zero-code Talker provider preset / dialect | `[[contributes.talker_presets]]` | `provider:register` | No |
+| Static external tools callable by the model | `[[contributes.external_tools]]` | `tool:register` (+ `session:inject_event` for async follow-ups) | Yes (`[contributes.runtime]`) |
+| Lifecycle, tool-gate, or non-blocking observe hooks | `[contributes.hooks]` | `hook:lifecycle`, `hook:tool_gate`, and/or `hook:observe` | Yes (`[contributes.runtime]`) |
+| Header button opening right sidebar or modal | `[[contributes.ui_actions]]` | `ui:header_action` + (`ui:sidebar` or `ui:modal`) | Optional (needed for interactive `ui.action` / live updates) |
+
+## Step 2: Scaffold the Plugin
+
+Generate a compliant starter directory with `scripts/scaffold_plugin.py`:
+
+```sh
+python3 <skill-dir>/scripts/scaffold_plugin.py \
+  --slot tool_pack \
+  --id community.my-plugin \
+  --name "My Plugin" \
+  --author "Your Name" \
+  --out ./my-plugin
+```
+
+Supported `--slot` values: `skin`, `surface`, `personalization`, `tool_pack`, `ui`, `hook`.
+
+## Step 3: Manifest Authoring Rules (`herlive-plugin.toml`)
+
+1. **Strict Schema v1**: Always set `schema_version = 1` and `min_core_protocol = 1`. Unknown keys are rejected (`extra = "forbid"`).
+2. **ASCII Wire Identifiers**: `id` must match `^[a-z0-9][a-z0-9._-]{0,63}$`. Option/skin/surface/action IDs match `^[a-z0-9][a-z0-9_-]{0,47}$`. Settings field keys match `^[a-zA-Z][a-zA-Z0-9_]{0,47}$`. External tool names match `^[a-z][a-z0-9_]{0,63}$` and must not collide with any of the 27 reserved built-in tool names.
+3. **Least-Privilege Permissions**: Declare only permissions your plugin actually uses (out of the 19 exact permission strings in `references/plugin-contract.md`). Missing permissions fail validation immediately; extra permissions increase user review friction during install.
+4. **Secret Isolation**: Declare API keys or tokens as `type = "secret"` under `[[settings.fields]]` with no `default`. HerLive routes secrets exclusively to `0600 credentials.yaml`, masks them in UI catalogs, excludes them from `{key}` personalization templates, and registers them with `.herlive` export redaction.
+5. **Safe Paths & CSS Tokens**: All `cwd` and `entry` paths must be safe relative POSIX paths (no leading `/`, no `..`, no symlinks). `entry` for iframe UI actions must live under `ui/` and end in `.html` or `.htm`. Skins may override ONLY the 23 semantic tokens in `ALLOWED_SKIN_CSS_VARS` and never touch motion, layout, or pointer optics files.
+6. **KV-Cache Discipline**: L1 contributions (`custom_instructions`, `external_tools`) lock once before the first `observe` and stay byte-identical for the entire run. Never mutate tool catalogs mid-session; push asynchronous updates via append-only `session.external_event` (`<= 2,000` chars).
+
+## Step 4: `HookBus` & `HostContextAPI` Boundaries
+
+### Real-Time `HookBus` Latency Classes
+
+- **Sync-Epoch (`hook:lifecycle`, default `500 ms`, max `2,000 ms`)**: `onSessionStart`, `onBeforeCompact`, `onAfterCompact`, `onSessionEnd`. Only `onSessionStart` shapes L1 init; compaction hooks may archive evicted context or supply bounded `pinned_facts` while Core keeps sole ownership of cut points and `prefix_epoch`.
+- **Execution Gate (`hook:tool_gate`, default `80 ms`, max `500 ms`)**: `onBeforeToolCall`, `onAfterToolCall`. Decisions follow **Deny-Overrides** across plugins (`allow | deny | require_approval`). Hooks may never escalate a tool across risk tiers (read-only `0` -> visual hint `1` -> input mutation `2`).
+- **Async Fire-and-Forget (`hook:observe`)**: `onTranscriptUpdate`, `onTurnBoundary`, `onViewChanged`, `onObservation`, `onAssistantResponse`, `onPointerActivity`, `onSubagentEvent`. Strictly non-blocking off the 20 ms Core hot path.
+
+### `HostContextAPI` Read Tiers & Five Sovereign Core Redlines
+
+Plugins read only from Server's read-only mirrors (`SessionMirror`, read-only `sessions.db` views, pull-only `FramePool` handles) gated by `context:meta`, `context:transcript`, `context:notes`, `context:history`, `context:screen`, and developer-only `context:debug_surface`. Never query Core directly, never capture real desktop pixels outside a declared surface plugin (and never in tests), and respect all five sovereign redlines:
+
+1. Never mutate or reorder `messages[]` or `l2_frozen`.
+2. Never interfere with VAD, EoT, barge-in, or `Freshness` invalidation.
+3. Never synthesize OS input or forge `desktop_result` outside Core's `Operator`.
+4. Never exceed hard caps (`2,000` chars for `custom_instructions` and `ExternalEvent`, `64` external tools).
+5. Never mutate `sessions.db` directly or bypass `.herlive` redaction.
+
+## Step 5: Declarative & Sandboxed `iframe` Workspace UI
+
+Every `[[contributes.ui_actions]]` adds a top-right header action button opening either a right `sidebar` drawer or a `modal` dialog:
+
+- **Declarative Renderer (`renderer = "declarative"`)**: Zero HTML/JS required. Your runtime worker handles `ui.action` requests and pushes `ui.update_panel` notifications containing `PluginPanelState` blocks (`markdown`, `status`, `kv`, `list`, `button`, `input`) rendered with HerLive's native glass tokens.
+- **Sandboxed `iframe` Renderer (`renderer = "iframe"`, `entry = "ui/index.html"`)**: Served under strict CSP with zero external script CDNs. Communicate with the workspace exclusively through `HerLivePluginBridge` (`window.parent.postMessage` with `bridge: "HerLivePluginBridge"`):
+  - Send `{bridge: "HerLivePluginBridge", type: "ready"}` on load and listen for host `ready` / `theme` (`theme.tokens`) and `panel` updates.
+  - Send correlated RPC messages (`{bridge: "HerLivePluginBridge", type: "context.read" | "plugin.invoke" | "session.inject_event", id, ...}`) and resolve replies from `{bridge: "HerLivePluginBridge", type: "response", id, ok, result | error}`.
+
+## Step 6: Verify, Smoke-Test & Publish
+
+Run the validator against your plugin directory before testing inside HerLive or opening a registry PR:
+
+```sh
+python3 <skill-dir>/scripts/verify_plugin.py ./my-plugin --smoke-test
+```
+
+Generate a ready-to-PR snippet for `HerLive/HerLive-Plugins` (`community/registry.json`):
+
+```sh
+python3 <skill-dir>/scripts/verify_plugin.py ./my-plugin \
+  --emit-registry-entry \
+  --source-url https://github.com/your-org/herlive-my-plugin
+```
+
+To test locally in HerLive, copy or install the validated directory into `<DataDir>/plugins/<id>/` (e.g., `~/.herlive-dev/data/plugins/<id>/` during `./scripts/dev.sh`), reload plugins in **Settings -> Plugins**, review permissions, and enable the plugin.
+
+## Copyable One-Line User Prompt
+
+```text
+Use the herlive-plugin-dev skill: run scripts/check_update.py first, scaffold a HerLive schema-v1 plugin for <describe your goal>, implement minimal permissions and clean JSON-RPC/UI handlers following references/plugin-contract.md, and verify everything passes scripts/verify_plugin.py --smoke-test.
+```

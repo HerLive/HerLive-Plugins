@@ -1,0 +1,1020 @@
+#!/usr/bin/env python3
+"""Strict manifest validator, JSON-RPC smoke tester & registry entry emitter (stdlib only).
+
+Automatically cross-checks with `contracts.plugins.PluginManifest` when run inside a HerLive
+Python environment, while enforcing the full schema-v1 ruleset in pure Python stdlib standalone.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import select
+import subprocess
+import sys
+import time
+import tomllib
+from pathlib import Path, PurePosixPath
+from typing import Any
+
+try:
+    from contracts.plugins import PluginManifest as _PydanticPluginManifest
+except ImportError:
+    _PydanticPluginManifest = None
+
+PLUGIN_ID_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
+SLOT_OPTION_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,47}$")
+FIELD_KEY_RE = re.compile(r"^[a-zA-Z][a-zA-Z0-9_]{0,47}$")
+TOOL_NAME_RE = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
+UNSAFE_CSS_RE = re.compile(r"[;{}<>@\\]|url\s*\(|expression\s*\(|javascript:", re.IGNORECASE)
+SVG_PATH_RE = re.compile(r"^[MmLlHhVvCcSsQqTtAaZz0-9.,\s+-]+$")
+SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
+
+ALLOWED_PERMISSIONS: frozenset[str] = frozenset(
+    {
+        "context:meta",
+        "context:transcript",
+        "context:notes",
+        "context:history",
+        "context:screen",
+        "context:debug_surface",
+        "surface:provide",
+        "provider:register",
+        "skin:provide",
+        "personalization:inject",
+        "tool:register",
+        "session:inject_event",
+        "hook:lifecycle",
+        "hook:tool_gate",
+        "hook:observe",
+        "ui:header_action",
+        "ui:sidebar",
+        "ui:modal",
+        "network:outbound",
+    }
+)
+
+ALLOWED_SKIN_CSS_VARS: frozenset[str] = frozenset(
+    {
+        "--scene",
+        "--stage-base",
+        "--stage-warm",
+        "--stage-cool",
+        "--ink",
+        "--secondary",
+        "--call-fill",
+        "--call-ink",
+        "--hangup-ink",
+        "--hangup-fill",
+        "--focus-shade",
+        "--control-hover",
+        "--control-pressed",
+        "--surface-inset",
+        "--settings-surface",
+        "--settings-nav",
+        "--settings-divider",
+        "--surface",
+        "--line",
+        "--faint",
+        "--liquid-tint",
+        "--liquid-solid",
+        "--edge-outer",
+    }
+)
+
+RESERVED_BUILTIN_TOOLS: frozenset[str] = frozenset(
+    {
+        "inspect",
+        "zoom",
+        "lookback",
+        "watch",
+        "note",
+        "mark",
+        "point",
+        "draw",
+        "dismiss",
+        "click",
+        "type",
+        "press",
+        "scroll",
+        "drag",
+        "open_app",
+        "switch_window",
+        "set_window_frame",
+        "invoke_menu",
+        "speak",
+        "render",
+        "silence",
+        "timer",
+        "wait",
+        "finish",
+        "move",
+        "focus",
+        "find_apps",
+    }
+)
+
+ALLOWED_MOUNT_SECTIONS = frozenset(
+    {"general", "appearance", "pointer", "desktop", "models", "plugins"}
+)
+ALLOWED_FIELD_TYPES = frozenset(
+    {"boolean", "enum", "string", "number", "slider", "secret", "color", "path"}
+)
+ALLOWED_PROTOCOLS = frozenset({"openai_chat", "openai_responses", "anthropic", "google_genai"})
+ALLOWED_FOCUS_IMPACTS = frozenset({"unaffected", "takeover", "mutation"})
+ALLOWED_FRESHNESS = frozenset(
+    {"current_only", "current_or_extended", "read_only_same_turn", "always"}
+)
+ALLOWED_VISUAL_FRESHNESS = frozenset({"always", "current_or_minor"})
+ALLOWED_LIFECYCLE_HOOKS = frozenset(
+    {"onSessionStart", "onBeforeCompact", "onAfterCompact", "onSessionEnd"}
+)
+ALLOWED_TOOL_GATE_HOOKS = frozenset({"onBeforeToolCall", "onAfterToolCall"})
+ALLOWED_OBSERVE_HOOKS = frozenset(
+    {
+        "onTranscriptUpdate",
+        "onTurnBoundary",
+        "onViewChanged",
+        "onObservation",
+        "onAssistantResponse",
+        "onPointerActivity",
+        "onSubagentEvent",
+    }
+)
+
+
+def _check_extra_keys(
+    table: dict[str, Any], allowed: frozenset[str], label: str, errors: list[str]
+) -> None:
+    extra = sorted(set(table.keys()) - allowed)
+    if extra:
+        errors.append(f"{label} contains unknown field(s): {', '.join(extra)}")
+
+
+def _check_safe_rel_path(
+    plugin_root: Path, raw_path: Any, *, label: str, errors: list[str]
+) -> Path | None:
+    if raw_path is None:
+        return None
+    if not isinstance(raw_path, str) or not raw_path.strip():
+        errors.append(f"{label} must be a non-empty relative path string")
+        return None
+    clean = raw_path.strip()
+    rel = PurePosixPath(clean)
+    if rel.is_absolute() or ".." in rel.parts or "\\" in clean:
+        errors.append(f"{label} must be a safe relative path: {raw_path!r}")
+        return None
+    root = plugin_root.resolve()
+    cursor = root
+    for part in rel.parts:
+        cursor = cursor / part
+        if cursor.is_symlink():
+            errors.append(f"{label} must not traverse or point to a symlink: {raw_path!r}")
+            return None
+    resolved = cursor.resolve()
+    try:
+        resolved.relative_to(root)
+    except ValueError:
+        errors.append(f"{label} escapes plugin root: {raw_path!r}")
+        return None
+    return cursor
+
+
+def _validate_settings(settings: Any, errors: list[str]) -> None:
+    if not isinstance(settings, dict):
+        errors.append("[settings] must be a table")
+        return
+    _check_extra_keys(settings, frozenset({"mount_section", "fields"}), "[settings]", errors)
+    mount = settings.get("mount_section", "plugins")
+    if mount not in ALLOWED_MOUNT_SECTIONS:
+        errors.append(f"[settings].mount_section invalid: {mount!r}")
+    fields = settings.get("fields", [])
+    if not isinstance(fields, list):
+        errors.append("[settings].fields must be a list of tables")
+        return
+    seen_keys: set[str] = set()
+    for idx, field in enumerate(fields):
+        label = f"settings.fields[{idx}]"
+        if not isinstance(field, dict):
+            errors.append(f"{label} must be a table")
+            continue
+        _check_extra_keys(
+            field,
+            frozenset(
+                {
+                    "key",
+                    "type",
+                    "label",
+                    "description",
+                    "default",
+                    "options",
+                    "min",
+                    "max",
+                    "step",
+                    "placeholder",
+                }
+            ),
+            label,
+            errors,
+        )
+        key = str(field.get("key") or "").strip()
+        if not FIELD_KEY_RE.match(key):
+            errors.append(f"{label}.key must be an ASCII identifier: {key!r}")
+        elif key in seen_keys:
+            errors.append(f"Duplicate settings field key: {key!r}")
+        else:
+            seen_keys.add(key)
+
+        ftype = field.get("type")
+        if ftype not in ALLOWED_FIELD_TYPES:
+            errors.append(f"{label}.type invalid: {ftype!r}")
+            continue
+        flabel = str(field.get("label") or "").strip()
+        if not flabel:
+            errors.append(f"{label}.label must not be empty")
+
+        default = field.get("default")
+        if ftype == "enum":
+            opts = field.get("options")
+            if not isinstance(opts, list) or not opts:
+                errors.append(f"{label} enum field requires non-empty options")
+                continue
+            opt_ids: list[str] = []
+            for opt_i, opt in enumerate(opts):
+                if not isinstance(opt, dict):
+                    errors.append(f"{label}.options[{opt_i}] must be a table")
+                    continue
+                _check_extra_keys(
+                    opt, frozenset({"id", "label"}), f"{label}.options[{opt_i}]", errors
+                )
+                oid = str(opt.get("id") or "").strip()
+                if not SLOT_OPTION_ID_RE.match(oid):
+                    errors.append(f"{label}.options[{opt_i}].id invalid ASCII slug: {oid!r}")
+                if not str(opt.get("label") or "").strip():
+                    errors.append(f"{label}.options[{opt_i}].label must not be empty")
+                opt_ids.append(oid)
+            if len(set(opt_ids)) != len(opt_ids):
+                errors.append(f"{label} has duplicate enum option IDs")
+            if default is not None and (not isinstance(default, str) or default not in opt_ids):
+                errors.append(f"{label}.default must match an enum option id")
+        elif ftype == "boolean":
+            if default is not None and not isinstance(default, bool):
+                errors.append(f"{label}.default must be a boolean")
+        elif ftype in ("number", "slider"):
+            fmin, fmax = field.get("min"), field.get("max")
+            if fmin is not None and fmax is not None and fmin > fmax:
+                errors.append(f"{label}.min must be <= max")
+            if default is not None and (
+                isinstance(default, bool) or not isinstance(default, (int, float))
+            ):
+                errors.append(f"{label}.default must be numeric")
+        elif ftype == "secret":
+            if default is not None:
+                errors.append(f"{label} secret field must not embed a hardcoded default")
+        elif default is not None and not isinstance(default, str):
+            errors.append(f"{label}.default must be a string")
+
+
+def _validate_css_table(tokens: Any, label: str, errors: list[str]) -> None:
+    if not isinstance(tokens, dict):
+        errors.append(f"{label} must be a table of CSS variables")
+        return
+    for raw_key, raw_val in tokens.items():
+        key = str(raw_key).strip()
+        if key not in ALLOWED_SKIN_CSS_VARS:
+            errors.append(f"{label} uses unsupported CSS token: {key!r}")
+            continue
+        val = str(raw_val).strip()
+        if not val or len(val) > 128 or UNSAFE_CSS_RE.search(val):
+            errors.append(f"{label}[{key!r}] has unsafe or invalid CSS value: {raw_val!r}")
+
+
+def _validate_command(
+    plugin_root: Path, command: Any, cwd_path: Path, label: str, errors: list[str]
+) -> None:
+    if not isinstance(command, list) or not [str(a) for a in command if str(a).strip()]:
+        errors.append(f"{label}.command must be a non-empty argv list")
+        return
+    if len(command) >= 2 and Path(str(command[0])).name in ("python", "python3", "node", "sh"):
+        script_arg = str(command[1]).strip()
+        if script_arg and not script_arg.startswith("-"):
+            rel_base = cwd_path.relative_to(plugin_root.resolve()).as_posix()
+            script_rel = (
+                str(PurePosixPath(rel_base) / script_arg)
+                if cwd_path != plugin_root.resolve()
+                else script_arg
+            )
+            checked = _check_safe_rel_path(
+                plugin_root,
+                script_rel,
+                label=f"{label}.command[1]",
+                errors=errors,
+            )
+            if checked is not None and not checked.is_file():
+                errors.append(f"{label} script does not exist: {script_arg!r}")
+
+
+def validate_plugin(plugin_dir: Path) -> tuple[dict[str, Any] | None, list[str]]:
+    """Validate `<plugin_dir>/herlive-plugin.toml` and referenced files.
+
+    Returns `(parsed_manifest, errors)`. An empty `errors` list means fully valid.
+    """
+    errors: list[str] = []
+    root = plugin_dir.resolve()
+    if not root.is_dir():
+        return None, [f"Plugin directory not found: {plugin_dir}"]
+
+    manifest_path = root / "herlive-plugin.toml"
+    if manifest_path.is_symlink():
+        return None, ["herlive-plugin.toml must not be a symlink"]
+    if not manifest_path.is_file():
+        return None, [f"Missing manifest: {manifest_path}"]
+
+    try:
+        data = tomllib.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, tomllib.TOMLDecodeError) as exc:
+        return None, [f"Failed to parse TOML: {exc}"]
+
+    if not isinstance(data, dict):
+        return None, ["Manifest root must be a TOML table"]
+
+    _check_extra_keys(
+        data,
+        frozenset(
+            {
+                "schema_version",
+                "id",
+                "name",
+                "version",
+                "description",
+                "author",
+                "min_core_protocol",
+                "permissions",
+                "settings",
+                "contributes",
+            }
+        ),
+        "manifest",
+        errors,
+    )
+
+    if data.get("schema_version") != 1:
+        errors.append(f"schema_version must be 1, got {data.get('schema_version')!r}")
+
+    plugin_id = str(data.get("id") or "").strip()
+    if not PLUGIN_ID_RE.match(plugin_id):
+        errors.append(f"id must match {PLUGIN_ID_RE.pattern}: {plugin_id!r}")
+
+    for meta_key in ("name", "version"):
+        val = str(data.get(meta_key) or "").strip()
+        if not val or len(val) > 96:
+            errors.append(f"{meta_key} must be 1..96 non-whitespace chars")
+
+    min_proto = data.get("min_core_protocol", 1)
+    if isinstance(min_proto, bool) or not isinstance(min_proto, int) or min_proto < 1:
+        errors.append(f"min_core_protocol must be an integer >= 1: {min_proto!r}")
+
+    raw_perms = data.get("permissions", [])
+    if not isinstance(raw_perms, list):
+        errors.append("permissions must be a list of strings")
+        perms: set[str] = set()
+    else:
+        perms = set()
+        for perm in raw_perms:
+            if not isinstance(perm, str) or perm not in ALLOWED_PERMISSIONS:
+                errors.append(f"Unknown permission: {perm!r}")
+            else:
+                perms.add(perm)
+
+    if "settings" in data:
+        _validate_settings(data["settings"], errors)
+
+    contributes = data.get("contributes", {})
+    if not isinstance(contributes, dict):
+        errors.append("[contributes] must be a table")
+        return data, errors
+
+    _check_extra_keys(
+        contributes,
+        frozenset(
+            {
+                "skins",
+                "surfaces",
+                "personalization",
+                "talker_presets",
+                "external_tools",
+                "hooks",
+                "ui_actions",
+                "runtime",
+            }
+        ),
+        "[contributes]",
+        errors,
+    )
+
+    runtime = contributes.get("runtime")
+    has_runtime = runtime is not None
+    if runtime is not None:
+        if not isinstance(runtime, dict):
+            errors.append("[contributes.runtime] must be a table")
+        else:
+            _check_extra_keys(
+                runtime,
+                frozenset({"command", "cwd", "timeout_ms"}),
+                "[contributes.runtime]",
+                errors,
+            )
+            rt_cwd = root
+            if runtime.get("cwd") is not None:
+                checked_cwd = _check_safe_rel_path(
+                    root, runtime.get("cwd"), label="contributes.runtime.cwd", errors=errors
+                )
+                if checked_cwd is not None:
+                    if not checked_cwd.is_dir():
+                        errors.append(f"contributes.runtime.cwd does not exist: {runtime['cwd']!r}")
+                    else:
+                        rt_cwd = checked_cwd
+            _validate_command(root, runtime.get("command"), rt_cwd, "contributes.runtime", errors)
+            rt_timeout = runtime.get("timeout_ms", 10_000)
+            if (
+                isinstance(rt_timeout, bool)
+                or not isinstance(rt_timeout, int)
+                or not (1_000 <= rt_timeout <= 60_000)
+            ):
+                errors.append("contributes.runtime.timeout_ms must be 1000..60000")
+
+    skins = contributes.get("skins", [])
+    if skins:
+        if "skin:provide" not in perms:
+            errors.append("contributes.skins requires permission 'skin:provide'")
+        for idx, skin in enumerate(skins):
+            label = f"contributes.skins[{idx}]"
+            if not isinstance(skin, dict):
+                errors.append(f"{label} must be a table")
+                continue
+            _check_extra_keys(skin, frozenset({"id", "label", "light", "dark"}), label, errors)
+            if not SLOT_OPTION_ID_RE.match(str(skin.get("id") or "").strip()):
+                errors.append(f"{label}.id must be an ASCII slug")
+            if not str(skin.get("label") or "").strip():
+                errors.append(f"{label}.label must not be empty")
+            light = skin.get("light", {})
+            dark = skin.get("dark", {})
+            if light:
+                _validate_css_table(light, f"{label}.light", errors)
+            if dark:
+                _validate_css_table(dark, f"{label}.dark", errors)
+            if not light and not dark:
+                errors.append(f"{label} must define light or dark CSS tokens")
+
+    surfaces = contributes.get("surfaces", [])
+    if surfaces:
+        if "surface:provide" not in perms:
+            errors.append("contributes.surfaces requires permission 'surface:provide'")
+        for idx, surf in enumerate(surfaces):
+            label = f"contributes.surfaces[{idx}]"
+            if not isinstance(surf, dict):
+                errors.append(f"{label} must be a table")
+                continue
+            _check_extra_keys(
+                surf, frozenset({"id", "label", "command", "cwd", "timeout_ms"}), label, errors
+            )
+            if not SLOT_OPTION_ID_RE.match(str(surf.get("id") or "").strip()):
+                errors.append(f"{label}.id must be an ASCII slug")
+            if not str(surf.get("label") or "").strip():
+                errors.append(f"{label}.label must not be empty")
+            s_cwd = root
+            if surf.get("cwd") is not None:
+                checked = _check_safe_rel_path(
+                    root, surf.get("cwd"), label=f"{label}.cwd", errors=errors
+                )
+                if checked is not None:
+                    if not checked.is_dir():
+                        errors.append(f"{label}.cwd does not exist: {surf['cwd']!r}")
+                    else:
+                        s_cwd = checked
+            _validate_command(root, surf.get("command"), s_cwd, label, errors)
+            s_timeout = surf.get("timeout_ms", 10_000)
+            if (
+                isinstance(s_timeout, bool)
+                or not isinstance(s_timeout, int)
+                or not (1_000 <= s_timeout <= 60_000)
+            ):
+                errors.append(f"{label}.timeout_ms must be 1000..60000")
+
+    personalization = contributes.get("personalization")
+    if personalization is not None:
+        if "personalization:inject" not in perms:
+            errors.append(
+                "contributes.personalization requires permission 'personalization:inject'"
+            )
+        if not isinstance(personalization, dict):
+            errors.append("[contributes.personalization] must be a table")
+        else:
+            _check_extra_keys(
+                personalization, frozenset({"template"}), "[contributes.personalization]", errors
+            )
+            tmpl = str(personalization.get("template") or "").strip()
+            if not tmpl or len(tmpl) > 2_000:
+                errors.append("contributes.personalization.template must be 1..2000 chars")
+
+    presets = contributes.get("talker_presets", [])
+    if presets:
+        if "provider:register" not in perms:
+            errors.append("contributes.talker_presets requires permission 'provider:register'")
+        for idx, preset in enumerate(presets):
+            label = f"contributes.talker_presets[{idx}]"
+            if not isinstance(preset, dict):
+                errors.append(f"{label} must be a table")
+                continue
+            _check_extra_keys(
+                preset,
+                frozenset(
+                    {
+                        "id",
+                        "label",
+                        "protocol",
+                        "base_url",
+                        "default_model",
+                        "default_context_window",
+                        "requires_api_key",
+                        "compat",
+                    }
+                ),
+                label,
+                errors,
+            )
+            if not SLOT_OPTION_ID_RE.match(str(preset.get("id") or "").strip()):
+                errors.append(f"{label}.id must be an ASCII slug")
+            if preset.get("protocol") not in ALLOWED_PROTOCOLS:
+                errors.append(f"{label}.protocol invalid: {preset.get('protocol')!r}")
+
+    ext_tools = contributes.get("external_tools", [])
+    if ext_tools:
+        if "tool:register" not in perms:
+            errors.append("contributes.external_tools requires permission 'tool:register'")
+        if not has_runtime:
+            errors.append("contributes.external_tools requires [contributes.runtime]")
+        if len(ext_tools) > 64:
+            errors.append("Plugin declares more than 64 external_tools")
+        seen_tools: set[str] = set()
+        for idx, tool in enumerate(ext_tools):
+            label = f"contributes.external_tools[{idx}]"
+            if not isinstance(tool, dict):
+                errors.append(f"{label} must be a table")
+                continue
+            _check_extra_keys(
+                tool,
+                frozenset(
+                    {
+                        "name",
+                        "description",
+                        "parameters",
+                        "is_read_only",
+                        "focus_impact",
+                        "freshness_policy",
+                        "visual_freshness_policy",
+                        "counts_toward_budget",
+                        "parks_pointer",
+                        "timeout_ms",
+                    }
+                ),
+                label,
+                errors,
+            )
+            tname = str(tool.get("name") or "").strip()
+            if not TOOL_NAME_RE.match(tname):
+                errors.append(f"{label}.name must be ASCII snake_case: {tname!r}")
+            elif tname in RESERVED_BUILTIN_TOOLS:
+                errors.append(f"{label}.name collides with built-in tool: {tname!r}")
+            elif tname in seen_tools:
+                errors.append(f"Duplicate external tool name: {tname!r}")
+            else:
+                seen_tools.add(tname)
+            tdesc = str(tool.get("description") or "").strip()
+            if not tdesc or len(tdesc) > 600:
+                errors.append(f"{label}.description must be 1..600 chars")
+            if tool.get("focus_impact", "unaffected") not in ALLOWED_FOCUS_IMPACTS:
+                errors.append(f"{label}.focus_impact invalid")
+            if tool.get("freshness_policy", "current_only") not in ALLOWED_FRESHNESS:
+                errors.append(f"{label}.freshness_policy invalid")
+            if tool.get("visual_freshness_policy", "always") not in ALLOWED_VISUAL_FRESHNESS:
+                errors.append(f"{label}.visual_freshness_policy invalid")
+            t_params = tool.get("parameters")
+            if t_params is not None:
+                if not isinstance(t_params, dict) or t_params.get("type") != "object":
+                    errors.append(f"{label}.parameters must be a JSON Schema object")
+
+    hooks = contributes.get("hooks")
+    if hooks is not None:
+        if not isinstance(hooks, dict):
+            errors.append("[contributes.hooks] must be a table")
+        else:
+            _check_extra_keys(
+                hooks,
+                frozenset(
+                    {"lifecycle", "tool_gate", "observe", "sync_timeout_ms", "gate_timeout_ms"}
+                ),
+                "[contributes.hooks]",
+                errors,
+            )
+            lifecycle = hooks.get("lifecycle", [])
+            tool_gate = hooks.get("tool_gate", [])
+            observe = hooks.get("observe", [])
+            if (lifecycle or tool_gate or observe) and not has_runtime:
+                errors.append("contributes.hooks requires [contributes.runtime]")
+            if lifecycle:
+                if "hook:lifecycle" not in perms:
+                    errors.append("contributes.hooks.lifecycle requires 'hook:lifecycle'")
+                for item in lifecycle:
+                    if item not in ALLOWED_LIFECYCLE_HOOKS:
+                        errors.append(f"Unknown lifecycle hook: {item!r}")
+            if tool_gate:
+                if "hook:tool_gate" not in perms:
+                    errors.append("contributes.hooks.tool_gate requires 'hook:tool_gate'")
+                for item in tool_gate:
+                    if item not in ALLOWED_TOOL_GATE_HOOKS:
+                        errors.append(f"Unknown tool_gate hook: {item!r}")
+            if observe:
+                if "hook:observe" not in perms:
+                    errors.append("contributes.hooks.observe requires 'hook:observe'")
+                for item in observe:
+                    if item not in ALLOWED_OBSERVE_HOOKS:
+                        errors.append(f"Unknown observe hook: {item!r}")
+            sync_ms = hooks.get("sync_timeout_ms", 500)
+            gate_ms = hooks.get("gate_timeout_ms", 80)
+            if (
+                isinstance(sync_ms, bool)
+                or not isinstance(sync_ms, int)
+                or not (20 <= sync_ms <= 2_000)
+            ):
+                errors.append("contributes.hooks.sync_timeout_ms must be 20..2000")
+            if (
+                isinstance(gate_ms, bool)
+                or not isinstance(gate_ms, int)
+                or not (10 <= gate_ms <= 500)
+            ):
+                errors.append("contributes.hooks.gate_timeout_ms must be 10..500")
+
+    ui_actions = contributes.get("ui_actions", [])
+    if ui_actions:
+        if "ui:header_action" not in perms:
+            errors.append("contributes.ui_actions requires permission 'ui:header_action'")
+        seen_ui: set[str] = set()
+        for idx, action in enumerate(ui_actions):
+            label = f"contributes.ui_actions[{idx}]"
+            if not isinstance(action, dict):
+                errors.append(f"{label} must be a table")
+                continue
+            _check_extra_keys(
+                action,
+                frozenset(
+                    {
+                        "id",
+                        "label",
+                        "title",
+                        "icon",
+                        "icon_path",
+                        "mode",
+                        "renderer",
+                        "entry",
+                        "default_badge",
+                    }
+                ),
+                label,
+                errors,
+            )
+            aid = str(action.get("id") or "").strip()
+            if not SLOT_OPTION_ID_RE.match(aid):
+                errors.append(f"{label}.id must be an ASCII slug: {aid!r}")
+            elif aid in seen_ui:
+                errors.append(f"Duplicate ui_action id: {aid!r}")
+            else:
+                seen_ui.add(aid)
+            if not str(action.get("label") or "").strip():
+                errors.append(f"{label}.label must not be empty")
+            icon_path = action.get("icon_path")
+            if icon_path is not None:
+                clean_svg = str(icon_path).strip()
+                if len(clean_svg) > 512 or not SVG_PATH_RE.match(clean_svg):
+                    errors.append(f"{label}.icon_path contains unsafe SVG path syntax")
+            mode = action.get("mode", "sidebar")
+            if mode == "sidebar" and "ui:sidebar" not in perms:
+                errors.append(f"{label} sidebar mode requires permission 'ui:sidebar'")
+            elif mode == "modal" and "ui:modal" not in perms:
+                errors.append(f"{label} modal mode requires permission 'ui:modal'")
+            elif mode not in ("sidebar", "modal"):
+                errors.append(f"{label}.mode must be 'sidebar' or 'modal'")
+            renderer = action.get("renderer", "declarative")
+            if renderer not in ("declarative", "iframe"):
+                errors.append(f"{label}.renderer must be 'declarative' or 'iframe'")
+            entry = action.get("entry")
+            if renderer == "iframe":
+                if not entry:
+                    errors.append(f"{label} renderer='iframe' requires 'entry'")
+                else:
+                    checked = _check_safe_rel_path(
+                        root, entry, label=f"{label}.entry", errors=errors
+                    )
+                    rel_parts = PurePosixPath(str(entry).strip()).parts
+                    if (
+                        not rel_parts
+                        or rel_parts[0] != "ui"
+                        or not str(entry).strip().lower().endswith((".html", ".htm"))
+                    ):
+                        errors.append(f"{label}.entry must be a relative HTML path under 'ui/'")
+                    elif checked is not None and not checked.is_file():
+                        errors.append(f"{label}.entry file not found: {entry!r}")
+
+    if _PydanticPluginManifest is not None and not errors:
+        try:
+            _PydanticPluginManifest.model_validate(data)
+        except Exception as exc:
+            errors.append(f"Pydantic PluginManifest validation failed: {exc}")
+
+    return data, errors
+
+
+def _read_json_line(
+    proc: subprocess.Popen[bytes], read_buf: bytearray, *, timeout_s: float
+) -> dict[str, Any]:
+    assert proc.stdout is not None
+    fd = proc.stdout.fileno()
+    deadline = time.monotonic() + timeout_s
+    while True:
+        nl_idx = read_buf.find(b"\n")
+        if nl_idx != -1:
+            raw = bytes(read_buf[: nl_idx + 1])
+            del read_buf[: nl_idx + 1]
+            msg = json.loads(raw.decode("utf-8"))
+            if not isinstance(msg, dict):
+                raise RuntimeError(f"Worker emitted non-object JSON line: {msg!r}")
+            return msg
+
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise TimeoutError("Timed out waiting for JSON-RPC response line")
+        ready, _, _ = select.select([fd], [], [], remaining)
+        if not ready:
+            raise TimeoutError("Timed out waiting for JSON-RPC response line")
+        chunk = os.read(fd, 65_536)
+        if not chunk:
+            stderr_tail = ""
+            if proc.stderr is not None:
+                stderr_tail = proc.stderr.read(512).decode("utf-8", errors="replace").strip()
+            raise RuntimeError(f"Worker closed stdout unexpectedly ({stderr_tail or 'EOF'})")
+        read_buf.extend(chunk)
+
+
+def _rpc_roundtrip(
+    proc: subprocess.Popen[bytes],
+    read_buf: bytearray,
+    req_id: int,
+    method: str,
+    params: dict[str, Any],
+    timeout_s: float,
+) -> dict[str, Any]:
+    assert proc.stdin is not None
+    wire = (
+        json.dumps(
+            {"jsonrpc": "2.0", "id": req_id, "method": method, "params": params},
+            ensure_ascii=False,
+            separators=(",", ":"),
+        )
+        + "\n"
+    )
+    proc.stdin.write(wire.encode("utf-8"))
+    proc.stdin.flush()
+    deadline = time.monotonic() + timeout_s
+    while True:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise TimeoutError(f"Timed out waiting for reply to {method!r}")
+        msg = _read_json_line(proc, read_buf, timeout_s=remaining)
+        # Skip async worker->host notifications emitted during startup/operation.
+        if "id" not in msg:
+            continue
+        if msg.get("id") != req_id:
+            continue
+        if msg.get("error") is not None:
+            raise RuntimeError(f"Worker returned RPC error for {method!r}: {msg['error']}")
+        result = msg.get("result")
+        if not isinstance(result, dict):
+            raise RuntimeError(f"Worker returned non-object result for {method!r}: {result!r}")
+        return result
+
+
+def _spawn_and_smoke_test(
+    plugin_root: Path,
+    *,
+    command: list[str],
+    cwd_rel: str | None,
+    init_params: dict[str, Any],
+    timeout_s: float,
+) -> None:
+    argv = list(command)
+    if argv and argv[0] in ("python", "python3"):
+        argv[0] = sys.executable
+    cwd = (plugin_root / cwd_rel).resolve() if cwd_rel else plugin_root.resolve()
+    # Unbuffered stdout prevents Python's BufferedReader from hiding lines from select().
+    proc = subprocess.Popen(
+        argv,
+        cwd=str(cwd),
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        bufsize=0,
+    )
+    read_buf = bytearray()
+    try:
+        _rpc_roundtrip(proc, read_buf, 1, "initialize", init_params, timeout_s=timeout_s)
+        _rpc_roundtrip(proc, read_buf, 2, "shutdown", {}, timeout_s=timeout_s)
+        if proc.stdin is not None:
+            proc.stdin.close()
+        proc.wait(timeout=timeout_s)
+        if proc.returncode != 0:
+            raise RuntimeError(
+                f"Worker exited with non-zero status {proc.returncode} after shutdown"
+            )
+    finally:
+        if proc.poll() is None:
+            proc.terminate()
+            try:
+                proc.wait(timeout=1.5)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait(timeout=1.5)
+        for stream in (proc.stdin, proc.stdout, proc.stderr):
+            if stream is not None and not stream.closed:
+                stream.close()
+
+
+def smoke_test_plugin(
+    plugin_dir: Path, manifest: dict[str, Any], *, timeout_s: float = 5.0
+) -> list[str]:
+    """Run JSON-RPC initialize + shutdown smoke tests against runtime and surface workers."""
+    errors: list[str] = []
+    root = plugin_dir.resolve()
+    contributes = manifest.get("contributes") or {}
+
+    runtime = contributes.get("runtime")
+    if isinstance(runtime, dict):
+        try:
+            _spawn_and_smoke_test(
+                root,
+                command=[str(a) for a in runtime["command"]],
+                cwd_rel=runtime.get("cwd"),
+                init_params={
+                    "protocol_version": 1,
+                    "plugin_id": manifest["id"],
+                    "settings": {},
+                },
+                timeout_s=timeout_s,
+            )
+        except Exception as exc:
+            errors.append(f"runtime smoke test failed: {exc}")
+
+    surfaces = contributes.get("surfaces") or []
+    if surfaces:
+        surf = surfaces[0]
+        try:
+            _spawn_and_smoke_test(
+                root,
+                command=[str(a) for a in surf["command"]],
+                cwd_rel=surf.get("cwd"),
+                init_params={
+                    "protocol_version": 1,
+                    "surface_id": surf["id"],
+                    "settings": {},
+                },
+                timeout_s=timeout_s,
+            )
+        except Exception as exc:
+            errors.append(f"surface {surf['id']!r} smoke test failed: {exc}")
+
+    return errors
+
+
+def infer_slots(manifest: dict[str, Any]) -> list[str]:
+    contributes = manifest.get("contributes") or {}
+    slots: list[str] = []
+    if contributes.get("skins"):
+        slots.append("skin")
+    if contributes.get("surfaces"):
+        slots.append("surface")
+    if contributes.get("personalization") is not None:
+        slots.append("personalization")
+    if contributes.get("talker_presets"):
+        slots.append("provider")
+    if contributes.get("external_tools"):
+        slots.append("tool_pack")
+    if contributes.get("hooks") is not None:
+        slots.append("hook")
+    if contributes.get("ui_actions"):
+        slots.append("ui")
+    return slots
+
+
+def emit_registry_entry(
+    manifest: dict[str, Any],
+    *,
+    source_url: str,
+    homepage: str = "",
+    trust: str = "verified",
+    archive_url: str | None = None,
+    sha256: str | None = None,
+) -> dict[str, Any]:
+    if trust not in ("official", "verified"):
+        raise ValueError("Registry trust tier must be 'official' or 'verified'")
+    if sha256 is not None and not SHA256_RE.match(sha256):
+        raise ValueError("sha256 must be a 64-character lowercase hex digest")
+    return {
+        "id": manifest["id"],
+        "name": manifest["name"],
+        "version": manifest["version"],
+        "description": manifest.get("description", ""),
+        "author": manifest.get("author", ""),
+        "trust": trust,
+        "slots": infer_slots(manifest),
+        "permissions": list(manifest.get("permissions", [])),
+        "source_url": source_url,
+        "archive_url": archive_url,
+        "sha256": sha256,
+        "min_core_protocol": int(manifest.get("min_core_protocol", 1)),
+        "homepage": homepage or source_url,
+    }
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Validate and smoke-test a HerLive plugin.")
+    parser.add_argument("plugin_dir", type=Path, help="Path to plugin directory.")
+    parser.add_argument(
+        "--smoke-test",
+        action="store_true",
+        help="Spawn runtime/surface worker and verify JSON-RPC initialize + shutdown.",
+    )
+    parser.add_argument(
+        "--timeout-s",
+        type=float,
+        default=5.0,
+        help="Per-RPC smoke-test timeout in seconds (default: 5.0).",
+    )
+    parser.add_argument(
+        "--emit-registry-entry",
+        action="store_true",
+        help="Print a ready-to-PR JSON snippet for HerLive/HerLive-Plugins registry.json.",
+    )
+    parser.add_argument(
+        "--source-url",
+        default="https://github.com/OWNER/REPO",
+        help="HTTPS source repository URL for --emit-registry-entry.",
+    )
+    parser.add_argument("--homepage", default="", help="Optional HTTPS homepage URL.")
+    parser.add_argument(
+        "--trust",
+        choices=("official", "verified"),
+        default="verified",
+        help="Registry trust tier for --emit-registry-entry.",
+    )
+    parser.add_argument("--archive-url", default=None, help="Optional release archive HTTPS URL.")
+    parser.add_argument("--sha256", default=None, help="Optional lowercase SHA-256 digest.")
+    args = parser.parse_args(argv)
+
+    manifest, errors = validate_plugin(args.plugin_dir)
+    if errors:
+        for err in errors:
+            print(f"FAIL: {err}", file=sys.stderr)
+        return 1
+    assert manifest is not None
+
+    if args.smoke_test:
+        smoke_errors = smoke_test_plugin(args.plugin_dir, manifest, timeout_s=args.timeout_s)
+        if smoke_errors:
+            for err in smoke_errors:
+                print(f"FAIL: {err}", file=sys.stderr)
+            return 1
+
+    if args.emit_registry_entry:
+        try:
+            entry = emit_registry_entry(
+                manifest,
+                source_url=args.source_url,
+                homepage=args.homepage,
+                trust=args.trust,
+                archive_url=args.archive_url,
+                sha256=args.sha256,
+            )
+        except ValueError as exc:
+            print(f"FAIL: {exc}", file=sys.stderr)
+            return 1
+        print(json.dumps(entry, indent=2, ensure_ascii=False))
+        return 0
+
+    mode = " + smoke test" if args.smoke_test else ""
+    print(f"OK: {manifest['id']} v{manifest['version']} passed manifest validation{mode}.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

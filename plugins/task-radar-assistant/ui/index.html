@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Task Radar Console</title>
+  <style>
+    :root {
+      --scene: #f3ede3;
+      --stage-base: #fcf9f3;
+      --ink: #222b35;
+      --secondary: #606d7a;
+      --line: rgba(62, 76, 94, 0.14);
+      --call-fill: #273443;
+      --call-ink: #ffffff;
+      --surface-inset: rgba(255, 255, 255, 0.72);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 14px;
+      background: var(--scene);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    .stack {
+      display: grid;
+      gap: 12px;
+    }
+
+    .card {
+      background: var(--stage-base);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 12px;
+      display: grid;
+      gap: 8px;
+    }
+
+    .row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .muted {
+      color: var(--secondary);
+      font-size: 12px;
+    }
+
+    input,
+    select {
+      width: 100%;
+      padding: 7px 9px;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      background: var(--surface-inset);
+      color: var(--ink);
+      font: inherit;
+    }
+
+    button {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 6px 10px;
+      background: var(--surface-inset);
+      color: var(--ink);
+      font: inherit;
+      cursor: pointer;
+    }
+
+    button.primary {
+      border-color: transparent;
+      background: var(--call-fill);
+      color: var(--call-ink);
+    }
+
+    pre {
+      margin: 0;
+      padding: 8px;
+      border-radius: 8px;
+      background: var(--surface-inset);
+      border: 1px solid var(--line);
+      font-size: 11px;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+  </style>
+</head>
+<body>
+  <div class="stack">
+    <section class="card">
+      <div class="row" style="justify-content: space-between;">
+        <h1>Task Radar Console</h1>
+        <span id="bridge-status" class="muted">Connecting...</span>
+      </div>
+      <div class="row">
+        <button id="btn-meta" type="button">Read context:meta</button>
+        <button id="btn-transcript" type="button">Read context:transcript</button>
+        <button id="btn-refresh" type="button">Refresh Panel</button>
+      </div>
+      <pre id="context-output">Click a button to inspect read-only HostContextAPI mirrors.</pre>
+    </section>
+
+    <section class="card">
+      <h1>Dispatch Background Task (plugin.invoke)</h1>
+      <input id="task-title" type="text" placeholder="Verify deployment checklist" />
+      <div class="row">
+        <button id="btn-dispatch" class="primary" type="button">Queue Task</button>
+        <button id="btn-clear" type="button">Clear Completed</button>
+      </div>
+      <pre id="panel-output">No panel update received yet.</pre>
+    </section>
+
+    <section class="card">
+      <h1>Inject External Event (session.inject_event)</h1>
+      <input id="event-note" type="text" placeholder="Background audit finished with 0 warnings." />
+      <div class="row">
+        <select id="wake-policy" aria-label="Wake policy" style="width: auto;">
+          <option value="idle_only">idle_only</option>
+          <option value="next_turn">next_turn</option>
+          <option value="urgent">urgent</option>
+        </select>
+        <button id="btn-inject" class="primary" type="button">Inject Event</button>
+      </div>
+      <div id="event-status" class="muted"></div>
+    </section>
+  </div>
+
+  <script>
+    const HerLivePluginBridge = (() => {
+      const CHANNEL = "HerLivePluginBridge";
+      let seq = 0;
+      const pending = new Map();
+      const listeners = new Set();
+
+      function applyTheme(snapshot) {
+        if (!snapshot || typeof snapshot !== "object") return;
+        if (snapshot.theme) document.documentElement.dataset.theme = String(snapshot.theme);
+        if (snapshot.skin) document.documentElement.dataset.skin = String(snapshot.skin);
+        if (snapshot.tokens && typeof snapshot.tokens === "object") {
+          for (const [key, value] of Object.entries(snapshot.tokens)) {
+            if (key.startsWith("--")) {
+              document.documentElement.style.setProperty(key, String(value));
+            }
+          }
+        }
+      }
+
+      window.addEventListener("message", (event) => {
+        const msg = event.data;
+        if (!msg || typeof msg !== "object" || msg.bridge !== CHANNEL) return;
+
+        if ((msg.type === "ready" || msg.type === "theme") && msg.theme) {
+          applyTheme(msg.theme);
+          return;
+        }
+        if (msg.type === "panel" && msg.panel) {
+          for (const fn of listeners) fn(msg.panel);
+          return;
+        }
+        if (msg.type === "response" && msg.id && pending.has(msg.id)) {
+          const entry = pending.get(msg.id);
+          pending.delete(msg.id);
+          if (msg.ok) {
+            entry.resolve(msg.result);
+          } else {
+            entry.reject(new Error(msg.error || "Bridge RPC failed"));
+          }
+        }
+      });
+
+      function request(type, fields) {
+        const id = `radar-${++seq}`;
+        return new Promise((resolve, reject) => {
+          pending.set(id, { resolve, reject });
+          window.parent.postMessage({ bridge: CHANNEL, type, id, ...fields }, "*");
+        });
+      }
+
+      return {
+        ready() {
+          window.parent.postMessage({ bridge: CHANNEL, type: "ready" }, "*");
+        },
+        onPanelUpdate(handler) {
+          listeners.add(handler);
+        },
+        readContext(scope, params = {}) {
+          return request("context.read", { scope, params });
+        },
+        invoke(eventName, payload = {}) {
+          return request("plugin.invoke", { event: eventName, payload });
+        },
+        injectEvent(content, eventType = "radar_note", wakePolicy = "idle_only") {
+          return request("session.inject_event", {
+            content,
+            event_type: eventType,
+            wake_policy: wakePolicy,
+          });
+        },
+      };
+    })();
+
+    const statusEl = document.getElementById("bridge-status");
+    const contextOut = document.getElementById("context-output");
+    const panelOut = document.getElementById("panel-output");
+    const eventStatus = document.getElementById("event-status");
+
+    HerLivePluginBridge.onPanelUpdate((panel) => {
+      panelOut.textContent = JSON.stringify(panel, null, 2);
+    });
+
+    document.getElementById("btn-meta").addEventListener("click", async () => {
+      try {
+        const data = await HerLivePluginBridge.readContext("context:meta");
+        contextOut.textContent = JSON.stringify(data, null, 2);
+      } catch (err) {
+        contextOut.textContent = String(err);
+      }
+    });
+
+    document.getElementById("btn-transcript").addEventListener("click", async () => {
+      try {
+        const data = await HerLivePluginBridge.readContext("context:transcript");
+        contextOut.textContent = JSON.stringify(data, null, 2);
+      } catch (err) {
+        contextOut.textContent = String(err);
+      }
+    });
+
+    document.getElementById("btn-refresh").addEventListener("click", async () => {
+      try {
+        const panel = await HerLivePluginBridge.invoke("refresh");
+        panelOut.textContent = JSON.stringify(panel, null, 2);
+      } catch (err) {
+        panelOut.textContent = String(err);
+      }
+    });
+
+    document.getElementById("btn-dispatch").addEventListener("click", async () => {
+      const input = document.getElementById("task-title");
+      const title = input.value.trim();
+      if (!title) return;
+      try {
+        const panel = await HerLivePluginBridge.invoke("add_task", { title });
+        panelOut.textContent = JSON.stringify(panel, null, 2);
+        input.value = "";
+      } catch (err) {
+        panelOut.textContent = String(err);
+      }
+    });
+
+    document.getElementById("btn-clear").addEventListener("click", async () => {
+      try {
+        const panel = await HerLivePluginBridge.invoke("clear_completed");
+        panelOut.textContent = JSON.stringify(panel, null, 2);
+      } catch (err) {
+        panelOut.textContent = String(err);
+      }
+    });
+
+    document.getElementById("btn-inject").addEventListener("click", async () => {
+      const noteEl = document.getElementById("event-note");
+      const wakeEl = document.getElementById("wake-policy");
+      const content = noteEl.value.trim();
+      if (!content) return;
+      try {
+        await HerLivePluginBridge.injectEvent(content, "radar_note", wakeEl.value);
+        eventStatus.textContent = `Injected (${wakeEl.value}) cleanly.`;
+        noteEl.value = "";
+      } catch (err) {
+        eventStatus.textContent = String(err);
+      }
+    });
+
+    HerLivePluginBridge.ready();
+    statusEl.textContent = "Bridge Ready";
+  </script>
+</body>
+</html>
