@@ -1,7 +1,7 @@
 schema_version = 1
 id = "herlive.acp-agent-workbench"
 name = "Background Agents"
-version = "1.0.2"
+version = "1.1.0"
 description = "Run Claude Code, Codex, Gemini CLI, OpenCode, or any ACP coding agent in parallel with real-time tool streaming, permission approvals, and voice updates."
 author = "HerLive Team"
 readme = "README.md"
@@ -12,6 +12,7 @@ permissions = [
   "ui:header_action",
   "ui:sidebar",
   "ui:stage",
+  "ui:activity_tray",
   "context:meta",
   "context:transcript",
   "network:outbound",

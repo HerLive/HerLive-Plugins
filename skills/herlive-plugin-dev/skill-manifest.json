@@ -9,6 +9,6 @@
     "references/plugin-contract.md": "63bcb4f4e89ab0197074a6ff255096845ed6666102dcdd3f042dfefd960a8c1a",
     "scripts/check_update.py": "54d914cadf357e1654f9b5caae70bef2a5bf24184f37173dd7f880483ea0a759",
     "scripts/scaffold_plugin.py": "d670ac43e75cd13f78d02d4631417c0898d18861c9a428c57a3df0d52b75c50d",
-    "scripts/verify_plugin.py": "a002a95b0609dceaf46f31864e4419b12fccd066546feb565360080d1b5517c4"
+    "scripts/verify_plugin.py": "0fdaa14337ca5e45f86e48a77caed4110ee30dbe4c8e7048a3431799ab8cb0c0"
   }
 }

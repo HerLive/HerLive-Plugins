@@ -19,7 +19,7 @@
 
 ## 目录说明
 
-- `plugins/`：官方维护的 8 款生产级插件源码，每次合入 `main` 由 CI 自动校验、打可复现 `.zip` 包并回填 `sha256`：
+- `plugins/`：官方维护的 9 款生产级插件源码，每次合入 `main` 由 CI 自动校验、打可复现 `.zip` 包并回填 `sha256`：
   - [`acp-agent-workbench`](plugins/acp-agent-workbench/README.zh-CN.md)：**后台 Agent 委派**（真实 ACP JSON-RPC 2.0 客户端 + Claude Code / Codex / Gemini CLI / OpenCode 流式接入、工具调用流、权限审批与语音播报，支持右侧栏与整页视图）。
   - [`session-notes-desk`](plugins/session-notes-desk/README.zh-CN.md)：**会议纪要与待办**（整页式会议纪要、可勾选待办清单、实时摘录通话转写、回传通话与 Markdown 导出）。
   - [`persona-studio`](plugins/persona-studio/README.zh-CN.md)：**助手人设**（8 套实时交互预设：读心快手、谨慎副驾、会议纪要、语音润色、结对工程师、屏幕导师、静默专注与自定义人设，支持实时预览与切换）。
@@ -28,6 +28,7 @@
   - [`local-inference-presets`](plugins/local-inference-presets/README.zh-CN.md)：**本地模型预设**（Ollama、LM Studio、Apple Silicon MLX-LM、llama.cpp Server、硅基流动与 Groq 一键方言预设）。
   - [`amber-atelier-skin`](plugins/amber-atelier-skin/README.zh-CN.md)：**暖纸琥珀**（暖色纸白 / 深琥珀亮暗语义皮肤）。
   - [`nordic-slate-skin`](plugins/nordic-slate-skin/README.zh-CN.md)：**北欧冷灰**（冰川岩灰 / 深海黛蓝亮暗语义皮肤）。
+  - [`cartoon-hand-cursors`](plugins/cartoon-hand-cursors/docs/README.zh-CN.md)：**灵动小手光标**（悬浮魔术手套、长袖白手套、长袖糯米手三款精雕卡通小手光标包，带 Q 弹物理与星光/爱心点击特效，主舞台与桌面实时同步）。
 - `community/registry.json`：社区认证插件（`verified`）索引，外部开发者只需提 PR 修改此文件即可上架。
 - `skills/herlive-plugin-dev/`：支持 2 秒超时 + ETag + SHA-256 自动升级的 AI Agent 插件开发 Skill。
 - `web/`：零构建矿物玻璃画廊前端，浏览器直接拉取 `registry.json` 动态渲染中英文检索、封面预览、20 项权限说明与自定义源切换。

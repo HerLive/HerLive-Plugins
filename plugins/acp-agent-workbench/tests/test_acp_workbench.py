@@ -426,6 +426,7 @@ class WorkerHarness:
         self._cond = threading.Condition(self._lock)
         self._responses: dict[int, dict[str, Any]] = {}
         self.panel_updates: list[dict[str, Any]] = []
+        self.activity_updates: list[dict[str, Any]] = []
         self.external_events: list[dict[str, Any]] = []
         self.stderr_lines: list[str] = []
         self._closed = False
@@ -448,6 +449,8 @@ class WorkerHarness:
                     params = msg.get("params") or {}
                     if method == "ui.update_panel":
                         self.panel_updates.append(params)
+                    elif method == "ui.update_activities":
+                        self.activity_updates.append(params)
                     elif method == "session.external_event":
                         self.external_events.append(params)
                 elif "id" in msg:
@@ -518,6 +521,25 @@ class WorkerHarness:
                     )
                 self._cond.wait(timeout=remaining)
 
+    def wait_for_activities(
+        self, predicate: Any, *, timeout_s: float = 8.0
+    ) -> dict[str, Any]:
+        deadline = time.monotonic() + timeout_s
+        with self._cond:
+            while True:
+                for update in reversed(self.activity_updates):
+                    if predicate(update):
+                        return update
+                if self._closed:
+                    raise RuntimeError("Worker exited while waiting for activity update")
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise TimeoutError(
+                        "Timed out waiting for activity condition; "
+                        f"last={self.activity_updates[-2:]}"
+                    )
+                self._cond.wait(timeout=remaining)
+
     def wait_for_event(
         self, predicate: Any, *, timeout_s: float = 8.0
     ) -> dict[str, Any]:
@@ -567,7 +589,7 @@ def test_manifest_schema_and_contract() -> None:
     assert data["schema_version"] == 1
     assert data["id"] == "herlive.acp-agent-workbench"
     assert data["name"] == "Background Agents"
-    assert data["version"] == "1.0.2"
+    assert data["version"] == "1.1.0"
     assert data["author"] == "HerLive Team"
     assert data["readme"] == "README.md"
     assert data["min_core_protocol"] == 1
@@ -577,6 +599,7 @@ def test_manifest_schema_and_contract() -> None:
         "ui:header_action",
         "ui:sidebar",
         "ui:stage",
+        "ui:activity_tray",
         "context:meta",
         "context:transcript",
         "network:outbound",
@@ -2654,6 +2677,390 @@ def test_approve_agent_permission_disabled_enabled_and_ambiguous(tmp_path: Path)
     finally:
         if worker_on._proc.poll() is None:
             worker_on.shutdown()
+
+    for entry in _read_trace(trace_file):
+        if entry.get("event") == "started":
+            assert _wait_pid_dead(entry["pid"])
+
+
+# --- 10. LiveActivity projection (`ui:activity_tray`) & `activity.action` ---
+
+
+def test_build_live_activities_projection() -> None:
+    worker = _worker_mod.AcpWorkbenchWorker()
+    now_ms = 1_700_000_000_000
+
+    # Completely empty -> [] so header & floating dock remain invisible at rest.
+    assert worker._build_live_activities(now_ms=now_ms) == []
+
+    # Idle, cancelled, and stale (>10 min old) terminal threads still yield [].
+    worker._threads = [
+        {
+            "id": "thr-idle",
+            "title": "Idle thread",
+            "harness": "claude",
+            "cwd": "/tmp/alpha",
+            "status": "idle",
+            "updated_at_ms": now_ms - 1_000,
+            "pending_permissions": [],
+            "messages": [],
+        },
+        {
+            "id": "thr-cancelled",
+            "title": "Cancelled thread",
+            "harness": "codex",
+            "cwd": "/tmp/beta",
+            "status": "cancelled",
+            "updated_at_ms": now_ms - 1_000,
+            "pending_permissions": [],
+            "messages": [],
+        },
+        {
+            "id": "thr-stale-done",
+            "title": "Old completed thread",
+            "harness": "gemini",
+            "cwd": "/tmp/gamma",
+            "status": "done",
+            "updated_at_ms": now_ms - (11 * 60 * 1000),
+            "pending_permissions": [],
+            "messages": [],
+        },
+    ]
+    assert worker._build_live_activities(now_ms=now_ms) == []
+
+    # Mix waiting_approval, running, 3 recent done/error threads, and 1 stale error thread.
+    manifest = tomllib.loads((PLUGIN_DIR / "herlive-plugin.toml").read_text(encoding="utf-8"))
+    stage_icon_path = next(
+        a["icon_path"]
+        for a in manifest["contributes"]["ui_actions"]
+        if a["id"] == "workbench_stage"
+    )
+
+    worker._threads = [
+        {
+            "id": "thr-run",
+            "title": "Refactor parser",
+            "harness": "codex",
+            "cwd": "/Users/dev/work/herlive-core",
+            "status": "running",
+            "updated_at_ms": now_ms - 2_000,
+            "pending_permissions": [],
+            "messages": [
+                {"id": "m1", "role": "user", "text": "Refactor parser", "ts_ms": now_ms - 5_000},
+                {
+                    "id": "m2",
+                    "role": "assistant",
+                    "text": "Updating token stream...",
+                    "ts_ms": now_ms - 2_000,
+                    "tool_calls": [
+                        {"id": "tc1", "title": "Read lexer.py", "status": "completed"},
+                        {"id": "tc2", "title": "Run pytest", "status": "in_progress"},
+                    ],
+                },
+            ],
+        },
+        {
+            "id": "thr-wait",
+            "title": "Apply DB migration",
+            "harness": "claude",
+            "cwd": "/Users/dev/work/billing-api",
+            "status": "running",  # pending_permissions forces waiting_approval priority!
+            "updated_at_ms": now_ms - 8_000,
+            "pending_permissions": [
+                {
+                    "request_id": "perm-7",
+                    "title": "Run migration script",
+                    "detail": "python3 migrate.py --apply",
+                }
+            ],
+            "messages": [
+                {
+                    "id": "w1",
+                    "role": "user",
+                    "text": "Apply migration safely",
+                    "ts_ms": now_ms - 9_000,
+                },
+                {
+                    "id": "w2",
+                    "role": "assistant",
+                    "text": "",
+                    "ts_ms": now_ms - 8_000,
+                    "tool_calls": [
+                        {"id": "wtc1", "title": "Run migration script", "status": "pending"}
+                    ],
+                },
+            ],
+        },
+        {
+            "id": "thr-done-newest",
+            "title": "Fix lint",
+            "harness": "opencode",
+            "cwd": "/Users/dev/work/web-app",
+            "status": "done",
+            "updated_at_ms": now_ms - 30_000,
+            "pending_permissions": [],
+            "messages": [
+                {"id": "d1", "role": "user", "text": "Fix lint", "ts_ms": now_ms - 40_000},
+                {"id": "d2", "role": "assistant", "text": "Clean!", "ts_ms": now_ms - 30_000},
+            ],
+        },
+        {
+            "id": "thr-fail-second",
+            "title": "Deploy preview",
+            "harness": "custom_acp",
+            "cwd": "/Users/dev/work/infra",
+            "status": "error",
+            "error": "Remote host unreachable",
+            "updated_at_ms": now_ms - 60_000,
+            "pending_permissions": [],
+            "messages": [],
+        },
+        {
+            "id": "thr-done-third-dropped",
+            "title": "Older done task",
+            "harness": "gemini",
+            "cwd": "/Users/dev/work/docs",
+            "status": "done",
+            "updated_at_ms": now_ms - 120_000,
+            "pending_permissions": [],
+            "messages": [],
+        },
+    ]
+
+    items = worker._build_live_activities(now_ms=now_ms)
+    assert [item["id"] for item in items] == [
+        "thr-wait",
+        "thr-run",
+        "thr-done-newest",
+        "thr-fail-second",
+    ]
+
+    wait_item = items[0]
+    assert wait_item["plugin_id"] == "herlive.acp-agent-workbench"
+    assert wait_item["status"] == "waiting_approval"
+    assert wait_item["agent"] == "Claude"
+    assert wait_item["subtitle"] == "billing-api"
+    assert wait_item["icon"] == "agents"
+    assert wait_item["icon_path"] == stage_icon_path
+    assert wait_item["stage_action_id"] == "workbench_stage"
+    assert wait_item["can_reply"] is True
+    assert wait_item["pending_approval"] == {
+        "id": "perm-7",
+        "title": "Run migration script",
+        "detail": "python3 migrate.py --apply",
+    }
+    assert [e["role"] for e in wait_item["entries"]] == ["user", "tool_summary"]
+    assert wait_item["entries"][1]["steps"] == ["Run migration script [pending]"]
+
+    run_item = items[1]
+    assert run_item["status"] == "running"
+    assert run_item["agent"] == "Codex"
+    assert run_item["subtitle"] == "herlive-core"
+    assert run_item["pending_approval"] is None
+    assert [e["role"] for e in run_item["entries"]] == ["user", "tool_summary", "assistant"]
+    assert run_item["entries"][1]["steps"] == [
+        "Read lexer.py [completed]",
+        "Run pytest [in_progress]",
+    ]
+    assert run_item["entries"][2]["text"] == "Updating token stream..."
+
+    done_item = items[2]
+    assert done_item["status"] == "done"
+    assert done_item["agent"] == "OpenCode"
+
+    fail_item = items[3]
+    assert fail_item["status"] == "failed"
+    assert fail_item["agent"] == "ACP"
+    assert fail_item["entries"][-1]["role"] == "system"
+    assert "Remote host unreachable" in fail_item["entries"][-1]["text"]
+
+    # Validate every emitted dict against HerLive's canonical LiveActivityItem if available.
+    try:
+        contracts_plugins = importlib.import_module("contracts.plugins")
+    except ImportError:
+        contracts_plugins = None
+    if contracts_plugins is not None:
+        for item in items:
+            validated = contracts_plugins.LiveActivityItem.model_validate(item)
+            assert validated.id == item["id"]
+
+
+def test_live_activity_actions_approve_deny_reply_and_focus(tmp_path: Path) -> None:
+    acp_cmd, trace_file = _write_mock_acp_server(tmp_path)
+    proj_dir = tmp_path / "demo-repo"
+    proj_dir.mkdir()
+
+    worker = WorkerHarness()
+    try:
+        worker.call(
+            "initialize",
+            {
+                "protocol_version": 1,
+                "plugin_id": "herlive.acp-agent-workbench",
+                "locale": "en",
+                "settings": {
+                    "default_harness": "custom_acp",
+                    "default_cwd": str(proj_dir),
+                    "custom_acp_command": acp_cmd,
+                    "auto_report_voice": False,
+                },
+                "permissions": [
+                    "tool:register",
+                    "session:inject_event",
+                    "ui:header_action",
+                    "ui:sidebar",
+                    "ui:stage",
+                    "ui:activity_tray",
+                ],
+            },
+        )
+
+        # Idle on startup -> empty activity list pushed.
+        init_act = worker.wait_for_activities(lambda upd: upd.get("items") == [])
+        assert init_act["items"] == []
+
+        # 1) Start thread 1 needing permission -> approve via `activity.action`.
+        p1 = worker.call(
+            "ui.action",
+            {
+                "action_id": "workbench_sidebar",
+                "event": "send_prompt",
+                "payload": {"prompt": "need_permission activity approve"},
+            },
+        )
+        tid1 = p1["data"]["active_thread_id"]
+        assert tid1 is not None
+
+        wait_act1 = worker.wait_for_activities(
+            lambda upd: any(
+                item["id"] == tid1
+                and item["status"] == "waiting_approval"
+                and item.get("pending_approval")
+                for item in upd.get("items", [])
+            )
+        )
+        item1 = next(item for item in wait_act1["items"] if item["id"] == tid1)
+        assert item1["agent"] == "ACP"
+        assert item1["subtitle"] == "demo-repo"
+        assert item1["stage_action_id"] == "workbench_stage"
+        approval_id_1 = item1["pending_approval"]["id"]
+        assert item1["pending_approval"]["title"] == "Run migration script"
+
+        approve_res = worker.call(
+            "activity.action",
+            {
+                "activity_id": tid1,
+                "action": "approve",
+                "approval_id": approval_id_1,
+            },
+        )
+        assert approve_res["ok"] is True
+        assert any(
+            item["id"] == tid1 and item.get("pending_approval") is None
+            for item in approve_res["items"]
+        )
+
+        done_act1 = worker.wait_for_activities(
+            lambda upd: any(
+                item["id"] == tid1 and item["status"] == "done"
+                for item in upd.get("items", [])
+            )
+        )
+        done_item1 = next(item for item in done_act1["items"] if item["id"] == tid1)
+        assert any(
+            e["role"] == "assistant" and "Approved and executed!" in e["text"]
+            for e in done_item1["entries"]
+        )
+
+        # 2) Start thread 2 needing permission -> deny via `activity.action`.
+        p2 = worker.call(
+            "ui.action",
+            {"action_id": "workbench_sidebar", "event": "create_thread", "payload": {}},
+        )
+        tid2 = p2["data"]["active_thread_id"]
+        worker.call(
+            "ui.action",
+            {
+                "action_id": "workbench_sidebar",
+                "event": "send_prompt",
+                "payload": {"thread_id": tid2, "prompt": "need_permission activity deny"},
+            },
+        )
+        wait_act2 = worker.wait_for_activities(
+            lambda upd: any(
+                item["id"] == tid2
+                and item["status"] == "waiting_approval"
+                and item.get("pending_approval")
+                for item in upd.get("items", [])
+            )
+        )
+        item2 = next(item for item in wait_act2["items"] if item["id"] == tid2)
+        deny_res = worker.call(
+            "activity.action",
+            {
+                "activity_id": tid2,
+                "action": "deny",
+                "approval_id": item2["pending_approval"]["id"],
+            },
+        )
+        assert deny_res["ok"] is True
+
+        done_act2 = worker.wait_for_activities(
+            lambda upd: any(
+                item["id"] == tid2 and item["status"] == "done"
+                for item in upd.get("items", [])
+            )
+        )
+        done_item2 = next(item for item in done_act2["items"] if item["id"] == tid2)
+        assert any(
+            e["role"] == "assistant" and "Action rejected by user." in e["text"]
+            for e in done_item2["entries"]
+        )
+
+        # 3) `focus` on thread 1 selects it and broadcasts stage panel immediately.
+        worker.panel_updates.clear()
+        focus_res = worker.call(
+            "activity.action",
+            {"activity_id": tid1, "action": "focus"},
+        )
+        assert focus_res["ok"] is True
+        focused_stage = worker.wait_for_panel(
+            lambda p: p.get("action_id") == "workbench_stage"
+            and (p.get("data") or {}).get("active_thread_id") == tid1
+        )
+        assert focused_stage["data"]["active_thread_id"] == tid1
+
+        # 4) `reply` on thread 1 submits a follow-up turn and streams to completion.
+        reply_res = worker.call(
+            "activity.action",
+            {
+                "activity_id": tid1,
+                "action": "reply",
+                "text": "follow up from activity tray",
+            },
+        )
+        assert reply_res["ok"] is True
+        replied_item = next(item for item in reply_res["items"] if item["id"] == tid1)
+        assert replied_item["status"] == "running"
+        assert any(
+            e["role"] == "user" and e["text"] == "follow up from activity tray"
+            for e in replied_item["entries"]
+        )
+
+        done_turn2 = worker.wait_for_panel(
+            lambda p: p.get("action_id") == "workbench_stage"
+            and any(
+                t["id"] == tid1 and t["status"] == "done" and len(t["messages"]) == 4
+                for t in (p.get("data") or {}).get("threads", [])
+            )
+        )
+        t1_final = next(t for t in done_turn2["data"]["threads"] if t["id"] == tid1)
+        assert "All 12 tests pass." in t1_final["messages"][-1]["text"]
+
+        assert worker.shutdown() == 0
+    finally:
+        if worker._proc.poll() is None:
+            worker.shutdown()
 
     for entry in _read_trace(trace_file):
         if entry.get("event") == "started":

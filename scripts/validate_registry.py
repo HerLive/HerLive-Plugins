@@ -43,6 +43,7 @@ RESERVED_OFFICIAL_PREFIX = "herlive."
 ALLOWED_SLOTS = frozenset(
     {
         "skin",
+        "pointer",
         "surface",
         "personalization",
         "provider",
@@ -64,6 +65,7 @@ ALLOWED_PERMISSIONS = frozenset(
         "surface:provide",
         "provider:register",
         "skin:provide",
+        "pointer:provide",
         "personalization:inject",
         "tool:register",
         "session:inject_event",
@@ -74,6 +76,7 @@ ALLOWED_PERMISSIONS = frozenset(
         "ui:sidebar",
         "ui:modal",
         "ui:stage",
+        "ui:activity_tray",
         "network:outbound",
     }
 )

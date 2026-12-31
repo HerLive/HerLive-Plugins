@@ -1,0 +1,195 @@
+schema_version = 1
+id = "herlive.cartoon-hand-cursors"
+name = "Cartoon Hand Cursors"
+version = "1.0.0"
+description = "Three sculpted cartoon hand cursor packs with spring Q-bounce physics, rubber-hose sleeves, and celebratory tap effects synchronized across the Web Stage and desktop."
+author = "HerLive Official"
+readme = "README.md"
+min_core_protocol = 1
+permissions = ["pointer:provide"]
+
+[artwork]
+cover = "assets/cover.svg"
+cover_dark = "assets/cover-dark.svg"
+tone = "#FF6B57"
+tint = "#FADCD6"
+
+[i18n."zh-CN"]
+name = "灵动小手光标"
+description = "三款精雕卡通小手光标包（悬浮魔术手套、长袖白手套、长袖糯米手），自带 Q 弹物理、橡皮管衣袖与星光/爱心点击特效，支持主舞台与桌面实时同步。"
+readme = "docs/README.zh-CN.md"
+
+[i18n."zh-CN".pointer_packs]
+floating_glove = "悬浮魔术手套"
+sleeved_glove = "长袖白手套"
+sleeved_mochi = "长袖糯米手"
+
+[i18n."zh-CN".settings.elasticity]
+label = "Q 弹手感"
+description = "实时调节三款卡通小手的弹簧刚度、阻尼与挤压弹性。"
+options = { soft = "柔和 Q 弹", balanced = "均衡手感", crisp = "清脆利落" }
+
+[i18n."zh-CN".settings.vfx_enabled]
+label = "点击粒子特效"
+description = "点击或轻触屏幕时触发星光与冒泡爱心庆祝特效。"
+
+[i18n."zh-CN".settings.applies_to]
+label = "生效范围"
+description = "选择将卡通小手光标应用于主舞台、桌面悬浮指针或两者同步。"
+options = { both = "主舞台与桌面同步", desktop = "仅桌面指针", stage = "仅主舞台" }
+
+[settings]
+mount_section = "pointer"
+
+[[settings.fields]]
+key = "elasticity"
+type = "enum"
+label = "Bounce Elasticity"
+description = "Tune spring stiffness, damping, and Q-bounce squash across all three cartoon hand styles."
+default = "balanced"
+
+[[settings.fields.options]]
+id = "soft"
+label = "Soft & Bouncy"
+
+[[settings.fields.options]]
+id = "balanced"
+label = "Balanced"
+
+[[settings.fields.options]]
+id = "crisp"
+label = "Crisp & Snappy"
+
+[[settings.fields]]
+key = "vfx_enabled"
+type = "boolean"
+label = "Tap Particle Effects"
+description = "Show celebratory star-tap and pop-heart bursts on click and tap actions."
+default = true
+
+[[settings.fields]]
+key = "applies_to"
+type = "enum"
+label = "Apply Cursor Style To"
+description = "Choose whether cartoon hand cursors appear on the Web Stage, the native desktop overlay, or both."
+default = "both"
+
+[[settings.fields.options]]
+id = "both"
+label = "Stage & Desktop"
+
+[[settings.fields.options]]
+id = "desktop"
+label = "Desktop Overlay Only"
+
+[[settings.fields.options]]
+id = "stage"
+label = "Web Stage Only"
+
+[[contributes.pointer_packs]]
+id = "floating_glove"
+label = "Floating Magic Glove"
+archetype = "sculpted_hand"
+applies_to = "both"
+hotspot = [0.08, 0.08]
+scale = 1.0
+tap_vfx = "star_tap"
+tap_choreography = "boop_4phase"
+
+[contributes.pointer_packs.hand]
+sleeve_mode = "floating"
+style_variant = "glove"
+slipstream = true
+goodbye_wave = true
+
+[contributes.pointer_packs.palette]
+primary = "#FFFFFF"
+secondary = "#D9E3F2"
+shadow = "#0F1729"
+ink = "#1E2430"
+cuff_top = "#FF7A69"
+cuff_bottom = "#E04735"
+sleeve_hi = "#FF9180"
+sleeve_mid = "#FF6B57"
+sleeve_lo = "#DE4533"
+accent = "#FACC15"
+blush = "#FA7085"
+
+[contributes.pointer_packs.physics]
+stiffness = 600.0
+damping = 26.0
+mass = 0.80
+squash = 1.0
+flight_style = "swoop"
+
+[[contributes.pointer_packs]]
+id = "sleeved_glove"
+label = "Sleeved White Glove"
+archetype = "sculpted_hand"
+applies_to = "both"
+hotspot = [0.08, 0.08]
+scale = 1.0
+tap_vfx = "star_tap"
+tap_choreography = "boop_4phase"
+
+[contributes.pointer_packs.hand]
+sleeve_mode = "border_tethered"
+style_variant = "glove"
+slipstream = false
+goodbye_wave = true
+
+[contributes.pointer_packs.palette]
+primary = "#FFFFFF"
+secondary = "#D9E3F2"
+shadow = "#0F1729"
+ink = "#1E2430"
+cuff_top = "#FFFFFF"
+cuff_bottom = "#E2E8F0"
+sleeve_hi = "#FF9180"
+sleeve_mid = "#FF6B57"
+sleeve_lo = "#DE4533"
+accent = "#FACC15"
+blush = "#FA7085"
+
+[contributes.pointer_packs.physics]
+stiffness = 560.0
+damping = 24.0
+mass = 0.85
+squash = 1.0
+flight_style = "arc"
+
+[[contributes.pointer_packs]]
+id = "sleeved_mochi"
+label = "Sleeved Mochi Hand"
+archetype = "sculpted_hand"
+applies_to = "both"
+hotspot = [0.08, 0.08]
+scale = 1.0
+tap_vfx = "pop_heart"
+tap_choreography = "boop_4phase"
+
+[contributes.pointer_packs.hand]
+sleeve_mode = "border_tethered"
+style_variant = "mochi"
+slipstream = false
+goodbye_wave = true
+
+[contributes.pointer_packs.palette]
+primary = "#FFF2E8"
+secondary = "#F2B58F"
+shadow = "#0F1729"
+ink = "#1E2430"
+cuff_top = "#EFF6FF"
+cuff_bottom = "#DBEAFE"
+sleeve_hi = "#94C4FC"
+sleeve_mid = "#61A6FA"
+sleeve_lo = "#3B82F6"
+accent = "#FACC15"
+blush = "#FA7085"
+
+[contributes.pointer_packs.physics]
+stiffness = 520.0
+damping = 21.0
+mass = 0.82
+squash = 1.15
+flight_style = "hop"

@@ -60,6 +60,7 @@ _SVG_EXTERNAL_REF_RE = re.compile(
     re.IGNORECASE,
 )
 _SVG_IMPORT_RE = re.compile(r"@import\b", re.IGNORECASE)
+_SVG_VIEWBOX_RE = re.compile(r"\bviewBox\s*=", re.IGNORECASE)
 
 
 def _sha256_file(path: Path) -> str:
@@ -320,6 +321,60 @@ def _publish_readmes(
     return readme_url, localized_urls
 
 
+def _validate_pointer_pack_assets(
+    plugin_dir: Path,
+    manifest: dict[str, Any],
+    *,
+    plugin_id: str,
+) -> None:
+    contributes = manifest.get("contributes")
+    if not isinstance(contributes, dict):
+        return
+    packs = contributes.get("pointer_packs")
+    if not isinstance(packs, list):
+        return
+    assets_root = (plugin_dir / "assets").resolve()
+    for idx, pack in enumerate(packs):
+        if not isinstance(pack, dict):
+            continue
+        if pack.get("archetype") != "custom_svg":
+            continue
+        pack_id = str(pack.get("id") or f"#{idx}")
+        svg = pack.get("svg")
+        if not isinstance(svg, dict):
+            raise RuntimeError(
+                f"Pointer pack {plugin_id}:{pack_id} with archetype='custom_svg' requires [svg]"
+            )
+        for key, required in (("asset", True), ("dark_asset", False)):
+            raw = svg.get(key)
+            if raw is None:
+                if required:
+                    raise RuntimeError(
+                        f"Pointer pack {plugin_id}:{pack_id} missing required svg.{key}"
+                    )
+                continue
+            if not isinstance(raw, str) or not raw.strip():
+                raise RuntimeError(
+                    f"Pointer pack {plugin_id}:{pack_id} svg.{key} must be a non-empty .svg path"
+                )
+            rel_posix = PurePosixPath(raw.strip())
+            if (
+                not rel_posix.parts
+                or rel_posix.parts[0] != "assets"
+                or not raw.strip().lower().endswith(".svg")
+            ):
+                raise RuntimeError(
+                    f"Pointer pack {plugin_id}:{pack_id} svg.{key} must be a .svg under 'assets/'"
+                )
+            label = f"{plugin_id} pointer_packs[{pack_id}].svg.{key}"
+            src = _resolve_safe_plugin_file(plugin_dir, raw.strip(), label=label)
+            if not src.resolve().is_relative_to(assets_root):
+                raise RuntimeError(f"{label} escapes assets/: {raw!r}")
+            _validate_media_asset(src, label=label)
+            if not _SVG_VIEWBOX_RE.search(src.read_text(encoding="utf-8")):
+                raise RuntimeError(f"{label} SVG must declare a viewBox attribute")
+
+
 def _detect_slots(manifest: dict[str, Any]) -> list[str]:
     contributes = manifest.get("contributes")
     if not isinstance(contributes, dict):
@@ -327,6 +382,8 @@ def _detect_slots(manifest: dict[str, Any]) -> list[str]:
     slots: list[str] = []
     if contributes.get("skins"):
         slots.append("skin")
+    if contributes.get("pointer_packs"):
+        slots.append("pointer")
     if contributes.get("surfaces"):
         slots.append("surface")
     if contributes.get("personalization"):
@@ -473,6 +530,7 @@ def build_site(
         if plugin_id in official_ids:
             raise RuntimeError(f"Duplicate official plugin id: {plugin_id!r}")
         official_ids.add(plugin_id)
+        _validate_pointer_pack_assets(entry, manifest, plugin_id=plugin_id)
 
         archive_name = f"{plugin_id}-{version}.zip"
         archive_path = packages_dir / archive_name

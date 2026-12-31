@@ -146,6 +146,11 @@ const PERMISSIONS = {
     en: "Add model provider formats and presets",
   },
   "skin:provide": { risk: "low", zh: "更改工作区配色", en: "Change workspace colors" },
+  "pointer:provide": {
+    risk: "low",
+    zh: "提供光标外观、物理手感和点击特效包",
+    en: "Provide custom pointer appearances, physics, and tap effects",
+  },
   "personalization:inject": {
     risk: "medium",
     zh: "在会话开始时加入自定义指令",
@@ -187,6 +192,11 @@ const PERMISSIONS = {
     risk: "medium",
     zh: "在主工作区整页显示插件界面",
     en: "Take over the main workspace with a full-page plugin view",
+  },
+  "ui:activity_tray": {
+    risk: "low",
+    zh: "在顶栏与悬浮橱窗展示后台会话进度及审批",
+    en: "Show live background activity pills and quick-reply popovers in the header and floating dock",
   },
   "network:outbound": {
     risk: "high",
@@ -264,6 +274,7 @@ function parseArtwork(raw, base, siteBase) {
 function normalizeWebSlot(slot) {
   switch (slot) {
     case "skin":
+    case "pointer":
     case "surface":
     case "provider":
     case "hook":
@@ -271,6 +282,8 @@ function normalizeWebSlot(slot) {
     case "ui":
     case "tool_pack":
       return slot;
+    case "pointer_packs":
+      return "pointer";
     case "perception":
       return "surface";
     case "hooks":
@@ -291,7 +304,7 @@ function resolveSlotCategory(slots) {
     const normalized = normalizeWebSlot(slot);
     if (normalized) present.add(normalized);
   }
-  if (present.has("skin")) return { category: "appearance", art: "cursor" };
+  if (present.has("skin") || present.has("pointer")) return { category: "appearance", art: "cursor" };
   if (present.has("surface")) return { category: "devices", art: "remote" };
   if (present.has("provider")) return { category: "model", art: "layers" };
   if (present.has("personalization")) return { category: "productivity", art: "messages" };

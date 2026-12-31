@@ -38,6 +38,16 @@ PLUGIN_ID = "herlive.acp-agent-workbench"
 SIDEBAR_ACTION_ID = "workbench_sidebar"
 STAGE_ACTION_ID = "workbench_stage"
 ACTION_IDS: tuple[str, str] = (SIDEBAR_ACTION_ID, STAGE_ACTION_ID)
+ACTIVITY_ICON = "agents"
+ACTIVITY_ICON_PATH = (
+    "M10.5 3.5h3a2 2 0 0 1 2 2v1.75a2 2 0 0 1-2 2h-3a2 2 0 0 1-2-2V5.5"
+    "a2 2 0 0 1 2-2ZM12 9.25V12.5M6.75 15.25V14a1.5 1.5 0 0 1 1.5-1.5h7.5"
+    "a1.5 1.5 0 0 1 1.5 1.5v1.25M5.25 15.25h3a1.75 1.75 0 0 1 1.75 1.75v1.75"
+    "a1.75 1.75 0 0 1-1.75 1.75h-3A1.75 1.75 0 0 1 3.5 18.75V17"
+    "a1.75 1.75 0 0 1 1.75-1.75ZM15.75 15.25h3A1.75 1.75 0 0 1 20.5 17v1.75"
+    "a1.75 1.75 0 0 1-1.75 1.75h-3A1.75 1.75 0 0 1 14 18.75V17"
+    "a1.75 1.75 0 0 1 1.75-1.75Z"
+)
 
 MAX_EVENT_CHARS = 2_000
 MAX_PANEL_DATA_BYTES = 180_000
@@ -45,6 +55,19 @@ STREAM_BROADCAST_INTERVAL_S = 0.12
 DEFAULT_MAX_HISTORY_THREADS = 20
 MIN_HISTORY_THREADS = 5
 MAX_HISTORY_THREADS = 50
+RECENT_TERMINAL_ACTIVITY_WINDOW_MS = 10 * 60 * 1000
+MAX_RECENT_TERMINAL_ACTIVITIES = 2
+MAX_LIVE_ACTIVITIES = 16
+MAX_LIVE_ACTIVITY_ENTRIES = 8
+MAX_LIVE_ACTIVITY_STEPS = 16
+
+_AGENT_SHORT_NAMES: dict[str, str] = {
+    "claude": "Claude",
+    "codex": "Codex",
+    "gemini": "Gemini",
+    "opencode": "OpenCode",
+    "custom_acp": "ACP",
+}
 
 _MAX_MESSAGES_PER_THREAD = 60
 _MAX_TOOL_CALLS_PER_MESSAGE = 64
@@ -269,6 +292,9 @@ class AcpWorkbenchWorker:
 
     def _can_inject_event(self) -> bool:
         return self._permissions is None or "session:inject_event" in self._permissions
+
+    def _can_update_activities(self) -> bool:
+        return self._permissions is None or "ui:activity_tray" in self._permissions
 
     def _emit_voice_event(
         self,
@@ -651,6 +677,163 @@ class AcpWorkbenchWorker:
             "data": data,
         }
 
+    def _build_activity_entries(self, thread: dict[str, Any]) -> list[dict[str, Any]]:
+        entries: list[dict[str, Any]] = []
+        for idx, msg in enumerate(thread.get("messages") or ()):
+            if not isinstance(msg, dict):
+                continue
+            msg_id = str(msg.get("id") or f"msg-{idx + 1}")[:64]
+            role = str(msg.get("role") or "assistant")
+            ts_ms = int(msg.get("ts_ms") or 0)
+            text = str(msg.get("text") or "").strip()
+            if role == "user":
+                if text:
+                    entries.append(
+                        {
+                            "id": f"{msg_id}:user",
+                            "role": "user",
+                            "text": _clamp_tail(text, 1_200),
+                            "meta": "",
+                            "steps": [],
+                            "ts_ms": ts_ms,
+                        }
+                    )
+                continue
+            tool_calls = [
+                tc for tc in (msg.get("tool_calls") or ()) if isinstance(tc, dict)
+            ]
+            if tool_calls:
+                steps: list[str] = []
+                for tc in tool_calls[-MAX_LIVE_ACTIVITY_STEPS:]:
+                    tc_title = str(tc.get("title") or "Tool call").strip() or "Tool call"
+                    tc_status = str(tc.get("status") or "").strip()
+                    step_line = f"{tc_title} [{tc_status}]" if tc_status else tc_title
+                    steps.append(step_line[:160])
+                if steps:
+                    entries.append(
+                        {
+                            "id": f"{msg_id}:tools",
+                            "role": "tool_summary",
+                            "text": ", ".join(steps[:3])[:1_200],
+                            "meta": "",
+                            "steps": steps,
+                            "ts_ms": ts_ms,
+                        }
+                    )
+            if text:
+                entries.append(
+                    {
+                        "id": f"{msg_id}:assistant",
+                        "role": "assistant",
+                        "text": _clamp_tail(text, 1_200),
+                        "meta": "",
+                        "steps": [],
+                        "ts_ms": ts_ms,
+                    }
+                )
+        err = str(thread.get("error") or "").strip()
+        if err and str(thread.get("status") or "") in ("error", "failed"):
+            entries.append(
+                {
+                    "id": f"{str(thread.get('id') or 'thr')[:64]}:error",
+                    "role": "system",
+                    "text": err[:1_200],
+                    "meta": "error",
+                    "steps": [],
+                    "ts_ms": int(thread.get("updated_at_ms") or 0),
+                }
+            )
+        return entries[-MAX_LIVE_ACTIVITY_ENTRIES:]
+
+    def _build_live_activities(self, *, now_ms: int | None = None) -> list[dict[str, Any]]:
+        now = now_ms if now_ms is not None else _now_ms()
+        active_candidates: list[tuple[int, int, dict[str, Any], str]] = []
+        terminal_candidates: list[tuple[int, dict[str, Any], str]] = []
+
+        for thread in self._threads:
+            pending_perms = [
+                p for p in (thread.get("pending_permissions") or ()) if isinstance(p, dict)
+            ]
+            raw_status = str(thread.get("status") or "idle")
+            if pending_perms or raw_status == "waiting_approval":
+                status = "waiting_approval"
+            elif raw_status == "running":
+                status = "running"
+            elif raw_status == "done":
+                status = "done"
+            elif raw_status in ("error", "failed"):
+                status = "failed"
+            else:
+                continue
+
+            updated_at_ms = int(thread.get("updated_at_ms") or 0)
+            if status in ("waiting_approval", "running"):
+                rank = 0 if status == "waiting_approval" else 1
+                active_candidates.append((rank, -updated_at_ms, thread, status))
+            elif (
+                updated_at_ms > 0
+                and (now - updated_at_ms) <= RECENT_TERMINAL_ACTIVITY_WINDOW_MS
+            ):
+                terminal_candidates.append((-updated_at_ms, thread, status))
+
+        active_candidates.sort(key=lambda item: (item[0], item[1]))
+        terminal_candidates.sort(key=lambda item: item[0])
+
+        selected: list[tuple[dict[str, Any], str]] = [
+            (thr, st) for _, _, thr, st in active_candidates
+        ] + [(thr, st) for _, thr, st in terminal_candidates[:MAX_RECENT_TERMINAL_ACTIVITIES]]
+
+        items: list[dict[str, Any]] = []
+        for thread, status in selected[:MAX_LIVE_ACTIVITIES]:
+            harness_id = str(thread.get("harness") or "").strip().lower()
+            agent = _AGENT_SHORT_NAMES.get(harness_id, harness_id[:24] or "ACP")
+            raw_cwd = str(thread.get("cwd") or "").strip()
+            subtitle = (Path(raw_cwd).name or raw_cwd)[:80] if raw_cwd else ""
+            title = (str(thread.get("title") or "Untitled task").strip() or "Untitled task")[:80]
+
+            pending_approval: dict[str, Any] | None = None
+            pending_perms = [
+                p for p in (thread.get("pending_permissions") or ()) if isinstance(p, dict)
+            ]
+            if pending_perms:
+                first = pending_perms[0]
+                perm_id = str(first.get("request_id") or "").strip()[:80]
+                perm_title = (
+                    str(first.get("title") or "Permission requested").strip()
+                    or "Permission requested"
+                )[:120]
+                perm_detail = str(first.get("detail") or "").strip()[:400]
+                if perm_id:
+                    pending_approval = {
+                        "id": perm_id,
+                        "title": perm_title,
+                        "detail": perm_detail,
+                    }
+
+            items.append(
+                {
+                    "plugin_id": PLUGIN_ID,
+                    "id": str(thread["id"])[:96],
+                    "title": title,
+                    "agent": agent[:24],
+                    "subtitle": subtitle,
+                    "icon": ACTIVITY_ICON,
+                    "icon_path": ACTIVITY_ICON_PATH,
+                    "status": status,
+                    "stage_action_id": STAGE_ACTION_ID,
+                    "entries": self._build_activity_entries(thread),
+                    "pending_approval": pending_approval,
+                    "can_reply": True,
+                    "updated_at_ms": int(thread.get("updated_at_ms") or now),
+                }
+            )
+        return items
+
+    def _broadcast_activities_now(self) -> None:
+        if self._shutting_down or not self._can_update_activities():
+            return
+        self.notify("ui.update_activities", {"items": self._build_live_activities()})
+
     def _broadcast_panels_now(self) -> None:
         if self._shutting_down:
             return
@@ -665,6 +848,7 @@ class AcpWorkbenchWorker:
                 "ui.update_panel",
                 self._build_panel(action_id, shared_data=shared_data, updated_at_ms=ts_ms),
             )
+        self._broadcast_activities_now()
 
     def _schedule_broadcast(self, *, immediate: bool = False) -> None:
         if self._shutting_down:
@@ -1379,22 +1563,77 @@ class AcpWorkbenchWorker:
                     "ui.update_panel",
                     self._build_panel(sibling_id, shared_data=shared_data, updated_at_ms=ts_ms),
                 )
+        self._broadcast_activities_now()
         return self._build_panel(action_id, shared_data=shared_data, updated_at_ms=ts_ms)
 
-    def _resolve_permission_action(self, payload: dict[str, Any]) -> None:
+    async def handle_activity_action(self, params: dict[str, Any]) -> dict[str, Any]:
+        activity_id = str(params.get("activity_id") or "").strip()
+        action = str(params.get("action") or "").strip().lower()
+        approval_id = str(params.get("approval_id") or "").strip()
+        text = str(params.get("text") or "").strip()
+
+        if action not in ("approve", "deny", "reply", "focus"):
+            raise ValueError(f"Unsupported activity action: {action!r}")
+
+        thread = self._find_thread(activity_id)
+        if thread is None:
+            return {
+                "ok": False,
+                "error": "thread_not_found",
+                "items": self._build_live_activities(),
+            }
+
+        if action in ("approve", "deny"):
+            outcome = "allow_once" if action == "approve" else "reject"
+            resolved = self._resolve_permission_action(
+                {
+                    "thread_id": thread["id"],
+                    "request_id": approval_id,
+                    "outcome": outcome,
+                }
+            )
+            self._broadcast_panels_now()
+            return {"ok": resolved, "items": self._build_live_activities()}
+
+        if action == "reply":
+            if not text:
+                return {
+                    "ok": False,
+                    "error": "empty_reply",
+                    "items": self._build_live_activities(),
+                }
+            if thread["id"] in self._active_runs:
+                return {
+                    "ok": False,
+                    "error": "thread_busy",
+                    "items": self._build_live_activities(),
+                }
+            self._active_thread_id = thread["id"]
+            self._start_turn(thread, text)
+            return {"ok": True, "items": self._build_live_activities()}
+
+        self._active_thread_id = thread["id"]
+        self._persist_threads()
+        self._broadcast_panels_now()
+        return {"ok": True, "items": self._build_live_activities()}
+
+    def _resolve_permission_action(self, payload: dict[str, Any]) -> bool:
         req_id = str(payload.get("request_id") or payload.get("requestId") or "").strip()
         outcome = str(payload.get("outcome") or payload.get("decision") or "").strip()
         option_id = str(payload.get("option_id") or payload.get("optionId") or "").strip() or None
+        explicit_tid = str(payload.get("thread_id") or "").strip()
 
         pending = self._pending_permissions.get(req_id) if req_id else None
+        if pending is not None and explicit_tid and pending.thread_id != explicit_tid:
+            pending = None
         if pending is None:
-            target_tid = str(payload.get("thread_id") or self._active_thread_id or "").strip()
+            target_tid = explicit_tid or str(self._active_thread_id or "").strip()
             for cand in self._pending_permissions.values():
                 if not target_tid or cand.thread_id == target_tid:
                     pending = cand
                     break
         if pending is None:
-            return
+            return False
 
         acp_outcome = build_acp_permission_outcome(
             pending.options, outcome, option_id=option_id
@@ -1418,6 +1657,7 @@ class AcpWorkbenchWorker:
         if not pending.future.done():
             pending.future.set_result(acp_outcome)
         self._persist_threads()
+        return True
 
     def _report_to_call_action(self, payload: dict[str, Any]) -> None:
         target_id = str(payload.get("thread_id") or self._active_thread_id or "").strip()
@@ -1758,6 +1998,8 @@ class AcpWorkbenchWorker:
                 result: Any = await self.handle_initialize(params)
             elif method == "ui.action":
                 result = await self.handle_ui_action(params)
+            elif method == "activity.action":
+                result = await self.handle_activity_action(params)
             elif method == "tool.execute":
                 result = await self.handle_tool_execute(params)
             elif method == "hook.invoke":

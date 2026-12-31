@@ -36,6 +36,7 @@ SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 MAX_ARTWORK_SVG_BYTES = 64 * 1024
 MAX_ARTWORK_RASTER_BYTES = 256 * 1024
 MAX_PLUGIN_README_BYTES = 64 * 1024
+MAX_POINTER_PACKS_PER_PLUGIN = 8
 ARTWORK_ALLOWED_EXTS = (".svg", ".png", ".webp")
 README_ASSET_IMG_RE = re.compile(r"!\[[^\]]*\]\((?:\./)?assets/([^)\s]+)(?:\s[^)]*)?\)")
 SVG_FORBIDDEN_TAG_RE = re.compile(
@@ -65,6 +66,7 @@ ALLOWED_PERMISSIONS: frozenset[str] = frozenset(
         "surface:provide",
         "provider:register",
         "skin:provide",
+        "pointer:provide",
         "personalization:inject",
         "tool:register",
         "session:inject_event",
@@ -75,6 +77,7 @@ ALLOWED_PERMISSIONS: frozenset[str] = frozenset(
         "ui:sidebar",
         "ui:modal",
         "ui:stage",
+        "ui:activity_tray",
         "network:outbound",
     }
 )
@@ -164,6 +167,28 @@ ALLOWED_OBSERVE_HOOKS = frozenset(
         "onAssistantResponse",
         "onPointerActivity",
         "onSubagentEvent",
+    }
+)
+ALLOWED_POINTER_ARCHETYPES = frozenset({"liquid_glass", "sculpted_hand", "custom_svg"})
+ALLOWED_POINTER_SCOPES = frozenset({"both", "desktop", "stage"})
+ALLOWED_POINTER_SLEEVE_MODES = frozenset({"floating", "border_tethered"})
+ALLOWED_POINTER_HAND_VARIANTS = frozenset({"glove", "mochi"})
+ALLOWED_POINTER_FLIGHT_STYLES = frozenset({"direct", "arc", "swoop", "hop"})
+ALLOWED_POINTER_TAP_VFX = frozenset({"none", "ripple", "star_tap", "pop_heart", "sparkle"})
+ALLOWED_POINTER_TAP_CHOREOGRAPHIES = frozenset({"pulse", "boop_4phase"})
+ALLOWED_POINTER_PALETTE_KEYS = frozenset(
+    {
+        "primary",
+        "secondary",
+        "shadow",
+        "ink",
+        "cuff_top",
+        "cuff_bottom",
+        "sleeve_hi",
+        "sleeve_mid",
+        "sleeve_lo",
+        "accent",
+        "blush",
     }
 )
 
@@ -483,7 +508,16 @@ def _validate_i18n(root: Path, i18n: Any, errors: list[str]) -> None:
         _check_extra_keys(
             table,
             frozenset(
-                {"name", "description", "readme", "skins", "surfaces", "settings", "ui_actions"}
+                {
+                    "name",
+                    "description",
+                    "readme",
+                    "skins",
+                    "pointer_packs",
+                    "surfaces",
+                    "settings",
+                    "ui_actions",
+                }
             ),
             label,
             errors,
@@ -494,7 +528,7 @@ def _validate_i18n(root: Path, i18n: Any, errors: list[str]) -> None:
                 errors.append(f"{label}.{text_key} must be a string")
         if table.get("readme") is not None:
             _validate_readme_file(root, table["readme"], label=f"{label}.readme", errors=errors)
-        for map_key in ("skins", "surfaces"):
+        for map_key in ("skins", "pointer_packs", "surfaces"):
             slot_map = table.get(map_key)
             if slot_map is None:
                 continue
@@ -644,6 +678,7 @@ def validate_plugin(plugin_dir: Path) -> tuple[dict[str, Any] | None, list[str]]
         frozenset(
             {
                 "skins",
+                "pointer_packs",
                 "surfaces",
                 "personalization",
                 "talker_presets",
@@ -710,6 +745,197 @@ def validate_plugin(plugin_dir: Path) -> tuple[dict[str, Any] | None, list[str]]
                 _validate_css_table(dark, f"{label}.dark", errors)
             if not light and not dark:
                 errors.append(f"{label} must define light or dark CSS tokens")
+
+    pointer_packs = contributes.get("pointer_packs", [])
+    if pointer_packs:
+        if "pointer:provide" not in perms:
+            errors.append("contributes.pointer_packs requires permission 'pointer:provide'")
+        if not isinstance(pointer_packs, list):
+            errors.append("contributes.pointer_packs must be a list of tables")
+        else:
+            if len(pointer_packs) > MAX_POINTER_PACKS_PER_PLUGIN:
+                errors.append(
+                    f"Plugin declares more than {MAX_POINTER_PACKS_PER_PLUGIN} pointer packs"
+                )
+            seen_packs: set[str] = set()
+            for idx, pack in enumerate(pointer_packs):
+                label = f"contributes.pointer_packs[{idx}]"
+                if not isinstance(pack, dict):
+                    errors.append(f"{label} must be a table")
+                    continue
+                _check_extra_keys(
+                    pack,
+                    frozenset(
+                        {
+                            "id",
+                            "label",
+                            "archetype",
+                            "applies_to",
+                            "hotspot",
+                            "scale",
+                            "palette",
+                            "hand",
+                            "svg",
+                            "physics",
+                            "tap_vfx",
+                            "tap_choreography",
+                        }
+                    ),
+                    label,
+                    errors,
+                )
+                pack_id = str(pack.get("id") or "").strip()
+                if not SLOT_OPTION_ID_RE.match(pack_id):
+                    errors.append(f"{label}.id must be an ASCII slug: {pack_id!r}")
+                elif pack_id in seen_packs:
+                    errors.append(f"Duplicate pointer pack id: {pack_id!r}")
+                else:
+                    seen_packs.add(pack_id)
+                if not str(pack.get("label") or "").strip():
+                    errors.append(f"{label}.label must not be empty")
+                archetype = pack.get("archetype", "sculpted_hand")
+                if archetype not in ALLOWED_POINTER_ARCHETYPES:
+                    errors.append(f"{label}.archetype invalid: {archetype!r}")
+                applies_to = pack.get("applies_to", "both")
+                if applies_to not in ALLOWED_POINTER_SCOPES:
+                    errors.append(f"{label}.applies_to invalid: {applies_to!r}")
+                hotspot = pack.get("hotspot")
+                if hotspot is not None:
+                    if (
+                        not isinstance(hotspot, list)
+                        or len(hotspot) != 2
+                        or any(
+                            isinstance(v, bool)
+                            or not isinstance(v, (int, float))
+                            or not (0.0 <= float(v) <= 1.0)
+                            for v in hotspot
+                        )
+                    ):
+                        errors.append(f"{label}.hotspot must be [x, y] in [0.0, 1.0]")
+                scale = pack.get("scale", 1.0)
+                if (
+                    isinstance(scale, bool)
+                    or not isinstance(scale, (int, float))
+                    or not (0.6 <= float(scale) <= 1.6)
+                ):
+                    errors.append(f"{label}.scale must be in 0.6..1.6")
+                tap_vfx = pack.get("tap_vfx", "ripple")
+                if tap_vfx not in ALLOWED_POINTER_TAP_VFX:
+                    errors.append(f"{label}.tap_vfx invalid: {tap_vfx!r}")
+                tap_choreo = pack.get("tap_choreography", "pulse")
+                if tap_choreo not in ALLOWED_POINTER_TAP_CHOREOGRAPHIES:
+                    errors.append(f"{label}.tap_choreography invalid: {tap_choreo!r}")
+                palette = pack.get("palette")
+                if palette is not None:
+                    if not isinstance(palette, dict):
+                        errors.append(f"{label}.palette must be a table")
+                    else:
+                        _check_extra_keys(
+                            palette, ALLOWED_POINTER_PALETTE_KEYS, f"{label}.palette", errors
+                        )
+                        for pkey, pval in palette.items():
+                            if not isinstance(pval, str) or (
+                                pval.strip() and not HEX_COLOR_RE.match(pval.strip())
+                            ):
+                                errors.append(
+                                    f"{label}.palette.{pkey} must be a hex color: {pval!r}"
+                                )
+                hand = pack.get("hand")
+                if hand is not None:
+                    if not isinstance(hand, dict):
+                        errors.append(f"{label}.hand must be a table")
+                    else:
+                        _check_extra_keys(
+                            hand,
+                            frozenset(
+                                {"sleeve_mode", "style_variant", "slipstream", "goodbye_wave"}
+                            ),
+                            f"{label}.hand",
+                            errors,
+                        )
+                        if hand.get("sleeve_mode", "floating") not in ALLOWED_POINTER_SLEEVE_MODES:
+                            errors.append(f"{label}.hand.sleeve_mode invalid")
+                        if hand.get("style_variant", "glove") not in ALLOWED_POINTER_HAND_VARIANTS:
+                            errors.append(f"{label}.hand.style_variant invalid")
+                        for bkey in ("slipstream", "goodbye_wave"):
+                            if bkey in hand and not isinstance(hand[bkey], bool):
+                                errors.append(f"{label}.hand.{bkey} must be a boolean")
+                physics = pack.get("physics")
+                if physics is not None:
+                    if not isinstance(physics, dict):
+                        errors.append(f"{label}.physics must be a table")
+                    else:
+                        _check_extra_keys(
+                            physics,
+                            frozenset({"stiffness", "damping", "mass", "squash", "flight_style"}),
+                            f"{label}.physics",
+                            errors,
+                        )
+                        for pname, lo, hi in (
+                            ("stiffness", 180.0, 1200.0),
+                            ("damping", 10.0, 60.0),
+                            ("mass", 0.4, 2.0),
+                            ("squash", 0.0, 1.8),
+                        ):
+                            if pname in physics:
+                                val = physics[pname]
+                                if (
+                                    isinstance(val, bool)
+                                    or not isinstance(val, (int, float))
+                                    or not (lo <= float(val) <= hi)
+                                ):
+                                    errors.append(f"{label}.physics.{pname} must be in {lo}..{hi}")
+                        if (
+                            physics.get("flight_style", "direct")
+                            not in ALLOWED_POINTER_FLIGHT_STYLES
+                        ):
+                            errors.append(f"{label}.physics.flight_style invalid")
+                svg = pack.get("svg")
+                if archetype == "custom_svg" and svg is None:
+                    errors.append(f"{label} with archetype='custom_svg' requires svg")
+                if svg is not None:
+                    if not isinstance(svg, dict):
+                        errors.append(f"{label}.svg must be a table")
+                    else:
+                        _check_extra_keys(
+                            svg,
+                            frozenset({"asset", "dark_asset", "rotate_with_velocity"}),
+                            f"{label}.svg",
+                            errors,
+                        )
+                        if (
+                            "rotate_with_velocity" in svg
+                            and not isinstance(svg["rotate_with_velocity"], bool)
+                        ):
+                            errors.append(f"{label}.svg.rotate_with_velocity must be a boolean")
+                        for skey, req_asset in (("asset", True), ("dark_asset", False)):
+                            raw_svg = svg.get(skey)
+                            if raw_svg is None:
+                                if req_asset:
+                                    errors.append(f"{label}.svg.{skey} is required")
+                                continue
+                            checked_svg = _check_safe_rel_path(
+                                root, raw_svg, label=f"{label}.svg.{skey}", errors=errors
+                            )
+                            if isinstance(raw_svg, str):
+                                sparts = PurePosixPath(raw_svg.strip()).parts
+                                if (
+                                    not sparts
+                                    or sparts[0] != "assets"
+                                    or not raw_svg.strip().lower().endswith(".svg")
+                                ):
+                                    errors.append(
+                                        f"{label}.svg.{skey} must be a relative .svg under 'assets/'"
+                                    )
+                                elif checked_svg is not None:
+                                    if not checked_svg.is_file():
+                                        errors.append(
+                                            f"{label}.svg.{skey} file not found: {raw_svg!r}"
+                                        )
+                                    else:
+                                        _validate_artwork_file(
+                                            checked_svg, f"{label}.svg.{skey}", errors
+                                        )
 
     surfaces = contributes.get("surfaces", [])
     if surfaces:
@@ -1146,6 +1372,8 @@ def infer_slots(manifest: dict[str, Any]) -> list[str]:
     slots: list[str] = []
     if contributes.get("skins"):
         slots.append("skin")
+    if contributes.get("pointer_packs"):
+        slots.append("pointer")
     if contributes.get("surfaces"):
         slots.append("surface")
     if contributes.get("personalization") is not None:
