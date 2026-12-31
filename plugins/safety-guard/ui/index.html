@@ -308,19 +308,26 @@
         white-space: nowrap;
       }
       #condition {
-        font-size: 14px;
-        background: none;
-        padding: 0 3px 0 0;
-        gap: 7px;
+        font-size: 13px;
+        background: color-mix(in srgb, var(--tone) 12%, transparent);
+        box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 24%, transparent);
+        padding: 4px 10px 4px 8px;
+        gap: 6px;
       }
-      #condition::before,
-      .count span::before {
-        content: "";
-        flex: none;
-        width: 6px;
-        height: 6px;
-        border-radius: 50%;
-        background: var(--tone);
+      #condition .icon {
+        width: 14px;
+        height: 14px;
+        stroke-width: 2;
+      }
+      .active #condPaused,
+      .paused #condActive {
+        display: none;
+      }
+      .count span .icon {
+        width: 13px;
+        height: 13px;
+        stroke-width: 2;
+        color: var(--tone);
       }
       #toggle {
         font-size: 12px;
@@ -637,7 +644,16 @@
       <section id="status">
         <div class="row between">
           <div class="row" id="stateActions">
-            <span class="pill" role="status" id="condition"></span>
+            <span class="pill" role="status" id="condition">
+              <svg id="condActive" class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 3.25 19.5 6v5.25c0 4.6-3.1 8.1-7.5 9.5-4.4-1.4-7.5-4.9-7.5-9.5V6ZM9.25 12l2 2 3.75-4" />
+              </svg>
+              <svg id="condPaused" class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M10 9v6M14 9v6" />
+              </svg>
+              <span id="conditionLabel"></span>
+            </span>
             <button id="toggle">
               <svg id="pause" class="icon" viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M8 5v14M16 5v14" />
@@ -658,13 +674,25 @@
         </div>
         <div id="metrics">
           <div class="count allow">
-            <span data-en="Allowed" data-zh="已放行">Allowed</span><b id="allowed"></b>
+            <span>
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5 9.5 17 19 7.5" /></svg>
+              <span data-en="Allowed" data-zh="已放行">Allowed</span>
+            </span>
+            <b id="allowed"></b>
           </div>
           <div class="count require_approval">
-            <span data-en="Approval" data-zh="需确认">Approval</span><b id="approval_required"></b>
+            <span>
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9v4m0 3.5h.01M10.3 4.3 2.9 17.5a2 2 0 0 0 1.7 3h14.8a2 2 0 0 0 1.7-3L13.7 4.3a2 2 0 0 0-3.4 0Z" /></svg>
+              <span data-en="Approval" data-zh="需确认">Approval</span>
+            </span>
+            <b id="approval_required"></b>
           </div>
           <div class="count deny">
-            <span data-en="Blocked" data-zh="已拦截">Blocked</span><b id="denied"></b>
+            <span>
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="m6.5 6.5 11 11" /></svg>
+              <span data-en="Blocked" data-zh="已拦截">Blocked</span>
+            </span>
+            <b id="denied"></b>
           </div>
           <div class="window">
             <div class="muted">
@@ -1113,7 +1141,7 @@
       function render() {
         const { paused, level, stats, foreground, protected_window_active, dry_run } = state;
         byId("status").className = paused ? "paused" : "active";
-        byId("condition").textContent = paused ? t("Paused", "已暂停") : t("Active", "运行中");
+        byId("conditionLabel").textContent = paused ? t("Paused", "已暂停") : t("Active", "运行中");
         byId("toggleLabel").textContent = paused ? t("Resume", "恢复") : t("Pause", "暂停");
         byId("level").ariaLabel = t("Protection level", "防护级别");
         mark(byId("level"), level);

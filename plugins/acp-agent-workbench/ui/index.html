@@ -166,16 +166,10 @@
         background: var(--control-hover);
         border: 1px solid var(--line);
       }
-      .dot {
-        width: 7px;
-        height: 7px;
-        flex: none;
-        border-radius: 50%;
-        background: var(--faint);
-      }
-      .online {
-        background: var(--ok);
-        box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 10%, transparent);
+      .tag-missing {
+        color: var(--warn);
+        border-color: color-mix(in srgb, var(--warn) 30%, var(--line));
+        background: color-mix(in srgb, var(--warn) 8%, transparent);
       }
       .good {
         color: var(--ok);
@@ -571,18 +565,9 @@
         animation: spin 1.4s linear infinite;
         color: var(--blue);
       }
-      .pulse {
-        background: var(--blue);
-        animation: pulse 1.3s ease-in-out infinite;
-      }
       @keyframes spin {
         to {
           transform: rotate(360deg);
-        }
-      }
-      @keyframes pulse {
-        50% {
-          opacity: 0.3;
         }
       }
       [data-reduced="true"] * {
@@ -1405,17 +1390,22 @@
           if (!ok && $("cwd").value === config.cwd) $("cwd").value = pathValue();
         }
       };
-      function harnessDot(h) {
-        const dot = el("span", h?.available ? "dot online" : "dot");
-        label(dot, h?.available ? t("Available", "可用") : t("Not detected", "未检测到"));
-        return dot;
+      function harnessBadge(h, inPicker = false) {
+        if (inPicker) {
+          const glyph = icon(h?.available ? "check" : "alert", h?.available ? "good" : "muted");
+          label(glyph, h?.available ? t("Available", "可用") : t("Not detected", "未检测到"));
+          return glyph;
+        }
+        const glyph = icon("execute", h?.available ? "" : "muted");
+        label(glyph, h?.available ? t("Available", "可用") : t("Not detected", "未检测到"));
+        return glyph;
       }
       let railKey = "",
         pickerKey = "";
       function rail() {
         const harness = current();
         const name = harness?.label || active?.harness || t("Select harness", "选择编程代理");
-        $("choose").replaceChildren(harnessDot(harness), el("span", "clip", name));
+        $("choose").replaceChildren(harnessBadge(harness, false), el("span", "clip", name));
         if (harness) $("choose").append(el("span", "tag", protocol(harness)));
         $("choose").append(icon("down"));
         label($("choose"), [name, harness?.command, harness?.detail].filter(Boolean).join("\n"));
@@ -1429,7 +1419,9 @@
             ...data.harnesses.map((h) => {
               const info = el("span", "clip", h.label);
               info.append(el("small", "", h.command || t("Configure in settings", "在设置中配置")));
-              const b = el("button", "", harnessDot(h), info, el("span", "tag", protocol(h)));
+              const b = el("button", "", harnessBadge(h, true), info);
+              if (!h.available) b.append(el("span", "tag tag-missing", t("Not found", "未安装")));
+              b.append(el("span", "tag", protocol(h)));
               b.setAttribute("aria-pressed", h.id === harness?.id);
               b.title = [h.command, h.detail].filter(Boolean).join("\n");
               b.onclick = async () => {
@@ -1660,7 +1652,7 @@
         const article = el("article", "assistant", author);
         if (msg.thought) {
           const summary = el("summary", "", icon("fold", "fold"), t("Thinking", "思考过程"));
-          if (msg.streaming) summary.append(el("span", "dot pulse"));
+          if (msg.streaming) summary.append(icon("spin", "spin"));
           article.append(el("details", "reason", summary, el("p", "", msg.thought)));
         }
         const completed = [];
@@ -1670,7 +1662,7 @@
         }
         if (steps.length || completed.length) article.append(activity(steps, completed));
         if (msg.text) article.append(markdown(msg.text));
-        if (msg.streaming && !msg.thought) author.append(el("span", "dot pulse"));
+        if (msg.streaming && !msg.thought) author.append(icon("spin", "spin"));
         return article;
       }
       // Keep settled messages mounted so streaming does not reset selection or disclosures.
@@ -1867,7 +1859,13 @@
         $("status").replaceChildren();
         if (status !== "done" || !current()?.available || active?.pending_permissions?.length)
           $("status").append(
-            status === "idle" ? harnessDot(current()) : indicator(status),
+            status === "idle"
+              ? !loaded
+                ? icon("spin", "spin")
+                : current()?.available
+                  ? icon("check", "good")
+                  : icon("alert", "danger")
+              : indicator(status),
             el("span", "clip", state),
           );
         if (active?.pending_permissions?.length) {

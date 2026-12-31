@@ -160,7 +160,6 @@ svg {
   margin: auto;
   padding-inline: var(--gutter);
 }
-.topbar,
 .skill {
   background: color-mix(in srgb, var(--stage-base) 80%, transparent);
   -webkit-backdrop-filter: blur(20px) saturate(135%);
@@ -170,7 +169,16 @@ svg {
   position: sticky;
   top: 0;
   z-index: 2;
-  background-color: color-mix(in srgb, var(--stage-base) 48%, transparent);
+  background: transparent;
+  transition:
+    background-color 0.2s var(--ease),
+    box-shadow 0.2s var(--ease);
+}
+body.scrolled .topbar {
+  background-color: color-mix(in srgb, var(--stage-base) 78%, transparent);
+  -webkit-backdrop-filter: blur(20px) saturate(135%);
+  backdrop-filter: blur(20px) saturate(135%);
+  box-shadow: inset 0 -1px 0 var(--line);
 }
 .topbar .container,
 nav,
@@ -330,6 +338,7 @@ main {
 .card {
   display: block;
   min-width: 0;
+  container-type: inline-size;
   color: var(--ink);
   white-space: normal;
   background: var(--surface);
@@ -347,28 +356,43 @@ main {
   box-shadow: 0 4px 14px #21324510;
 }
 .caption {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-content: center;
-  row-gap: 6px;
-  column-gap: 10px;
-  min-height: 70px;
-  padding: 11px 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 54px;
+  padding: 10px 14px;
 }
 .caption strong {
+  flex: 0 1 auto;
+  min-width: 0;
   font-size: 14px;
   font-weight: 550;
-  line-height: 21px;
+  line-height: 22px;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 .caption-meta {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
+  flex: none;
   min-width: 0;
-  overflow: hidden;
+}
+@container (max-width: 315px) {
+  .caption {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-content: center;
+    row-gap: 5px;
+    column-gap: 8px;
+    min-height: 66px;
+  }
+  .view {
+    grid-area: 1/2/3;
+    align-self: center;
+    margin-left: 0;
+  }
 }
 .cat-tag {
   display: inline-flex;
@@ -421,27 +445,43 @@ main {
   font-size: 12px;
   gap: 4px;
 }
-.caption small,
-.view {
+.caption small {
   color: var(--secondary);
   font-size: 12px;
 }
 .view {
-  grid-area: 1/2/3;
-  align-self: center;
+  margin-left: auto;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 9px 0 11px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--call-fill) 11%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--call-fill) 16%, transparent);
+  color: var(--call-fill);
+  font-size: 12px;
+  font-weight: 520;
+  line-height: 1;
+  transition:
+    background-color 0.2s,
+    color 0.2s,
+    box-shadow 0.2s;
 }
 .view::after {
   content: "";
   display: inline-block;
-  width: 6px;
-  height: 6px;
+  width: 5px;
+  height: 5px;
   border: solid currentColor;
-  border-width: 1px 1px 0 0;
+  border-width: 1.25px 1.25px 0 0;
   transform: rotate(45deg);
-  margin: 0 3px 1px 6px;
+  margin: 0 1px 0 5px;
 }
 .card:hover .view {
-  color: var(--ink);
+  background: var(--call-fill);
+  box-shadow: none;
+  color: var(--call-ink);
 }
 .art {
   display: block;

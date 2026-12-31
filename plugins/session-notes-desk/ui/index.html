@@ -611,23 +611,58 @@
         color: var(--secondary);
         text-decoration: line-through;
       }
-      .dot {
-        display: inline-block;
-        width: 7px;
-        height: 7px;
-        border-radius: 50%;
-        background: var(--faint);
+      .prio {
+        display: inline-flex;
+        align-items: center;
+        height: 18px;
+        padding: 0 6px;
+        border-radius: 5px;
+        border: 1px solid var(--line);
+        background: var(--control-hover);
+        color: var(--secondary);
+        font-size: 11px;
+        font-weight: 500;
+        line-height: 1;
         flex: none;
       }
-      .live {
-        background: var(--call-fill);
-        box-shadow: 0 0 0 4px var(--wash);
+      .prio--medium {
+        border-color: color-mix(in srgb, var(--call-fill) 24%, var(--line));
+        background: color-mix(in srgb, var(--call-fill) 9%, transparent);
+        color: var(--call-fill);
       }
-      .medium {
-        background: var(--call-fill);
+      .prio--high {
+        border-color: color-mix(in srgb, var(--hangup-ink) 34%, var(--line));
+        background: color-mix(in srgb, var(--hangup-ink) 12%, transparent);
+        color: var(--hangup-ink);
       }
-      .high {
-        background: var(--hangup-ink);
+      #priority[data-priority="high"] {
+        color: var(--hangup-ink);
+        font-weight: 500;
+      }
+      #priority[data-priority="medium"] {
+        color: var(--call-fill);
+      }
+      .call-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 24px;
+        padding: 0 9px 0 7px;
+        border-radius: 99px;
+        border: 1px solid var(--line);
+        background: var(--surface-inset);
+        color: var(--secondary);
+        font-size: 12px;
+        font-weight: 500;
+      }
+      .call-pill svg {
+        width: 14px;
+        height: 14px;
+      }
+      .call-pill.live {
+        border-color: color-mix(in srgb, var(--call-fill) 24%, var(--line));
+        background: color-mix(in srgb, var(--call-fill) 11%, transparent);
+        color: var(--call-fill);
       }
       #itemsFooter {
         margin-top: 16px;
@@ -905,8 +940,7 @@
               />
             </div>
             <div class="row muted">
-              <span id="dot" class="dot medium"></span>
-              <select id="priority" data-label="priority">
+              <select id="priority" data-label="priority" data-priority="medium">
                 <option value="low" data-text="low"></option>
                 <option value="medium" selected data-text="medium"></option>
                 <option value="high" data-text="high"></option>
@@ -936,7 +970,14 @@
           </div>
         </section>
         <section id="feed" class="scroll" hidden>
-          <div class="row muted"><span class="dot" id="live"></span><span id="callStatus"></span></div>
+          <div class="row">
+            <span class="call-pill" id="liveBadge">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M3 10v4m4-8v12m5-15v18m5-14v10m4-7v4" />
+              </svg>
+              <span id="callStatus"></span>
+            </span>
+          </div>
           <button class="primary" id="pull" data-icon="refresh" data-text="pull"></button>
           <div id="turns"></div>
         </section>
@@ -1624,7 +1665,7 @@
         pressed($("more"), on);
       }
       function syncQuick() {
-        $("dot").className = "dot " + $("priority").value;
+        $("priority").dataset.priority = $("priority").value;
         $("submit").replaceChildren(icon(editing ? "check" : "plus"));
         label($("submit"), t(editing ? "update" : "add"));
         $("cancelEdit").hidden = !editing;
@@ -1712,12 +1753,10 @@
           name.title = t("edit");
           name.onclick = () => editTask(item);
           const meta = el("small", "row");
-          const dot = el("span", "dot " + item.priority);
-          dot.title = t(item.priority);
-          meta.append(
-            dot,
-            el("span", "", [t(item.priority), item.owner, item.due].filter(Boolean).join(" · ")),
-          );
+          const prio = el("span", "prio prio--" + item.priority, t(item.priority));
+          const extra = [item.owner, item.due].filter(Boolean).join(" · ");
+          meta.append(prio);
+          if (extra) meta.append(el("span", "", extra));
           info.append(name, meta);
           if (global) {
             const note = data.notes.find((n) => n.id === item.note_id);
@@ -1748,7 +1787,7 @@
         };
       $("clear").onclick = () => invoke("clear_completed", { note_id: active });
       function renderFeed() {
-        $("live").className = data.session_meta.live ? "dot live" : "dot";
+        $("liveBadge").className = data.session_meta.live ? "call-pill live" : "call-pill";
         $("callStatus").textContent = t(data.session_meta.live ? "live" : "offline");
         const feed = $("turns");
         feed.replaceChildren();

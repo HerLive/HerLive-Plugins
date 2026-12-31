@@ -1390,5 +1390,8 @@ drawer.onclose = () => {
   else history.replaceState(null, "", location.pathname + location.search);
 };
 window.addEventListener("hashchange", syncDrawer);
+const syncScrollHeader = () => document.body.classList.toggle("scrolled", window.scrollY > 4);
+window.addEventListener("scroll", syncScrollHeader, { passive: true });
+syncScrollHeader();
 applyLanguage();
 loadRegistry(state.feed);
