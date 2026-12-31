@@ -187,16 +187,20 @@ All coordinates (`cursor_norm`, `at`, `rect`) use top-left normalized `0..1000` 
 
 Every message uses `bridge: "HerLivePluginBridge"` over `window.parent.postMessage(...)` and `window.addEventListener("message", ...)`.
 
+**Host Chrome vs Canvas Rule**: In all modes (`stage`, `sidebar`, `modal`), HerLive owns the standardized top header bar (macOS traffic-light clearance, collapsed sidebar toggle, draggable titlebar region, live-call return pill, and persistent right-sidebar/modal icons). The iframe renders edge-to-edge directly below the Host top bar and must **never** draw its own window titlebar or traffic-light offset. Use `chrome.update` to synchronize dynamic titles, subtitles, badges, or up to 3 compact header actions.
+
 ### Host -> Iframe Messages
 
-- **Initial handshake**: `{"bridge": "HerLivePluginBridge", "type": "ready", "plugin_id": str, "action_id": str, "theme": {"theme": "light"|"dark", "skin": str, "reducedMotion": bool, "highContrast": bool, "tokens": {"--scene": "...", ...}}}`
+- **Initial handshake**: `{"bridge": "HerLivePluginBridge", "type": "ready", "plugin_id": str, "action_id": str, "mode": "sidebar"|"modal"|"stage", "theme": {"theme": "light"|"dark", "skin": str, "reducedMotion": bool, "highContrast": bool, "tokens": {"--scene": "...", ...}}}`
 - **Theme sync**: `{"bridge": "HerLivePluginBridge", "type": "theme", "theme": {"theme": "light"|"dark", "skin": str, "reducedMotion": bool, "highContrast": bool, "tokens": {"--scene": "...", ...}}}`
 - **Panel state update**: `{"bridge": "HerLivePluginBridge", "type": "panel", "panel": PluginPanelState}`
+- **Host top-bar action click**: `{"bridge": "HerLivePluginBridge", "type": "chrome.action", "action_id": str}`
 - **Correlated response**: `{"bridge": "HerLivePluginBridge", "type": "response", "id": "<req_id>", "ok": true, "result": ...}` or `{"bridge": "HerLivePluginBridge", "type": "response", "id": "<req_id>", "ok": false, "error": "..."}`
 
 ### Iframe -> Host Messages
 
 - **Ready signal**: `{"bridge": "HerLivePluginBridge", "type": "ready"}`
+- **Update Host top-bar chrome** (`id` optional; omit for fire-and-forget or pass `id` for correlated ack): `{"bridge": "HerLivePluginBridge", "type": "chrome.update", "id"?: "<req_id>", "title"?: str (<=80), "subtitle"?: str (<=96), "badge"?: str (<=24), "actions"?: [{"id": str, "label": str (<=24), "icon"?: str, "disabled"?: bool}] (<=3)}`
 - **Read context**: `{"bridge": "HerLivePluginBridge", "type": "context.read", "id": "<req_id>", "scope": "context:meta" | "context:transcript" | "context:notes" | "context:history" | "context:screen" | "context:debug_surface", "params"?: {...}}`
 - **Invoke UI action**: `{"bridge": "HerLivePluginBridge", "type": "plugin.invoke", "id": "<req_id>", "event": str, "payload"?: {...}}`
 - **Inject external event**: `{"bridge": "HerLivePluginBridge", "type": "session.inject_event", "id": "<req_id>", "content": str, "event_type"?: str, "wake_policy"?: "idle_only" | "next_turn" | "urgent"}`

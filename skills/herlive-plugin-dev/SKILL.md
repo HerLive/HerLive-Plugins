@@ -73,13 +73,20 @@ Plugins read only from Server's read-only mirrors (`SessionMirror`, read-only `s
 4. Never exceed hard caps (`2,000` chars for `custom_instructions` and `ExternalEvent`, `64` external tools).
 5. Never mutate `sessions.db` directly or bypass `.herlive` redaction.
 
-## Step 5: Declarative & Sandboxed `iframe` Workspace UI
+## Step 5: Declarative & Sandboxed `iframe` Workspace UI (Chrome vs Canvas Contract)
 
-Every `[[contributes.ui_actions]]` registers a workspace entry opening a parallel right `sidebar` rounded pane, taking over the main center `stage` pane (leaving the left session sidebar and active calls intact), or opening a `modal` dialog:
+Every `[[contributes.ui_actions]]` declares one of three workspace modes:
 
-- **Declarative Renderer (`renderer = "declarative"`)**: Zero HTML/JS required. Your runtime worker handles `ui.action` requests and pushes `ui.update_panel` notifications containing `PluginPanelState` blocks (`markdown`, `status`, `kv`, `list`, `button`, `input`) rendered with HerLive's native glass tokens.
-- **Sandboxed `iframe` Renderer (`renderer = "iframe"`, `entry = "ui/index.html"`)**: Served under strict CSP with zero external script CDNs. Communicate with the workspace exclusively through `HerLivePluginBridge` (`window.parent.postMessage` with `bridge: "HerLivePluginBridge"`):
-  - Send `{bridge: "HerLivePluginBridge", type: "ready"}` on load and listen for host `ready` / `theme` (`theme.tokens`) and `panel` updates.
+- **`mode = "stage"`** (`ui:stage`): Primary view replacing the center canvas while keeping active calls alive; mounted as a navigation entry in the left sidebar directly below Plugin Marketplace.
+- **`mode = "sidebar"`** (`ui:sidebar`): Companion parallel rounded pane toggled from the persistent top-right header rail; composable side-by-side with both live conversations and `stage` plugins.
+- **`mode = "modal"`** (`ui:modal`): Lightweight `GlassDialog` sheet toggled from the persistent top-right header rail.
+
+**Mandatory Host Chrome Contract**: HerLive always owns the top titlebar rail (macOS traffic-light safe area, collapsed sidebar toggle, window drag area, return-to-call control, and persistent companion icons). Plugins own **only** the canvas below it—**never draw custom window titlebars, traffic-light padding, sidebar toggles, or duplicate "Back to chat" buttons inside your plugin UI**.
+
+- **Declarative Renderer (`renderer = "declarative"`)**: Zero HTML/JS required. Your runtime worker handles `ui.action` requests and pushes `ui.update_panel` notifications containing `PluginPanelState` (`title`, `badge`, and `blocks`: `markdown`, `status`, `kv`, `list`, `button`, `input`) rendered with HerLive's native glass tokens (auto-centered to `820px` max width in `stage` mode).
+- **Sandboxed `iframe` Renderer (`renderer = "iframe"`, `entry = "ui/index.html"`)**: Full-bleed edge-to-edge canvas below the Host top bar, served under strict CSP with zero external script CDNs. Communicate exclusively through `HerLivePluginBridge` (`window.parent.postMessage` with `bridge: "HerLivePluginBridge"`):
+  - Send `{bridge: "HerLivePluginBridge", type: "ready"}` on load and listen for host `ready` (`mode`, `theme.tokens`), `theme`, `panel`, and `chrome.action` updates.
+  - Update the Host top bar dynamically via `{bridge: "HerLivePluginBridge", type: "chrome.update", title?, subtitle?, badge?, actions?}` (up to `3` compact actions; clicks arrive as `{bridge: "HerLivePluginBridge", type: "chrome.action", action_id}`).
   - Send correlated RPC messages (`{bridge: "HerLivePluginBridge", type: "context.read" | "plugin.invoke" | "session.inject_event", id, ...}`) and resolve replies from `{bridge: "HerLivePluginBridge", type: "response", id, ok, result | error}`.
 
 ## Step 6: Verify, Smoke-Test & Publish
