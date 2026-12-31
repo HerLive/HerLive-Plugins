@@ -1,7 +1,7 @@
 schema_version = 1
 id = "herlive.persona-studio"
-name = "Persona Studio"
-version = "1.0.0"
+name = "Assistant Personas"
+version = "1.0.1"
 description = "Shape HerLive's real-time personality with 8 curated behavioral presets—from proactive Mind Reader and Careful Copilot to Meeting Scribe and Voice Dictation—plus custom prompt authoring."
 author = "HerLive Team"
 readme = "README.md"
@@ -20,7 +20,7 @@ tone = "#6c648c"
 tint = "#d6d1e7"
 
 [i18n.zh-CN]
-name = "协作人设工坊"
+name = "助手人设"
 description = "内置 8 套实时交互人设预设（读心快手、谨慎副驾、会议纪要、语音润色、结对工程师等），支持主动度/详略调节与自定义系统提示词。"
 readme = "README.zh-CN.md"
 
@@ -50,8 +50,8 @@ description = "追加到当前人设之后的自定义行为约束与偏好规�
 placeholder = "可选：补充专属行为规范、术语偏好或边界要求..."
 
 [i18n.zh-CN.ui_actions.persona_modal]
-label = "人设工坊"
-title = "协作人设工坊"
+label = "助手人设"
+title = "助手人设"
 
 [settings]
 mount_section = "general"
@@ -158,7 +158,7 @@ default = ""
 placeholder = "Optional extra behavioral rules..."
 
 [contributes.personalization]
-template = "Persona Studio is active for this session; follow the behavioral persona profile below."
+template = "Assistant Personas is active for this session; follow the behavioral persona profile below."
 
 [contributes.hooks]
 lifecycle = ["onSessionStart"]
@@ -167,7 +167,7 @@ sync_timeout_ms = 500
 [[contributes.ui_actions]]
 id = "persona_modal"
 label = "Personas"
-title = "Persona Studio"
+title = "Assistant Personas"
 icon = "sparkle"
 icon_path = "M12 3.5 13.7 8.8 19 10.5l-5.3 1.7L12 17.5l-1.7-5.3L5 10.5l5.3-1.7ZM18.5 3.5l.6 1.9 1.9.6-1.9.6-.6 1.9-.6-1.9-1.9-.6 1.9-.6ZM5.5 16.5l.6 1.9 1.9.6-1.9.6-.6 1.9-.6-1.9-1.9-.6 1.9-.6Z"
 mode = "modal"

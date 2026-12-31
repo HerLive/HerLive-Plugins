@@ -192,8 +192,8 @@ def test_manifest_matches_official_contract() -> None:
     manifest = tomllib.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
     assert manifest["schema_version"] == 1
     assert manifest["id"] == "herlive.session-notes-desk"
-    assert manifest["name"] == "Session Notes & Actions"
-    assert manifest["version"] == "1.0.0"
+    assert manifest["name"] == "Notes & Tasks"
+    assert manifest["version"] == "1.0.1"
     assert manifest["author"] == "HerLive Team"
     assert manifest["min_core_protocol"] == 1
     assert set(manifest["permissions"]) == {
@@ -212,10 +212,10 @@ def test_manifest_matches_official_contract() -> None:
         "tone": "#397366",
         "tint": "#bbd9d0",
     }
-    assert manifest["i18n"]["zh-CN"]["name"] == "会话纪要与待办"
+    assert manifest["i18n"]["zh-CN"]["name"] == "会议纪要与待办"
     assert manifest["i18n"]["zh-CN"]["ui_actions"]["notes_desk"] == {
         "label": "纪要与待办",
-        "title": "会话纪要与待办",
+        "title": "会议纪要与待办",
     }
     assert manifest["settings"]["mount_section"] == "general"
     field_keys = [field["key"] for field in manifest["settings"]["fields"]]
@@ -505,7 +505,7 @@ def test_worker_external_tools_and_localized_zh_cn(tmp_path: Path) -> None:
         panel = harness.call(
             "ui.action", {"action_id": "notes_desk", "event": "open", "payload": {}}
         )
-        assert panel["title"] == "会话纪要与待办"
+        assert panel["title"] == "会议纪要与待办"
         assert "欢迎" in panel["data"]["notes"][0]["title"]
 
         # Create a Chinese meeting note and append under an existing heading via tool.execute.

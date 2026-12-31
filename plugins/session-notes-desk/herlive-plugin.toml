@@ -1,7 +1,7 @@
 schema_version = 1
 id = "herlive.session-notes-desk"
-name = "Session Notes & Actions"
-version = "1.0.0"
+name = "Notes & Tasks"
+version = "1.0.1"
 description = "Full-stage workspace for persistent meeting notes, checkable action items, live call transcript capture, and clean Markdown export."
 author = "HerLive Team"
 readme = "README.md"
@@ -24,7 +24,7 @@ tone = "#397366"
 tint = "#bbd9d0"
 
 [i18n.zh-CN]
-name = "会话纪要与待办"
+name = "会议纪要与待办"
 description = "整页式会议纪要与可执行待办工作台，支持实时摘录通话转写、勾选跟踪、语音回传与一键导出 Markdown。"
 readme = "README.zh-CN.md"
 
@@ -44,7 +44,7 @@ placeholder = "例如：Alex"
 
 [i18n.zh-CN.ui_actions.notes_desk]
 label = "纪要与待办"
-title = "会话纪要与待办"
+title = "会议纪要与待办"
 
 [settings]
 mount_section = "general"
@@ -93,7 +93,7 @@ timeout_ms = 10000
 
 [[contributes.external_tools]]
 name = "append_session_note"
-description = "Append a takeaway or structured entry to the active or specified note in Session Notes & Actions."
+description = "Append a takeaway or structured entry to the active or specified note in Notes & Tasks."
 is_read_only = false
 focus_impact = "unaffected"
 freshness_policy = "always"
@@ -185,8 +185,8 @@ observe = ["onTranscriptUpdate"]
 
 [[contributes.ui_actions]]
 id = "notes_desk"
-label = "Notes & Actions"
-title = "Session Notes & Actions"
+label = "Notes & Tasks"
+title = "Notes & Tasks"
 icon = "notes"
 icon_path = "M6.5 3.5h8L19 8v12.5a1 1 0 0 1-1 1H6.5a1.5 1.5 0 0 1-1.5-1.5V5a1.5 1.5 0 0 1 1.5-1.5ZM14 3.5V8.5H19M8.5 12h7M8.5 15.5h5"
 mode = "stage"

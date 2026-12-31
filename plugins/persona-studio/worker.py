@@ -204,9 +204,9 @@ class PersonaStudioWorker:
         is_zh = self._locale.lower().startswith("zh")
         preset_label = preset.name_zh if is_zh else preset.name
         title = (
-            f"协作人设工坊 · {preset_label}"
+            f"助手人设 · {preset_label}"
             if is_zh
-            else f"Persona Studio · {preset_label}"
+            else f"Assistant Personas · {preset_label}"
         )
 
         return {

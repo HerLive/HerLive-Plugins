@@ -20,14 +20,14 @@ Official open plugin registry, starter plugins, and self-updating AI development
 ## Repository Layout
 
 - `plugins/` — Official first-party plugins automatically validated, packaged into reproducible ZIPs, and SHA-256-hashed by CI:
-  - [`acp-agent-workbench`](plugins/acp-agent-workbench/README.md) — Real ACP JSON-RPC 2.0 & local CLI (`claude`, `codex`, `gemini`, `opencode`) coding workbench with streaming tool calls, permission approvals, and voice briefings (`sidebar` + `stage`).
-  - [`session-notes-desk`](plugins/session-notes-desk/README.md) — Full-stage persistent meeting notes, checkable action items, live call transcript capture, and Markdown export (`stage`).
-  - [`persona-studio`](plugins/persona-studio/README.md) — 8 curated real-time collaboration personas (Mind Reader, Careful Copilot, Meeting Scribe, Voice Dictation, Pair Programmer, Screen Tutor, Quiet Desk, Custom) with L1 prompt preview (`modal`).
-  - [`safety-guard`](plugins/safety-guard/README.md) — Sub-80 ms Deny-Overrides execution gate blocking destructive commands/hotkeys, guarding sensitive windows, and recording a live audit log (`modal`).
-  - [`browser-cdp-surface`](plugins/browser-cdp-surface/README.md) — Zero-dependency Chrome DevTools Protocol (`RpcSurfaceProvider`) surface operating browser tabs in the background without stealing the host cursor.
-  - [`local-inference-presets`](plugins/local-inference-presets/README.md) — Zero-code `TalkerCompat` presets for Ollama, LM Studio, Apple Silicon MLX-LM, llama.cpp Server, SiliconFlow, and Groq Cloud.
-  - [`amber-atelier-skin`](plugins/amber-atelier-skin/README.md) — Warm parchment & roasted-amber light/dark semantic palette skin.
-  - [`nordic-slate-skin`](plugins/nordic-slate-skin/README.md) — Crisp glacial-stone & arctic-navy light/dark semantic palette skin.
+  - [`acp-agent-workbench`](plugins/acp-agent-workbench/README.md) — **Background Agents**: Real ACP JSON-RPC 2.0 & local CLI (`claude`, `codex`, `gemini`, `opencode`) background coding agents with streaming tool calls, permission approvals, and voice briefings (`sidebar` + `stage`).
+  - [`session-notes-desk`](plugins/session-notes-desk/README.md) — **Notes & Tasks**: Full-stage persistent meeting notes, checkable action items, live call transcript capture, and Markdown export (`stage`).
+  - [`persona-studio`](plugins/persona-studio/README.md) — **Assistant Personas**: 8 curated real-time collaboration personas (Mind Reader, Careful Copilot, Meeting Scribe, Voice Dictation, Pair Programmer, Screen Tutor, Quiet Desk, Custom) with L1 prompt preview (`modal`).
+  - [`safety-guard`](plugins/safety-guard/README.md) — **Safety Guard**: Sub-80 ms Deny-Overrides execution gate blocking destructive commands/hotkeys, guarding sensitive windows, and recording a live audit log (`modal`).
+  - [`browser-cdp-surface`](plugins/browser-cdp-surface/README.md) — **Browser Control (CDP)**: Zero-dependency Chrome DevTools Protocol (`RpcSurfaceProvider`) browser control operating tabs in the background without stealing the host cursor.
+  - [`local-inference-presets`](plugins/local-inference-presets/README.md) — **Local Model Presets**: Zero-code `TalkerCompat` presets for Ollama, LM Studio, Apple Silicon MLX-LM, llama.cpp Server, SiliconFlow, and Groq Cloud.
+  - [`amber-atelier-skin`](plugins/amber-atelier-skin/README.md) — **Warm Amber**: Warm parchment & roasted-amber light/dark semantic palette skin.
+  - [`nordic-slate-skin`](plugins/nordic-slate-skin/README.md) — **Nordic Slate**: Crisp glacial-stone & arctic-navy light/dark semantic palette skin.
 - `community/registry.json` — Community-maintained (`verified`) plugin directory. Submit a PR here to list your plugin in the official gallery.
 - `skills/herlive-plugin-dev/` — Self-updating AI agent skill (`check_update.py`, `scaffold_plugin.py`, `verify_plugin.py`, artwork guide, and full v1 contract reference).
 - `web/` — Zero-build Option-B mineral-glass plugin gallery frontend (live `fetch('./registry.json')`, bilingual search, custom feed URL switcher, and 20-permission audit cards).

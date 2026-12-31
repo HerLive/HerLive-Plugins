@@ -1,4 +1,4 @@
-"""Atomic JSON persistence, localized templates, and Markdown export for Session Notes & Actions.
+"""Atomic JSON persistence, localized templates, and Markdown export for Notes & Tasks.
 
 Pure Python 3.11+ stdlib module. Keeps persisted notes and action items crash-safe on disk while
 enforcing HerLive's 256 KB `PluginPanelState.data` ceiling.
@@ -155,18 +155,18 @@ def _template_spec(template_id: str, locale: str) -> tuple[str, list[str], str]:
 def _starter_note_spec(locale: str) -> tuple[str, list[str], str]:
     if is_zh_locale(locale):
         return (
-            "欢迎使用会话纪要工作台",
+            "欢迎使用会议纪要与待办",
             ["meeting", "welcome"],
             (
                 "## 使用指南\n\n"
-                "- 在左侧创建或切换会话纪要，支持会议纪要、调研记录、站会简报与空白模板。\n"
+                "- 在左侧创建或切换笔记，支持会议纪要、调研记录、站会简报与空白模板。\n"
                 "- 通话中点击拉取转写，即可将实时对话摘录一键插入当前纪要。\n"
                 "- 在右侧记录可执行待办、指定负责人与截止时间，"
                 "并随时一键导出 Markdown 或回传通话摘要。"
             ),
         )
     return (
-        "Welcome to Session Notes & Actions",
+        "Welcome to Notes & Tasks",
         ["meeting", "welcome"],
         (
             "## Getting Started\n\n"

@@ -1,8 +1,8 @@
-# Local & Edge Model Presets
+# Local Model Presets
 
 A zero-code provider preset pack that adds 6 pre-configured local and edge model endpoints directly into **Settings -> Models**, so you can connect local runtimes or fast inference clouds in seconds.
 
-![Local & Edge Model Presets inside Settings -> Models](assets/preview-settings.webp)
+![Local Model Presets inside Settings -> Models](assets/preview-settings.webp)
 
 ## Key Capabilities
 
@@ -25,7 +25,7 @@ A zero-code provider preset pack that adds 6 pre-configured local and edge model
 
 ## Quick Start & Tips
 
-1. Install and enable **Local & Edge Model Presets** in **Settings -> Plugins**.
+1. Install and enable **Local Model Presets** in **Settings -> Plugins**.
 2. Open **Settings -> Models -> Add Provider** and pick any of the 6 presets from the provider template dropdown.
 3. For local servers (Ollama, LM Studio, MLX-LM, llama.cpp), start your local runtime first and leave **API Key** blank; for SiliconFlow or Groq Cloud, paste your API key.
 4. Click **Fetch Models** to verify connectivity and select a vision-capable model if you use live screen collaboration.

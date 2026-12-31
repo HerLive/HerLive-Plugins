@@ -1,7 +1,7 @@
 schema_version = 1
 id = "herlive.nordic-slate-skin"
 name = "Nordic Slate"
-version = "1.0.0"
+version = "1.0.1"
 description = "Crisp glacial-stone light and arctic-navy dark semantic palette inspired by Nordic mineral glass."
 author = "HerLive Team"
 readme = "README.md"
@@ -15,10 +15,10 @@ tone = "#4f6780"
 tint = "#ccd9e6"
 
 [i18n.zh-CN]
-name = "北欧冷石"
+name = "北欧冷灰"
 description = "冰川岩灰与深海黛蓝两套低饱和度矿物玻璃配色，清爽克制、久看不累。"
 readme = "README.zh-CN.md"
-skins = { nordic-slate = "北欧冷石" }
+skins = { nordic-slate = "北欧冷灰" }
 
 [[contributes.skins]]
 id = "nordic-slate"

@@ -19,7 +19,7 @@ MAX_L1_CUSTOM_INSTRUCTIONS_CHARS = 2_000
 # Must match `[contributes.personalization].template` in `herlive-plugin.toml` so combined
 # L1 output (`static + "\n\n" + hook`) never truncates mid-sentence at Core's 2,000-char cap.
 STATIC_PERSONALIZATION_HEADER = (
-    "Persona Studio is active for this session; follow the behavioral persona profile below."
+    "Assistant Personas is active for this session; follow the behavioral persona profile below."
 )
 DEFAULT_HOOK_MAX_CHARS = (
     MAX_L1_CUSTOM_INSTRUCTIONS_CHARS - len(STATIC_PERSONALIZATION_HEADER) - 2

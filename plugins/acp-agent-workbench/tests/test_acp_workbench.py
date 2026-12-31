@@ -566,8 +566,8 @@ def test_manifest_schema_and_contract() -> None:
 
     assert data["schema_version"] == 1
     assert data["id"] == "herlive.acp-agent-workbench"
-    assert data["name"] == "ACP Agent Workbench"
-    assert data["version"] == "1.0.0"
+    assert data["name"] == "Background Agents"
+    assert data["version"] == "1.0.1"
     assert data["author"] == "HerLive Team"
     assert data["readme"] == "README.md"
     assert data["min_core_protocol"] == 1
@@ -590,11 +590,17 @@ def test_manifest_schema_and_contract() -> None:
     }
 
     zh = data["i18n"]["zh-CN"]
-    assert zh["name"] == "后台研发工兵 (ACP)"
+    assert zh["name"] == "后台 Agent 委派"
     assert zh["readme"] == "README.zh-CN.md"
     assert zh["settings"]["allow_voice_approval"]["label"] == "允许语音确认权限审批"
-    assert zh["ui_actions"]["workbench_sidebar"] == {"label": "研发工兵", "title": "后台研发工兵"}
-    assert zh["ui_actions"]["workbench_stage"] == {"label": "研发工作台", "title": "后台研发工作台"}
+    assert zh["ui_actions"]["workbench_sidebar"] == {
+        "label": "后台委派",
+        "title": "后台 Agent 委派",
+    }
+    assert zh["ui_actions"]["workbench_stage"] == {
+        "label": "后台委派",
+        "title": "后台 Agent 委派",
+    }
 
     field_keys = [f["key"] for f in data["settings"]["fields"]]
     assert field_keys == [
@@ -611,6 +617,10 @@ def test_manifest_schema_and_contract() -> None:
 
     ui_actions = {a["id"]: a for a in data["contributes"]["ui_actions"]}
     assert set(ui_actions.keys()) == {"workbench_sidebar", "workbench_stage"}
+    assert ui_actions["workbench_sidebar"]["label"] == "Agents"
+    assert ui_actions["workbench_sidebar"]["title"] == "Background Agents"
+    assert ui_actions["workbench_stage"]["label"] == "Background Agents"
+    assert ui_actions["workbench_stage"]["title"] == "Background Agents"
     assert ui_actions["workbench_sidebar"]["mode"] == "sidebar"
     assert ui_actions["workbench_stage"]["mode"] == "stage"
     assert ui_actions["workbench_sidebar"]["entry"] == "ui/index.html"

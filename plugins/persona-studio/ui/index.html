@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Persona Studio</title>
+    <title>Assistant Personas</title>
     <style>
       :root {
         color-scheme: light;
@@ -730,7 +730,7 @@
         detailed:
           "Explain the reasoning step by step in plain spoken language while pacing alongside what is visible on screen.",
       };
-      const reservedChars = 89; // Manifest template and two separating newlines.
+      const reservedChars = 93; // Manifest template and two separating newlines.
       function previewDraft() {
         const preset = state.presets.find((item) => item.id === state.active_preset);
         const level = (key) => (draft[key] === "preset_default" ? preset[key] : draft[key]);

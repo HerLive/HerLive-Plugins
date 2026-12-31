@@ -13,8 +13,9 @@ const I18N = {
     dark: "深色",
     categories: "插件分类",
     all: "全部",
-    appearance: "外观",
     productivity: "效率",
+    appearance: "外观",
+    model: "模型",
     devices: "设备",
     tools: "工具",
     search: "搜索插件",
@@ -64,9 +65,10 @@ const I18N = {
     dark: "Dark",
     categories: "Plugin categories",
     all: "All",
-    appearance: "Appearance",
     productivity: "Productivity",
-    devices: "Devices",
+    appearance: "Appearance",
+    model: "Model",
+    devices: "Device",
     tools: "Tools",
     search: "Search plugins",
     loading: "Loading plugins…",
@@ -196,11 +198,13 @@ const PERMISSIONS = {
 const HEX_COLOR_RE = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
 const MAX_README_CHARS = 131_072;
 
+const initialFeed = new URLSearchParams(location.search).get("registry") || DEFAULT_REGISTRY;
 const state = {
   lang: navigator.language.toLowerCase().startsWith("zh") ? "zh" : "en",
   dark: matchMedia("(prefers-color-scheme: dark)").matches,
   category: "all",
-  feed: new URLSearchParams(location.search).get("registry") || DEFAULT_REGISTRY,
+  feed: initialFeed,
+  customFeed: initialFeed !== DEFAULT_REGISTRY,
   feedBase: location.href,
   siteBase: "",
   plugins: [],
@@ -257,6 +261,46 @@ function parseArtwork(raw, base, siteBase) {
   return { coverUrl, coverDarkUrl, tone, tint };
 }
 
+function normalizeWebSlot(slot) {
+  switch (slot) {
+    case "skin":
+    case "surface":
+    case "provider":
+    case "hook":
+    case "personalization":
+    case "ui":
+    case "tool_pack":
+      return slot;
+    case "perception":
+      return "surface";
+    case "hooks":
+      return "hook";
+    case "ui_actions":
+      return "ui";
+    case "tools":
+    case "external_tools":
+      return "tool_pack";
+    default:
+      return null;
+  }
+}
+
+function resolveSlotCategory(slots) {
+  const present = new Set();
+  for (const slot of slots) {
+    const normalized = normalizeWebSlot(slot);
+    if (normalized) present.add(normalized);
+  }
+  if (present.has("skin")) return { category: "appearance", art: "cursor" };
+  if (present.has("surface")) return { category: "devices", art: "remote" };
+  if (present.has("provider")) return { category: "model", art: "layers" };
+  if (present.has("personalization")) return { category: "productivity", art: "messages" };
+  if (present.has("ui") && present.has("tool_pack")) return { category: "productivity", art: "messages" };
+  if (present.has("hook")) return { category: "tools", art: "layers" };
+  if (present.has("ui")) return { category: "productivity", art: "messages" };
+  return { category: "tools", art: "layers" };
+}
+
 function parsePlugin(entry, base, siteBase) {
   const { id, name, version, slots = [], permissions = [], description = "", author = "" } = entry;
   if (
@@ -272,20 +316,9 @@ function parsePlugin(entry, base, siteBase) {
     throw new Error("Invalid plugin metadata");
 
   // A custom feed can reuse an official ID; never confer official trust to custom feeds.
-  const officialFeed = state.feed === DEFAULT_REGISTRY;
+  const officialFeed = !state.customFeed;
   const trust = officialFeed && ["official", "verified"].includes(entry.trust) ? entry.trust : "external";
-  let category = "tools";
-  let art = "layers";
-  if (slots.includes("skin")) {
-    category = "appearance";
-    art = "cursor";
-  } else if (slots.includes("surface") || slots.includes("perception")) {
-    category = "devices";
-    art = "remote";
-  } else if (slots.includes("personalization") || slots.includes("ui")) {
-    category = "productivity";
-    art = "messages";
-  }
+  const { category, art } = resolveSlotCategory(slots);
   const source = webUrl(entry.source_url, base);
   const archive = webUrl(entry.archive_url, base);
   const readme_url = rewriteSiteAsset(webUrl(entry.readme_url, base), base, siteBase)?.href || null;
@@ -314,6 +347,26 @@ function element(tag, text, className) {
   if (text) node.textContent = text;
   if (className) node.className = className;
   return node;
+}
+
+function createOfficialBadge(label) {
+  const badge = element("span", "", "official-badge");
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("class", "official-badge-icon");
+  svg.setAttribute("width", "12");
+  svg.setAttribute("height", "12");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  const shield = document.createElementNS(svg.namespaceURI, "path");
+  shield.setAttribute(
+    "d",
+    "M12 2.75 19 5.5v5.5c0 4.6-3 8.1-7 9.75-4-1.65-7-5.15-7-9.75V5.5Z",
+  );
+  const check = document.createElementNS(svg.namespaceURI, "path");
+  check.setAttribute("d", "m9 12 2 2 4-4");
+  svg.append(shield, check);
+  badge.append(svg, element("span", label));
+  return badge;
 }
 
 function fallbackSvg(art) {
@@ -381,7 +434,7 @@ function renderGallery() {
   for (const tab of document.querySelectorAll(".tabs button")) {
     tab.setAttribute("aria-pressed", String(tab.dataset.i18n === state.category));
   }
-  const custom = state.feed !== DEFAULT_REGISTRY;
+  const custom = state.customFeed;
   $("feedInfo").hidden = !custom;
   $("feedInfo").textContent = custom ? `${t.custom} · ${webUrl(state.feed)?.host || "—"}` : "";
   const query = $("searchInput").value.trim().toLowerCase();
@@ -417,11 +470,14 @@ function renderGallery() {
       syncDrawer();
     };
     const caption = element("span", "", "caption");
-    caption.append(
-      element("strong", name),
-      element("small", `${t[plugin.category]} • ${t[plugin.trust]}`),
-      element("span", t.view, "view"),
-    );
+    const meta = element("span", "", "caption-meta");
+    meta.append(element("span", t[plugin.category], "cat-tag"));
+    if (plugin.trust === "official" && !state.customFeed) {
+      meta.append(createOfficialBadge(t.official));
+    } else if (plugin.trust === "verified" && !state.customFeed) {
+      meta.append(element("span", t.verified, "trust-tag"));
+    }
+    caption.append(element("strong", name), meta, element("span", t.view, "view"));
     card.append(artwork(plugin), caption);
     grid.append(card);
   }
@@ -1144,11 +1200,22 @@ function syncDrawer() {
   const t = I18N[state.lang];
   const { name, description } = localized(plugin);
   const { archive, source, digest } = plugin;
-  $("drawerHeading").textContent = state.feed === DEFAULT_REGISTRY ? t.details : $("feedInfo").textContent;
+  const isOfficial = plugin.trust === "official" && !state.customFeed;
+  $("drawerHeading").textContent = !state.customFeed ? t.details : $("feedInfo").textContent;
   $("preview").replaceChildren(artwork(plugin));
   $("pluginName").textContent = name;
+  const badgeHost = $("drawerBadge");
+  badgeHost.replaceChildren();
+  if (isOfficial) {
+    badgeHost.append(createOfficialBadge(t.official));
+    badgeHost.hidden = false;
+  } else {
+    badgeHost.hidden = true;
+  }
   $("description").textContent = description;
-  $("author").textContent = `${plugin.author || t.community} · v${plugin.version}`;
+  const bylineParts = [plugin.author || t.community, `v${plugin.version}`, t[plugin.category]];
+  if (!isOfficial) bylineParts.push(t[plugin.trust]);
+  $("author").textContent = bylineParts.join(" · ");
   $("source").hidden = !source;
   $("source").textContent = (source?.hostname === "github.com" ? "GitHub " : "") + t.source;
   if (source) $("source").href = source.href;
@@ -1194,6 +1261,7 @@ async function loadRegistry(value) {
   const { signal } = pending;
   const feed = webUrl(value, location.href);
   state.feed = feed?.href || value;
+  state.customFeed = state.feed !== DEFAULT_REGISTRY;
   state.feedBase = feed?.href || location.href;
   state.siteBase = "";
   state.plugins = [];

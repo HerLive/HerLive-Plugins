@@ -1,10 +1,10 @@
-# Persona Studio
+# Assistant Personas
 
 Shape how HerLive speaks, observes your screen, and uses visual pointer cues—choose from 8 curated collaboration presets or craft your own behavioral profile with live preview.
 
-![Persona Studio preset selector modal](assets/preview-presets.webp)
+![Assistant Personas preset selector modal](assets/preview-presets.webp)
 
-![Persona Studio customization dials and prompt preview](assets/preview-customize.webp)
+![Assistant Personas customization dials and prompt preview](assets/preview-customize.webp)
 
 ## Key Capabilities
 
@@ -28,6 +28,6 @@ Shape how HerLive speaks, observes your screen, and uses visual pointer cues—c
 
 ## Quick Start & Tips
 
-1. Click the **Personas** icon in the HerLive workspace header to open Persona Studio, or configure defaults in **Settings -> General**.
+1. Click the **Personas** icon in the HerLive workspace header to open Assistant Personas, or configure defaults in **Settings -> General**.
 2. Pick one of the 8 presets on the **Presets** tab, then open **Customize & Preview** to adjust your name, proactivity, verbosity, or extra instructions.
 3. Click **Apply Changes**—your updated persona activates automatically on the next voice session.

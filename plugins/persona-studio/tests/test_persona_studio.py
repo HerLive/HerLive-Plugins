@@ -133,6 +133,9 @@ def test_manifest_contract_and_personalization_header_alignment() -> None:
     manifest = _TOMLLIB.loads((PLUGIN_DIR / "herlive-plugin.toml").read_text(encoding="utf-8"))
     assert manifest["schema_version"] == 1
     assert manifest["id"] == "herlive.persona-studio"
+    assert manifest["name"] == "Assistant Personas"
+    assert manifest["version"] == "1.0.1"
+    assert manifest["i18n"]["zh-CN"]["name"] == "助手人设"
     assert manifest["settings"]["mount_section"] == "general"
     assert manifest["contributes"]["personalization"]["template"] == STATIC_PERSONALIZATION_HEADER
     assert manifest["contributes"]["hooks"]["lifecycle"] == ["onSessionStart"]
@@ -236,7 +239,7 @@ def test_worker_on_session_start_modal_persistence_and_settings_reconciliation(
         ]
         assert init_panels
         assert init_panels[-1]["badge"] == ""
-        assert init_panels[-1]["title"] == "Persona Studio · Careful Copilot"
+        assert init_panels[-1]["title"] == "Assistant Personas · Careful Copilot"
 
         panel = worker.call(
             "ui.action",
@@ -252,7 +255,7 @@ def test_worker_on_session_start_modal_persistence_and_settings_reconciliation(
         assert data["compiled_chars"] == len(data["compiled_prompt"])
         assert len(data["presets"]) == 8
         assert panel["badge"] == ""
-        assert panel["title"] == "Persona Studio · Mind Reader"
+        assert panel["title"] == "Assistant Personas · Mind Reader"
 
         panel = worker.call(
             "ui.action",
@@ -338,7 +341,7 @@ def test_worker_on_session_start_modal_persistence_and_settings_reconciliation(
         )
         assert reset_panel["data"]["active_preset"] == "careful_copilot"
         assert reset_panel["badge"] == ""
-        assert reset_panel["title"] == "Persona Studio · Careful Copilot"
+        assert reset_panel["title"] == "Assistant Personas · Careful Copilot"
         assert reset_panel["data"]["user_name"] == ""
         assert reset_panel["data"]["proactivity"] == "preset_default"
         assert reset_panel["data"]["verbosity"] == "preset_default"
@@ -371,7 +374,7 @@ def test_worker_zh_locale_in_memory_mode_and_preset_payload_schema() -> None:
                 "payload": {"preset": "nonexistent_persona"},
             },
         )
-        assert panel["title"] == "协作人设工坊 · 结对工程师"
+        assert panel["title"] == "助手人设 · 结对工程师"
         assert panel["badge"] == ""
         assert panel["data"]["active_preset"] == "pair_programmer"
 

@@ -426,7 +426,7 @@ class BrowserCdpSurface:
         if title and url:
             fg_label = f"{title} — {url}"
         else:
-            fg_label = title or url or "Browser Tab (CDP)"
+            fg_label = title or url or "Browser (CDP)"
 
         out: dict[str, Any] = {
             "fg_label": fg_label,
@@ -861,7 +861,7 @@ class BrowserCdpSurface:
                 "delivery": "not_sent",
                 "error_code": "unsupported",
                 "evidence": (
-                    "Browser CDP Surface controls browser tabs only; pass a valid http(s) URL "
+                    "Browser Control (CDP) controls browser tabs only; pass a valid http(s) URL "
                     "in open_app(url='https://...') or navigate(url=...)."
                 ),
                 "await_vision": False,

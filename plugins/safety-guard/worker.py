@@ -287,7 +287,7 @@ class SafetyGuardWorker:
 
     def _build_panel_locked(self) -> dict[str, Any]:
         is_zh = self._locale.lower().startswith("zh")
-        title = "操作安全护栏" if is_zh else "Safety Guard"
+        title = "操作安全保护" if is_zh else "Safety Guard"
         protected_active = (
             match_protected_window(self._foreground, self._config) is not None
         )

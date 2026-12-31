@@ -1,7 +1,7 @@
 schema_version = 1
 id = "herlive.amber-atelier-skin"
-name = "Amber Atelier"
-version = "1.0.0"
+name = "Warm Amber"
+version = "1.0.1"
 description = "Warm parchment and roasted-amber semantic palette for light and dark HerLive workspaces."
 author = "HerLive Team"
 readme = "README.md"
@@ -15,14 +15,14 @@ tone = "#94623e"
 tint = "#ead7bb"
 
 [i18n.zh-CN]
-name = "琥珀工坊"
+name = "暖纸琥珀"
 description = "以温润的纸白和深琥珀色为工作区配色，提供浅色和深色两套主题。"
 readme = "README.zh-CN.md"
-skins = { amber-atelier = "琥珀工坊" }
+skins = { amber-atelier = "暖纸琥珀" }
 
 [[contributes.skins]]
 id = "amber-atelier"
-label = "Amber Atelier"
+label = "Warm Amber"
 
 [contributes.skins.light]
 "--scene" = "#f2ece2"

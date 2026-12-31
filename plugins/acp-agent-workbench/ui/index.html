@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Agent Workbench</title>
+    <title>Background Agents</title>
     <style>
       :root {
         color-scheme: light;
@@ -1262,7 +1262,7 @@
         root.dataset.contrast = !!snapshot.highContrast;
         for (const name of tokens)
           root.style.setProperty("--" + name, snapshot.tokens?.["--" + name] || "");
-        document.title = t("Agent Workbench", "编程工作台");
+        document.title = t("Background Agents", "后台 Agent 委派");
       }
       function threadTitle(th) {
         if (!th) return document.title;

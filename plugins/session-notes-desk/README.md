@@ -1,8 +1,8 @@
-# Session Notes & Actions
+# Notes & Tasks
 
 A full-stage workspace inside HerLive for keeping persistent meeting notes, tracking checkable action items, capturing live call transcripts, and exporting clean Markdown.
 
-![Session Notes & Actions full-stage workspace](assets/preview-stage.webp)
+![Notes & Tasks full-stage workspace](assets/preview-stage.webp)
 
 ## Key Capabilities
 
@@ -14,7 +14,7 @@ A full-stage workspace inside HerLive for keeping persistent meeting notes, trac
 
 ## Quick Start & Tips
 
-1. Enable **Session Notes & Actions** in **Settings -> Plugins**, then open **Notes & Actions** from the left navigation bar or workspace header.
+1. Enable **Notes & Tasks** in **Settings -> Plugins**, then open **Notes & Tasks** from the left navigation bar or workspace header.
 2. Adjust your **Default Template**, **Auto-Capture Live Transcript**, and **Default Owner** under **Settings -> General**.
 3. Create a note from a template before a meeting starts, or let live transcripts stream into the **Transcript** tab as you talk.
 4. During a call, try saying:

@@ -269,10 +269,17 @@ main {
   gap: 18px;
 }
 .tabs {
-  gap: 24px;
+  gap: 20px;
   height: 40px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.tabs::-webkit-scrollbar {
+  display: none;
 }
 .tabs button {
+  flex: none;
   height: 100%;
   padding: 0;
   position: relative;
@@ -343,17 +350,76 @@ main {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-content: center;
-  column-gap: 8px;
-  height: 61px;
-  padding: 0 13px;
+  row-gap: 6px;
+  column-gap: 10px;
+  min-height: 70px;
+  padding: 11px 14px;
 }
 .caption strong {
   font-size: 14px;
   font-weight: 550;
-  line-height: 23px;
+  line-height: 21px;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+.caption-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  overflow: hidden;
+}
+.cat-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 19px;
+  padding: 0 6px;
+  border-radius: 5px;
+  font-size: 11px;
+  line-height: 1;
+  font-weight: 480;
+  color: var(--secondary);
+  background: color-mix(in srgb, var(--control-hover) 60%, transparent);
+  border: 1px solid var(--line);
+  white-space: nowrap;
+  flex: none;
+}
+.trust-tag {
+  font-size: 11.5px;
+  line-height: 19px;
+  color: var(--secondary);
+  white-space: nowrap;
+}
+.official-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 19px;
+  padding: 0;
+  background: none;
+  font-size: 11.5px;
+  line-height: 1;
+  font-weight: 500;
+  color: color-mix(in srgb, var(--call-fill) 78%, var(--secondary));
+  white-space: nowrap;
+  flex: none;
+}
+.official-badge-icon {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#drawerBadge .official-badge {
+  height: 22px;
+  padding: 0 8px 0 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--call-fill) 10%, transparent);
+  color: var(--call-fill);
+  font-size: 12px;
+  gap: 4px;
 }
 .caption small,
 .view {
@@ -575,6 +641,20 @@ dialog::backdrop {
 #preview .art {
   height: 167px;
   border-radius: 12px;
+}
+.drawer-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 18px;
+}
+.drawer-title h2 {
+  margin-top: 0;
+}
+#drawerBadge {
+  display: inline-flex;
+  align-items: center;
 }
 h2 {
   font-weight: 550;
@@ -986,7 +1066,7 @@ code {
     display: none;
   }
   .tabs {
-    gap: 16px;
+    gap: 14px;
   }
   .search {
     width: 145px;
@@ -1002,8 +1082,8 @@ code {
     gap: 4px;
   }
   .tabs {
-    justify-content: space-between;
-    gap: 4px;
+    justify-content: flex-start;
+    gap: 14px;
     font-size: 12px;
   }
   .search {

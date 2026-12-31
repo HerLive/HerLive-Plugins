@@ -31,7 +31,7 @@ def _opt_str(payload: dict[str, Any], key: str) -> str | None:
 
 
 class SessionNotesWorker:
-    """Bidirectional stdio JSON-RPC 2.0 runtime worker for Session Notes & Actions."""
+    """Bidirectional stdio JSON-RPC 2.0 runtime worker for Notes & Tasks."""
 
     def __init__(self, *, host_rpc_timeout_s: float = HOST_RPC_TIMEOUT_S) -> None:
         self._state_lock = threading.RLock()
@@ -109,7 +109,7 @@ class SessionNotesWorker:
         return {
             "plugin_id": PLUGIN_ID,
             "action_id": ACTION_ID,
-            "title": "会话纪要与待办" if zh else "Session Notes & Actions",
+            "title": "会议纪要与待办" if zh else "Notes & Tasks",
             "badge": self._store.badge(),
             "updated_at_ms": now_ms(),
             "blocks": [],

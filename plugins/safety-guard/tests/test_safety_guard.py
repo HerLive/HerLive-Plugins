@@ -129,6 +129,15 @@ def test_manifest_contract_and_permissions() -> None:
     manifest = _TOMLLIB.loads((PLUGIN_DIR / "herlive-plugin.toml").read_text(encoding="utf-8"))
     assert manifest["schema_version"] == 1
     assert manifest["id"] == "herlive.safety-guard"
+    assert manifest["name"] == "Safety Guard"
+    assert manifest["version"] == "1.0.1"
+    assert manifest["i18n"]["zh-CN"]["name"] == "操作安全保护"
+    assert manifest["contributes"]["ui_actions"][0]["label"] == "Safety"
+    assert manifest["contributes"]["ui_actions"][0]["title"] == "Safety Guard"
+    assert manifest["i18n"]["zh-CN"]["ui_actions"]["guard_modal"] == {
+        "label": "安全保护",
+        "title": "操作安全保护",
+    }
     assert manifest["settings"]["mount_section"] == "desktop"
     assert set(manifest["permissions"]) == {
         "hook:tool_gate",
@@ -629,7 +638,7 @@ def test_worker_audit_ring_stays_bounded_at_200_entries_across_restarts(
             "ui.action",
             {"action_id": "guard_modal", "event": "refresh", "payload": {}},
         )
-        assert panel["title"] == "操作安全护栏"
+        assert panel["title"] == "操作安全保护"
         assert len(panel["data"]["audit"]) == 200
         assert panel["data"]["stats"]["allowed"] == 215
     finally:

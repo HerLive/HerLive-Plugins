@@ -539,9 +539,10 @@ class AcpWorkbenchWorker:
     # --- Panel state construction & throttled dual-action broadcasting ---
 
     def _panel_title(self, action_id: str) -> str:
+        _ = action_id
         if self._locale.lower().startswith("zh"):
-            return "后台研发工作台" if action_id == STAGE_ACTION_ID else "后台研发工兵"
-        return "ACP Agent Workbench"
+            return "后台 Agent 委派"
+        return "Background Agents"
 
     def _panel_badge(self) -> str:
         pending_approvals = sum(len(t.get("pending_permissions") or ()) for t in self._threads)
@@ -642,7 +643,7 @@ class AcpWorkbenchWorker:
             "blocks": [
                 {
                     "kind": "status",
-                    "label": "Workbench",
+                    "label": "Background Agents",
                     "value": status_value,
                     "tone": "warn" if waiting else ("ok" if running else "neutral"),
                 }
@@ -883,17 +884,17 @@ class AcpWorkbenchWorker:
                     "once they explicitly confirm by voice, you may call "
                     f"approve_agent_permission(thread_id='{thread['id']}', "
                     f"request_id='{request_id}', decision=...), or they can click "
-                    "Allow/Reject in the workbench panel."
+                    "Allow/Reject in the Background Agents panel."
                 )
             else:
                 action_hint = (
                     " Voice permission approval is disabled; ask the user to click "
-                    "Allow or Reject directly in the ACP Agent Workbench panel."
+                    "Allow or Reject directly in the Background Agents panel."
                 )
             self._emit_voice_event(
                 event_type="agent_permission_required",
                 content=(
-                    f"ACP Agent Workbench [{thread['title']}] needs approval for "
+                    f"Background Agents [{thread['title']}] needs approval for "
                     f"{card['title']}{detail_bit}.{action_hint}"
                 ),
                 wake_policy="idle_only",
@@ -1148,7 +1149,7 @@ class AcpWorkbenchWorker:
                     self._emit_voice_event(
                         event_type="agent_task_failed",
                         content=(
-                            f"ACP Agent Workbench [{thread['title']}] failed: "
+                            f"Background Agents [{thread['title']}] failed: "
                             f"{str(thread['error'])[:320]}"
                         ),
                         wake_policy="idle_only",
@@ -1164,16 +1165,16 @@ class AcpWorkbenchWorker:
             snippet = reply[:360] + ("..." if len(reply) > 360 else "")
             if tool_count:
                 return (
-                    f"ACP Agent Workbench [{thread['title']}] finished "
+                    f"Background Agents [{thread['title']}] finished "
                     f"({tool_count} tool calls): {snippet}"
                 )
-            return f"ACP Agent Workbench [{thread['title']}] finished: {snippet}"
+            return f"Background Agents [{thread['title']}] finished: {snippet}"
         if tool_count:
             return (
-                f"ACP Agent Workbench [{thread['title']}] finished "
+                f"Background Agents [{thread['title']}] finished "
                 f"after {tool_count} tool calls."
             )
-        return f"ACP Agent Workbench [{thread['title']}] finished."
+        return f"Background Agents [{thread['title']}] finished."
 
     def _cancel_thread_permissions(self, thread_id: str) -> None:
         for req_id, pending in list(self._pending_permissions.items()):
@@ -1428,7 +1429,7 @@ class AcpWorkbenchWorker:
         elif thread is not None:
             content = self._format_thread_inspection(thread, max_reply_chars=600)
         else:
-            content = "ACP Agent Workbench has no active threads to report."
+            content = "Background Agents has no active threads to report."
         self._emit_voice_event(
             event_type="agent_report",
             content=content,
@@ -1524,7 +1525,7 @@ class AcpWorkbenchWorker:
                 "evidence": (
                     f"Started background coding task on thread {thread['id']} "
                     f"(harness={thread['harness']}, protocol={thread['protocol']}, "
-                    f"cwd={thread['cwd']}). Progress streams in ACP Agent Workbench."
+                    f"cwd={thread['cwd']}). Progress streams in Background Agents."
                 ),
             }
 
@@ -1548,7 +1549,7 @@ class AcpWorkbenchWorker:
                 return {
                     "status": "verified",
                     "delivery": "delivered",
-                    "evidence": "ACP Agent Workbench has no threads yet.",
+                    "evidence": "Background Agents has no threads yet.",
                 }
             summary_lines = [
                 (
@@ -1608,9 +1609,9 @@ class AcpWorkbenchWorker:
                     "delivery": "not_sent",
                     "error_code": "voice_approval_disabled",
                     "evidence": (
-                        "Voice permission approval is disabled in ACP Agent Workbench settings. "
-                        "Ask the user to click Allow or Reject in the workbench panel, or enable "
-                        "'Allow Voice Permission Approval' in Settings."
+                        "Voice permission approval is disabled in Background Agents settings. "
+                        "Ask the user to click Allow or Reject in the Background Agents panel, "
+                        "or enable 'Allow Voice Permission Approval' in Settings."
                     ),
                 }
             decision = str(args.get("decision") or "").strip().lower()

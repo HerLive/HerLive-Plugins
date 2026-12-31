@@ -1,8 +1,8 @@
-# Amber Atelier
+# Warm Amber
 
 A warm studio theme for HerLive that pairs soft, sun-lit parchment in light mode with rich roasted-walnut and amber tones in dark mode.
 
-![Amber Atelier warm parchment theme on the HerLive stage](assets/preview-theme.webp)
+![Warm Amber warm parchment theme on the HerLive stage](assets/preview-theme.webp)
 
 ## Key Capabilities
 
@@ -13,6 +13,6 @@ A warm studio theme for HerLive that pairs soft, sun-lit parchment in light mode
 
 ## Quick Start
 
-1. Install and enable **Amber Atelier** in **Settings -> Plugins**.
+1. Install and enable **Warm Amber** in **Settings -> Plugins**.
 2. Open **Settings -> Appearance**.
-3. Select **Amber Atelier** in the **Theme** dropdown—your workspace switches immediately in both light and dark appearances.
+3. Select **Warm Amber** in the **Theme** dropdown—your workspace switches immediately in both light and dark appearances.

@@ -62,8 +62,9 @@
       <div class="toolbar">
         <div class="tabs" role="group">
           <button data-i18n="all" aria-pressed="true">全部</button>
-          <button data-i18n="appearance">外观</button>
           <button data-i18n="productivity">效率</button>
+          <button data-i18n="appearance">外观</button>
+          <button data-i18n="model">模型</button>
           <button data-i18n="devices">设备</button>
           <button data-i18n="tools">工具</button>
         </div>
@@ -105,7 +106,10 @@
         </button>
       </div>
       <div id="preview"></div>
-      <h2 id="pluginName"></h2>
+      <div class="drawer-title">
+        <h2 id="pluginName"></h2>
+        <span id="drawerBadge" hidden></span>
+      </div>
       <p id="description"></p>
       <div class="byline">
         <span id="author"></span>
