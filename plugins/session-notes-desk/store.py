@@ -98,85 +98,84 @@ def _normalize_priority(raw: Any) -> str:
     return candidate if candidate in ALLOWED_PRIORITIES else "medium"
 
 
-def _template_spec(template_id: str, locale: str) -> tuple[str, list[str], str]:
-    zh = is_zh_locale(locale)
-    tid = template_id if template_id in ALLOWED_TEMPLATES else "meeting_minutes"
-    if tid == "meeting_minutes":
-        if zh:
-            return (
-                "会议纪要",
-                ["meeting"],
-                (
-                    "## 会议背景与参会人\n\n- \n\n## 讨论要点\n\n- \n\n"
-                    "## 关键结论\n\n- \n\n## 后续跟进\n\n- "
-                ),
-            )
-        return (
+_TEMPLATES: dict[str, dict[bool, tuple[str, list[str], str]]] = {
+    "meeting_minutes": {
+        True: (
+            "会议纪要",
+            ["meeting"],
+            "## 会议背景与参会人\n\n- \n\n## 讨论要点\n\n- \n\n"
+            "## 关键结论\n\n- \n\n## 后续跟进\n\n- ",
+        ),
+        False: (
             "Meeting Minutes",
             ["meeting"],
-            (
-                "## Context & Attendees\n\n- \n\n## Key Discussion\n\n- \n\n"
-                "## Decisions\n\n- \n\n## Follow-ups\n\n- "
-            ),
-        )
-    if tid == "research_log":
-        if zh:
-            return (
-                "调研记录",
-                ["research"],
-                (
-                    "## 研究问题\n\n- \n\n## 关键发现与依据\n\n- \n\n"
-                    "## 待确认事项\n\n- \n\n## 下一步验证\n\n- "
-                ),
-            )
-        return (
+            "## Context & Attendees\n\n- \n\n## Key Discussion\n\n- \n\n"
+            "## Decisions\n\n- \n\n## Follow-ups\n\n- ",
+        ),
+    },
+    "research_log": {
+        True: (
+            "调研记录",
+            ["research"],
+            "## 研究问题\n\n- \n\n## 关键发现与依据\n\n- \n\n"
+            "## 待确认事项\n\n- \n\n## 下一步验证\n\n- ",
+        ),
+        False: (
             "Research Log",
             ["research"],
-            (
-                "## Question & Scope\n\n- \n\n## Findings & Evidence\n\n- \n\n"
-                "## Open Questions\n\n- \n\n## Next Steps\n\n- "
-            ),
-        )
-    if tid == "standup_brief":
-        if zh:
-            return (
-                "站会简报",
-                ["standup"],
-                "## 已完成\n\n- \n\n## 今日重点\n\n- \n\n## 阻塞与风险\n\n- ",
-            )
-        return (
+            "## Question & Scope\n\n- \n\n## Findings & Evidence\n\n- \n\n"
+            "## Open Questions\n\n- \n\n## Next Steps\n\n- ",
+        ),
+    },
+    "standup_brief": {
+        True: (
+            "站会简报",
+            ["standup"],
+            "## 已完成\n\n- \n\n## 今日重点\n\n- \n\n## 阻塞与风险\n\n- ",
+        ),
+        False: (
             "Standup Brief",
             ["standup"],
             "## Completed\n\n- \n\n## Today's Focus\n\n- \n\n## Blockers & Risks\n\n- ",
-        )
-    return ("未命名笔记" if zh else "Untitled Note", [], "")
+        ),
+    },
+    "blank": {
+        True: ("未命名笔记", [], ""),
+        False: ("Untitled Note", [], ""),
+    },
+}
+
+_STARTER_NOTES: dict[bool, tuple[str, list[str], str]] = {
+    True: (
+        "欢迎使用会议纪要与待办",
+        ["meeting", "welcome"],
+        "## 使用指南\n\n"
+        "- 在左侧创建或切换笔记，支持会议纪要、调研记录、站会简报与空白模板。\n"
+        "- 通话中点击拉取转写，即可将实时对话摘录一键插入当前纪要。\n"
+        "- 在右侧记录可执行待办、指定负责人与截止时间，并随时一键导出 Markdown 或回传通话摘要。",
+    ),
+    False: (
+        "Welcome to Notes & Tasks",
+        ["meeting", "welcome"],
+        "## Getting Started\n\n"
+        "- Create structured notes from templates "
+        "(Meeting Minutes, Research Log, Standup Brief, or Blank).\n"
+        "- Pull live call transcripts and append key excerpts directly into the active note.\n"
+        "- Track checkable action items with owners, priorities, and due dates, "
+        "then export clean Markdown or send a brief back to your live call.",
+    ),
+}
+
+
+def _template_spec(template_id: str, locale: str) -> tuple[str, list[str], str]:
+    tid = template_id if template_id in _TEMPLATES else "meeting_minutes"
+    title, tags, body = _TEMPLATES[tid][is_zh_locale(locale)]
+    return title, list(tags), body
 
 
 def _starter_note_spec(locale: str) -> tuple[str, list[str], str]:
-    if is_zh_locale(locale):
-        return (
-            "欢迎使用会议纪要与待办",
-            ["meeting", "welcome"],
-            (
-                "## 使用指南\n\n"
-                "- 在左侧创建或切换笔记，支持会议纪要、调研记录、站会简报与空白模板。\n"
-                "- 通话中点击拉取转写，即可将实时对话摘录一键插入当前纪要。\n"
-                "- 在右侧记录可执行待办、指定负责人与截止时间，"
-                "并随时一键导出 Markdown 或回传通话摘要。"
-            ),
-        )
-    return (
-        "Welcome to Notes & Tasks",
-        ["meeting", "welcome"],
-        (
-            "## Getting Started\n\n"
-            "- Create structured notes from templates "
-            "(Meeting Minutes, Research Log, Standup Brief, or Blank).\n"
-            "- Pull live call transcripts and append key excerpts directly into the active note.\n"
-            "- Track checkable action items with owners, priorities, and due dates, "
-            "then export clean Markdown or send a brief back to your live call."
-        ),
-    )
+    title, tags, body = _STARTER_NOTES[is_zh_locale(locale)]
+    return title, list(tags), body
 
 
 def _format_iso_utc(ts_ms: int) -> str:
@@ -242,17 +241,20 @@ def _append_under_heading(body: str, content: str, heading: str) -> str:
     return rebuilt
 
 
+def _format_action_meta(action: dict[str, Any], *, sep: str = " · ") -> str:
+    parts: list[str] = []
+    if action["owner"]:
+        parts.append(f"@{action['owner']}")
+    if action["priority"]:
+        parts.append(action["priority"])
+    if action["due"]:
+        parts.append(f"due {action['due']}")
+    return f" ({sep.join(parts)})" if parts else ""
+
+
 def _format_action_line(action: dict[str, Any]) -> str:
     checkbox = "[x]" if action["done"] else "[ ]"
-    meta_parts: list[str] = []
-    if action["owner"]:
-        meta_parts.append(f"@{action['owner']}")
-    if action["priority"]:
-        meta_parts.append(action["priority"])
-    if action["due"]:
-        meta_parts.append(f"due {action['due']}")
-    suffix = f" ({' · '.join(meta_parts)})" if meta_parts else ""
-    return f"- {checkbox} {action['title']}{suffix}"
+    return f"- {checkbox} {action['title']}{_format_action_meta(action)}"
 
 
 def _json_size_bytes(obj: Any) -> int:
@@ -338,19 +340,13 @@ class NotesDeskStore:
     def storage_path(self) -> Path | None:
         return self._path
 
-    def configure(
-        self,
-        *,
-        locale: str | None = None,
-        default_template: str | None = None,
-        default_owner: str | None = None,
-    ) -> None:
-        if locale is not None and locale.strip():
-            self._locale = locale.strip()
-        if default_template is not None and default_template in ALLOWED_TEMPLATES:
-            self._default_template = default_template
-        if default_owner is not None:
-            self._default_owner = _clean_single_line(default_owner, max_chars=MAX_OWNER_CHARS)
+    def _note_not_found(self) -> None:
+        self.set_notice("未找到目标笔记。" if is_zh_locale(self._locale) else "Note not found.")
+
+    def _action_not_found(self) -> None:
+        self.set_notice(
+            "未找到目标待办。" if is_zh_locale(self._locale) else "Action item not found."
+        )
 
     def _load_or_seed(self) -> None:
         loaded = False
@@ -564,7 +560,7 @@ class NotesDeskStore:
     def select_note(self, note_id: str) -> bool:
         target = next((n for n in self._notes if n["id"] == note_id.strip()), None)
         if target is None:
-            self.set_notice("未找到目标笔记。" if is_zh_locale(self._locale) else "Note not found.")
+            self._note_not_found()
             return False
         self._active_note_id = target["id"]
         self._notice = ""
@@ -582,7 +578,7 @@ class NotesDeskStore:
     ) -> dict[str, Any] | None:
         note = self._find_note(note_id)
         if note is None:
-            self.set_notice("未找到目标笔记。" if is_zh_locale(self._locale) else "Note not found.")
+            self._note_not_found()
             return None
         if title is not None:
             clean_title = _clean_single_line(title, max_chars=MAX_TITLE_CHARS)
@@ -606,7 +602,7 @@ class NotesDeskStore:
         clean_id = note_id.strip()
         idx = next((i for i, n in enumerate(self._notes) if n["id"] == clean_id), None)
         if idx is None:
-            self.set_notice("未找到目标笔记。" if is_zh_locale(self._locale) else "Note not found.")
+            self._note_not_found()
             return False
         self._notes.pop(idx)
         # Drop actions bound to the deleted note so open-action badge counts never drift.
@@ -751,9 +747,7 @@ class NotesDeskStore:
     def toggle_action(self, item_id: str, *, done: bool | None = None) -> dict[str, Any] | None:
         item = self._find_action(item_id)
         if item is None:
-            self.set_notice(
-                "未找到目标待办。" if is_zh_locale(self._locale) else "Action item not found."
-            )
+            self._action_not_found()
             return None
         new_done = done if isinstance(done, bool) else (not item["done"])
         item["done"] = new_done
@@ -774,9 +768,7 @@ class NotesDeskStore:
     ) -> dict[str, Any] | None:
         item = self._find_action(item_id)
         if item is None:
-            self.set_notice(
-                "未找到目标待办。" if is_zh_locale(self._locale) else "Action item not found."
-            )
+            self._action_not_found()
             return None
         if title is not None:
             clean_title = _clean_single_line(title, max_chars=MAX_ACTION_TITLE_CHARS)
@@ -799,9 +791,7 @@ class NotesDeskStore:
         clean_id = item_id.strip()
         idx = next((i for i, a in enumerate(self._actions) if a["id"] == clean_id), None)
         if idx is None:
-            self.set_notice(
-                "未找到目标待办。" if is_zh_locale(self._locale) else "Action item not found."
-            )
+            self._action_not_found()
             return False
         self._actions.pop(idx)
         self._notice = ""
@@ -833,6 +823,22 @@ class NotesDeskStore:
             "active_surface": surface,
         }
 
+    def _append_normalized_transcript(self, *, role: str, text: str, ts_ms: int) -> bool:
+        # Avoid duplicating turns when `onTranscriptUpdate` and `context:transcript` overlap.
+        for existing in self._transcript_feed[-6:]:
+            if (
+                existing["role"] == role
+                and existing["text"] == text
+                and abs(existing["ts_ms"] - ts_ms) <= 5_000
+            ):
+                existing["ts_ms"] = ts_ms
+                return False
+
+        self._transcript_feed.append({"role": role, "text": text, "ts_ms": ts_ms})
+        if len(self._transcript_feed) > MAX_TRANSCRIPT_FEED:
+            self._transcript_feed = self._transcript_feed[-MAX_TRANSCRIPT_FEED:]
+        return True
+
     def add_transcript_entry(
         self, *, role: str, text: str, ts_ms: int | None = None
     ) -> bool:
@@ -846,26 +852,10 @@ class NotesDeskStore:
             if isinstance(ts_ms, (int, float)) and not isinstance(ts_ms, bool)
             else now_ms()
         )
-
-        # Avoid duplicating turns when `onTranscriptUpdate` and `context:transcript` overlap.
-        for existing in self._transcript_feed[-6:]:
-            if (
-                existing["role"] == clean_role
-                and existing["text"] == clean_text
-                and abs(existing["ts_ms"] - stamp) <= 5_000
-            ):
-                existing["ts_ms"] = stamp
-                return False
-
-        self._transcript_feed.append({"role": clean_role, "text": clean_text, "ts_ms": stamp})
-        if len(self._transcript_feed) > MAX_TRANSCRIPT_FEED:
-            self._transcript_feed = self._transcript_feed[-MAX_TRANSCRIPT_FEED:]
-        return True
+        return self._append_normalized_transcript(role=clean_role, text=clean_text, ts_ms=stamp)
 
     def merge_transcript_items(self, items: list[dict[str, Any]]) -> int:
-        if not items:
-            return 0
-        normalized: list[dict[str, Any]] = []
+        count = 0
         for raw in items:
             if not isinstance(raw, dict):
                 continue
@@ -880,16 +870,9 @@ class NotesDeskStore:
                 if isinstance(raw_ts, (int, float)) and not isinstance(raw_ts, bool)
                 else now_ms()
             )
-            normalized.append({"role": role, "text": text, "ts_ms": stamp})
-
-        if not normalized:
-            return 0
-
-        for entry in normalized:
-            self.add_transcript_entry(
-                role=entry["role"], text=entry["text"], ts_ms=entry["ts_ms"]
-            )
-        return len(normalized)
+            self._append_normalized_transcript(role=role, text=text, ts_ms=stamp)
+            count += 1
+        return count
 
     def merge_host_notes(self, notes: list[dict[str, Any]]) -> int:
         if not notes:
@@ -981,13 +964,7 @@ class NotesDeskStore:
                 return content[:MAX_EXTERNAL_EVENT_CHARS]
             lines = [f"[Open Action Items] {note['title']} ({len(note_open)} open)"]
             for idx, item in enumerate(note_open[:15], start=1):
-                meta: list[str] = []
-                if item["owner"]:
-                    meta.append(f"@{item['owner']}")
-                meta.append(item["priority"])
-                if item["due"]:
-                    meta.append(f"due {item['due']}")
-                lines.append(f"{idx}. {item['title']} ({', '.join(meta)})")
+                lines.append(f"{idx}. {item['title']}{_format_action_meta(item, sep=', ')}")
             return "\n".join(lines)[:MAX_EXTERNAL_EVENT_CHARS]
 
         body_compact = " ".join(str(note["body"] or "").split())

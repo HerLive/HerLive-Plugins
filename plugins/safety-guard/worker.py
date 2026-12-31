@@ -3,7 +3,7 @@
 
 Implements:
 - Sub-80ms `onBeforeToolCall` Deny-Overrides execution gate (never rewrites `op` or
-  weakens risk tier) and `onAfterToolCall` outcome annotation.
+  weakens risk tier).
 - `onViewChanged` foreground window tracking for sensitive window protection.
 - Bounded persistent audit trail (`<data_dir>/audit.jsonl`, max 200 entries in RAM/UI)
   and runtime override state (`<data_dir>/safety_guard.json`) with settings reconciliation.
@@ -103,7 +103,6 @@ class SafetyGuardWorker:
         self._audit: deque[dict[str, Any]] = deque(maxlen=MAX_AUDIT_ENTRIES)
         self._audit_seq = 0
         self._jsonl_line_count = 0
-        self._audit_dirty = False
         self._last_dry_run: dict[str, Any] | None = None
 
     def send(self, payload: dict[str, Any]) -> None:
@@ -168,7 +167,6 @@ class SafetyGuardWorker:
                     fh.write(json.dumps(entry, ensure_ascii=False, separators=(",", ":")) + "\n")
             os.replace(tmp_path, path)
             self._jsonl_line_count = len(self._audit)
-            self._audit_dirty = False
         except OSError as exc:
             sys.stderr.write(f"safety-guard: failed to compact audit.jsonl: {exc}\n")
             sys.stderr.flush()
@@ -317,25 +315,7 @@ class SafetyGuardWorker:
                 "dry_run": self._last_dry_run,
                 "audit": list(reversed(self._audit)),
             },
-            "blocks": [
-                {
-                    "kind": "status",
-                    "label": "Gate Status",
-                    "value": "Paused" if self._paused else f"Active ({self._level})",
-                    "tone": "warn" if self._paused else "ok",
-                },
-                {
-                    "kind": "kv",
-                    "items": [
-                        {"key": "Allowed", "value": str(self._stats["allowed"])},
-                        {
-                            "key": "Approval Required",
-                            "value": str(self._stats["approval_required"]),
-                        },
-                        {"key": "Denied", "value": str(self._stats["denied"])},
-                    ],
-                },
-            ],
+            "blocks": [],
         }
 
     def handle_initialize(self, params: dict[str, Any]) -> dict[str, Any]:
@@ -422,12 +402,12 @@ class SafetyGuardWorker:
                     "foreground": self._foreground,
                     "decision": result.decision,
                     "rule": result.rule,
+                    "subrule": result.subrule,
                     "reason": result.reason,
                     "matched": result.matched,
                     "risk_tier": risk_tier,
                     "latency_ms": round(elapsed_ms, 3),
                     "action_id": str(action_id) if action_id is not None else None,
-                    "result_status": None,
                 }
                 self._audit.append(entry)
                 self._append_audit_jsonl_locked(entry)
@@ -443,19 +423,6 @@ class SafetyGuardWorker:
             if result.decision == "allow":
                 return {"decision": "allow"}
             return {"decision": result.decision, "reason": result.reason}
-
-        if hook == "onAfterToolCall":
-            action_id = payload.get("action_id")
-            status = str(payload.get("status") or "").strip()
-            if action_id is not None and status:
-                target_id = str(action_id)
-                with self._lock:
-                    for entry in reversed(self._audit):
-                        if entry.get("action_id") == target_id:
-                            entry["result_status"] = status[:32]
-                            self._audit_dirty = True
-                            break
-            return {"ok": True}
 
         return {"ok": True}
 
@@ -499,6 +466,7 @@ class SafetyGuardWorker:
             "foreground": effective_fg,
             "decision": result.decision,
             "rule": result.rule,
+            "subrule": result.subrule,
             "reason": result.reason,
             "matched": result.matched,
             "latency_ms": round(elapsed_ms, 3),
@@ -534,13 +502,10 @@ class SafetyGuardWorker:
 
             panel = self._build_panel_locked()
 
-        self.notify("ui.update_panel", panel)
         return panel
 
     def shutdown(self) -> dict[str, Any]:
         with self._lock:
-            if self._audit_dirty:
-                self._rewrite_audit_jsonl_locked()
             self._save_state_locked()
         return {"ok": True}
 
@@ -568,27 +533,43 @@ class SafetyGuardWorker:
             raw_params = req.get("params")
             params = raw_params if isinstance(raw_params, dict) else {}
 
-            if method == "initialize":
-                result = self.handle_initialize(params)
-            elif method == "hook.invoke":
-                result = self.handle_hook(params)
-            elif method == "ui.action":
-                result = self.handle_ui_action(params)
-            elif method == "shutdown":
-                result = self.shutdown()
-                self.send({"jsonrpc": "2.0", "id": req_id, "result": result})
-                break
-            else:
-                self.send(
-                    {
-                        "jsonrpc": "2.0",
-                        "id": req_id,
-                        "error": {"code": -32601, "message": f"Unknown method: {method}"},
-                    }
-                )
+            try:
+                if method == "initialize":
+                    result: Any = self.handle_initialize(params)
+                elif method == "hook.invoke":
+                    result = self.handle_hook(params)
+                elif method == "ui.action":
+                    result = self.handle_ui_action(params)
+                elif method == "shutdown":
+                    result = self.shutdown()
+                    if req_id is not None:
+                        self.send({"jsonrpc": "2.0", "id": req_id, "result": result})
+                    break
+                else:
+                    if req_id is not None:
+                        self.send(
+                            {
+                                "jsonrpc": "2.0",
+                                "id": req_id,
+                                "error": {"code": -32601, "message": f"Unknown method: {method}"},
+                            }
+                        )
+                    continue
+            except Exception as exc:
+                sys.stderr.write(f"safety-guard: RPC {method} error: {exc}\n")
+                sys.stderr.flush()
+                if req_id is not None:
+                    self.send(
+                        {
+                            "jsonrpc": "2.0",
+                            "id": req_id,
+                            "error": {"code": -32000, "message": str(exc)},
+                        }
+                    )
                 continue
 
-            self.send({"jsonrpc": "2.0", "id": req_id, "result": result})
+            if req_id is not None:
+                self.send({"jsonrpc": "2.0", "id": req_id, "result": result})
         return 0
 
 

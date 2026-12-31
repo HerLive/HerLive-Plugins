@@ -241,6 +241,7 @@ def test_worker_on_session_start_modal_persistence_and_settings_reconciliation(
         assert init_panels[-1]["badge"] == ""
         assert init_panels[-1]["title"] == "Assistant Personas · Careful Copilot"
 
+        worker.notifications.clear()
         panel = worker.call(
             "ui.action",
             {
@@ -249,6 +250,8 @@ def test_worker_on_session_start_modal_persistence_and_settings_reconciliation(
                 "payload": {"preset": "mind_reader"},
             },
         )
+        assert not [n for n in worker.notifications if n.get("method") == "ui.update_panel"]
+        assert panel["blocks"] == []
         data = panel["data"]
         assert data["active_preset"] == "mind_reader"
         assert data["max_chars"] == 2_000
@@ -256,6 +259,23 @@ def test_worker_on_session_start_modal_persistence_and_settings_reconciliation(
         assert len(data["presets"]) == 8
         assert panel["badge"] == ""
         assert panel["title"] == "Assistant Personas · Mind Reader"
+
+        # Zero-persistence preview_profile compiles unsaved draft without mutating state.
+        preview_panel = worker.call(
+            "ui.action",
+            {
+                "action_id": "persona_modal",
+                "event": "preview_profile",
+                "payload": {
+                    "user_name": "Temporary",
+                    "custom_prompt": "Unsaved preview rule.",
+                },
+            },
+        )
+        assert "Temporary" in preview_panel["data"]["preview"]["compiled_prompt"]
+        assert "Unsaved preview rule." in preview_panel["data"]["preview"]["compiled_prompt"]
+        assert preview_panel["data"]["user_name"] == ""
+        assert preview_panel["data"]["custom_prompt"] == ""
 
         panel = worker.call(
             "ui.action",

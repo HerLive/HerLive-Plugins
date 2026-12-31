@@ -570,15 +570,9 @@
           transform: rotate(360deg);
         }
       }
-      [data-reduced="true"] * {
+      :root[data-reduced="true"] * {
         animation: none !important;
         transition: none !important;
-      }
-      @media (prefers-reduced-motion: reduce) {
-        * {
-          animation: none !important;
-          transition: none !important;
-        }
       }
       #intro {
         margin: auto;
@@ -1138,9 +1132,18 @@
       let seq = 0,
         mode = "",
         latest = -1,
+        latestSig = "",
         loaded = false,
         chromeKey = "",
-        sending = false;
+        sending = false,
+        isCompact = true,
+        hostReduced = false;
+      const reducedMedia = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+      function syncReduced() {
+        root.dataset.reduced = String(Boolean(hostReduced || reducedMedia?.matches));
+      }
+      syncReduced();
+      reducedMedia?.addEventListener?.("change", syncReduced);
       let data = {
         threads: [],
         harnesses: [],
@@ -1201,6 +1204,18 @@
         if (reply.result?.data) accept(reply.result);
         return true;
       }
+      function panelSignature(d) {
+        const hs = d.harnesses.map((h) => `${h.id}:${+h.available}`).join(",");
+        const ts = d.threads
+          .map((th) => {
+            const msgs = th.messages || [];
+            const tail = msgs[msgs.length - 1];
+            const tcs = (tail?.tool_calls || []).map((tc) => `${tc.id}:${tc.status}:${tc.output?.length || 0}`).join(",");
+            return `${th.id}:${th.updated_at_ms || 0}:${th.status}:${th.title?.length || 0}:${th.harness}:${th.cwd}:${th.error?.length || 0}:${th.plan?.length || 0}:${th.pending_permissions?.length || 0}:${+!!th.has_session_context}:${msgs.length}:${+!!tail?.streaming}:${tail?.text?.length || 0}:${tail?.thought?.length || 0}:${tcs}`;
+          })
+          .join("|");
+        return `${d.active_thread_id || ""};${d.default_cwd || ""};${+!!d.cwd_is_home};${+!!d.auto_report_voice};${+!!d.allow_voice_approval};${hs};${ts}`;
+      }
       function accept(panel) {
         if (
           !Array.isArray(panel?.data?.threads) ||
@@ -1208,10 +1223,12 @@
           panel.updated_at_ms < latest
         )
           return;
+        const sig = panelSignature(panel.data);
         if (panel.updated_at_ms != null) {
-          if (panel.updated_at_ms === latest && JSON.stringify(panel.data) === JSON.stringify(data)) return;
+          if (panel.updated_at_ms === latest && sig === latestSig) return;
           latest = panel.updated_at_ms;
         }
+        latestSig = sig;
         loaded = true;
         const previous = active?.id;
         data = panel.data;
@@ -1243,11 +1260,12 @@
           " ",
         );
       function theme(snapshot) {
-        zh = snapshot.locale?.startsWith("zh");
+        zh = Boolean(snapshot.locale?.startsWith("zh"));
         root.lang = zh ? "zh-CN" : "en";
         root.dataset.theme = snapshot.theme;
-        root.dataset.reduced = !!snapshot.reducedMotion;
-        root.dataset.contrast = !!snapshot.highContrast;
+        hostReduced = Boolean(snapshot.reducedMotion);
+        syncReduced();
+        root.dataset.contrast = String(Boolean(snapshot.highContrast));
         for (const name of tokens)
           root.style.setProperty("--" + name, snapshot.tokens?.["--" + name] || "");
         document.title = t("Background Agents", "后台 Agent 委派");
@@ -1291,10 +1309,6 @@
           case "panel":
             accept(msg.panel);
             break;
-          case "chrome.action":
-            if (msg.action_id === "new_thread") await createThread();
-            if (msg.action_id === "report_call") await report();
-            break;
           case "response":
             pending.get(msg.id)?.resolve(msg);
         }
@@ -1303,11 +1317,14 @@
       function layout() {
         const compact = mode === "sidebar" || innerWidth < 700;
         const wide = !compact && innerWidth >= 1110;
+        const compactChanged = compact !== isCompact;
+        isCompact = compact;
         document.body.classList.toggle("compact", compact);
         document.body.classList.toggle("wide", wide);
         // Reparent the same disclosure so resizing preserves its state.
         const parent = wide ? document.body : document.querySelector("main");
         if ($("plan").parentNode !== parent) parent.insertBefore($("plan"), wide ? null : $("stream"));
+        if (compactChanged) rail();
         if ($("picker").matches(":popover-open")) positionPicker();
         grow();
       }
@@ -1409,7 +1426,8 @@
         label(glyph, h?.available ? t("Available", "可用") : t("Not detected", "未检测到"));
         return glyph;
       }
-      let railKey = "",
+      let switcherKey = "",
+        threadsKey = "",
         pickerKey = "";
       function rail() {
         const harness = current();
@@ -1460,27 +1478,29 @@
         $("create").disabled = !loaded || !data.harnesses.length;
         $("trash").disabled = !active || !!locked();
         $("switcher").disabled = !data.threads.length;
-        const next = JSON.stringify([
-          zh,
-          active?.id,
-          data.threads.map((th) => [
-            th.id,
-            th.title,
-            th.status,
-            th.harness,
-            th.cwd,
-            !!th.has_session_context,
-          ]),
-          data.harnesses.map((h) => h.label),
-        ]);
-        if (railKey === next) {
-          $("switcher").value = active?.id || "";
+        const next = [
+          zh ? 1 : 0,
+          active?.id || "",
+          data.threads
+            .map((th) => `${th.id}:${th.title}:${th.status}:${th.harness}:${th.cwd}:${th.has_session_context ? 1 : 0}`)
+            .join("|"),
+          data.harnesses.map((h) => h.label).join(","),
+        ].join(";");
+        if (isCompact) {
+          if (switcherKey === next) {
+            $("switcher").value = active?.id || "";
+            return;
+          }
+          switcherKey = next;
+          $("switcher").replaceChildren();
+          if (!active) $("switcher").append(new Option(t("New thread", "新会话"), ""));
+          for (const th of data.threads)
+            $("switcher").append(new Option(threadTitle(th), th.id, false, active?.id === th.id));
           return;
         }
-        railKey = next;
+        if (threadsKey === next) return;
+        threadsKey = next;
         $("threads").replaceChildren();
-        $("switcher").replaceChildren();
-        if (!active) $("switcher").append(new Option(t("New thread", "新会话"), ""));
         if (!data.threads.length)
           $("threads").append(
             el(
@@ -1492,7 +1512,6 @@
         for (const th of data.threads) {
           const selected = active?.id === th.id;
           const title = threadTitle(th);
-          $("switcher").append(new Option(title, th.id, false, selected));
           const agent = data.harnesses.find((h) => h.id === th.harness)?.label || th.harness;
           const repo = basename(th.cwd || "");
           const info = el(
@@ -1681,6 +1700,18 @@
         if (msg.streaming && !msg.thought) author.append(icon("spin", "spin"));
         return article;
       }
+      function messageSignature(msg, finished, steps) {
+        const text = msg.text || "",
+          thought = msg.thought || "";
+        const tools = (msg.tool_calls || [])
+          .map(
+            (tc) =>
+              `${tc.id}:${tc.status}:${tc.title || ""}:${tc.args_summary?.length || 0}:${tc.output?.length || 0}:${(tc.output || "").slice(-24)}:${tc.diff?.length || 0}`,
+          )
+          .join("|");
+        const planSig = steps.map((s) => `${s.status}:${s.content}`).join("|");
+        return `${+zh}\x1f${current()?.label || ""}\x1f${msg.id}\x1f${msg.role}\x1f${msg.ts_ms || 0}\x1f${+!!msg.streaming}\x1f${+finished}\x1f${text.length}:${text.slice(-48)}\x1f${thought.length}:${thought.slice(-48)}\x1f${tools}\x1f${planSig}`;
+      }
       // Keep settled messages mounted so streaming does not reset selection or disclosures.
       function conversation(messages, switched) {
         const feed = $("feed");
@@ -1695,7 +1726,7 @@
           const old = feed.children[i];
           const finished = !msg.streaming && (msg !== last || settled);
           const steps = settled && msg === last ? planSteps : [];
-          const key = JSON.stringify([zh, current()?.label, msg, finished, steps]);
+          const key = messageSignature(msg, finished, steps);
           if (old?.signature === key) return;
           const next = message(msg, finished, steps);
           next.signature = key;
@@ -1761,8 +1792,9 @@
               for (const item of actions.children) item.disabled = true;
               const payload = { thread_id, request_id: request.request_id, outcome };
               // Multiple server choices can share one outcome, especially reject variants.
-              if (option.option_id && options.filter((o) => o.kind.startsWith(outcome)).length > 1)
-                payload.option_id = option.option_id;
+              const optId = option.id || option.option_id;
+              if (optId && options.filter((o) => o.kind.startsWith(outcome)).length > 1)
+                payload.option_id = optId;
               const ok = await invoke("resolve_permission", payload);
               if (!ok) for (const item of actions.children) item.disabled = false;
             };

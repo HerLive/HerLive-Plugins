@@ -445,10 +445,6 @@ main {
   font-size: 12px;
   gap: 4px;
 }
-.caption small {
-  color: var(--secondary);
-  font-size: 12px;
-}
 .view {
   margin-left: auto;
   flex: none;
@@ -511,72 +507,6 @@ main {
 }
 .card:hover .art :is(svg, .cover-img) {
   transform: scale(1.055);
-}
-.amber {
-  --tone: #94623e;
-  --tint: #ead7bb;
-  --paper: #fffaf2;
-}
-.umber {
-  --first: #d8a278;
-  --second: #af6c41;
-  --third: #895435;
-}
-.ochre {
-  --first: #e7be96;
-  --second: #d99866;
-  --third: #b77146;
-}
-.sand {
-  --first: #edd7b9;
-  --second: #e7bd91;
-  --third: #d69e6b;
-}
-.ivory {
-  --first: #fff9ef;
-  --second: #f7e9d5;
-  --third: #f2d7b3;
-}
-[data-theme="dark"] .amber {
-  --paper: #514238;
-}
-[data-theme="dark"] .umber {
-  --first: #f7d6a8;
-  --second: #d59560;
-  --third: #8d5836;
-}
-[data-theme="dark"] .ochre {
-  --first: #b89172;
-  --second: #855f40;
-  --third: #513122;
-}
-[data-theme="dark"] .sand {
-  --first: #775d4c;
-  --second: #513d31;
-  --third: #2b2118;
-}
-[data-theme="dark"] .ivory {
-  --first: #523827;
-  --second: #38271d;
-  --third: #201a15;
-}
-.radar {
-  --tone: #397366;
-  --tint: #bbd9d0;
-  color: #357665;
-}
-[data-theme="dark"] .radar {
-  color: #b2e5d9;
-}
-#mint {
-  --mint-light: #faffff;
-  --mint-mid: #cbebe1;
-  --mint-deep: #87bcad;
-}
-[data-theme="dark"] #mint {
-  --mint-light: #83b1a8;
-  --mint-mid: #426a62;
-  --mint-deep: #254a44;
 }
 .remote {
   --tone: #4b6a8a;

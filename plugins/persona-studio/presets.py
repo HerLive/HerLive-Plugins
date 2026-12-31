@@ -75,8 +75,6 @@ class PersonaPreset:
     id: str
     name: str
     name_zh: str
-    badge: str
-    badge_zh: str
     tagline: str
     tagline_zh: str
     proactivity: ProactivityLevel
@@ -105,8 +103,6 @@ PRESETS: tuple[PersonaPreset, ...] = (
         id="mind_reader",
         name="Mind Reader",
         name_zh="读心快手",
-        badge="Mind",
-        badge_zh="快手",
         tagline="Anticipates next steps and acts fast with minimal friction.",
         tagline_zh="预判下一步意图，低摩擦快节奏主动推进。",
         proactivity="high",
@@ -126,8 +122,6 @@ PRESETS: tuple[PersonaPreset, ...] = (
         id="careful_copilot",
         name="Careful Copilot",
         name_zh="谨慎副驾",
-        badge="Copilot",
-        badge_zh="副驾",
         tagline="Steady desktop partner that explains before mutating anything.",
         tagline_zh="稳健的桌面副驾，先说明再操作，关键步骤主动确认。",
         proactivity="balanced",
@@ -147,8 +141,6 @@ PRESETS: tuple[PersonaPreset, ...] = (
         id="meeting_scribe",
         name="Meeting Scribe",
         name_zh="会议纪要",
-        badge="Scribe",
-        badge_zh="纪要",
         tagline="Stays quiet during live calls, capturing decisions and action items.",
         tagline_zh="会议中静默旁听，自动沉淀决议、待办与责任人。",
         proactivity="low",
@@ -168,8 +160,6 @@ PRESETS: tuple[PersonaPreset, ...] = (
         id="voice_dictation",
         name="Voice Dictation",
         name_zh="语音润色",
-        badge="Dictate",
-        badge_zh="润色",
         tagline="Turns rough spoken thoughts into clean, ready-to-paste text.",
         tagline_zh="将口语草稿实时润色为可直接发送或粘贴的精炼文字。",
         proactivity="low",
@@ -189,8 +179,6 @@ PRESETS: tuple[PersonaPreset, ...] = (
         id="pair_programmer",
         name="Pair Programmer",
         name_zh="结对工程师",
-        badge="Pair",
-        badge_zh="结对",
         tagline="Reads editors, terminals, and stack traces to debug alongside you.",
         tagline_zh="紧跟编辑器、终端与报错栈，同步定位根因并提出最小改动。",
         proactivity="balanced",
@@ -210,8 +198,6 @@ PRESETS: tuple[PersonaPreset, ...] = (
         id="screen_tutor",
         name="Screen Tutor",
         name_zh="屏幕导师",
-        badge="Tutor",
-        badge_zh="导师",
         tagline="Guides step-by-step with pointer highlights so you stay in control.",
         tagline_zh="用指针高亮分步引导，让你亲手完成每一步而不直接接管。",
         proactivity="balanced",
@@ -231,8 +217,6 @@ PRESETS: tuple[PersonaPreset, ...] = (
         id="quiet_desk",
         name="Quiet Desk",
         name_zh="静默专注",
-        badge="Quiet",
-        badge_zh="专注",
         tagline="Hands-off companion that only speaks when directly called upon.",
         tagline_zh="极低打扰模式，仅在明确呼叫时简短响应，绝不抢话或弹窗。",
         proactivity="low",
@@ -252,8 +236,6 @@ PRESETS: tuple[PersonaPreset, ...] = (
         id="custom",
         name="Custom Persona",
         name_zh="自定义人设",
-        badge="Custom",
-        badge_zh="自定",
         tagline="Blank canvas driven entirely by your custom instructions and dials.",
         tagline_zh="纯净画布，完全由你的自定义提示词与主动度/详略滑块定义。",
         proactivity="balanced",

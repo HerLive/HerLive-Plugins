@@ -38,6 +38,7 @@ MAX_ARTWORK_RASTER_BYTES = 256 * 1024
 MAX_PLUGIN_README_BYTES = 64 * 1024
 MAX_POINTER_PACKS_PER_PLUGIN = 8
 ARTWORK_ALLOWED_EXTS = (".svg", ".png", ".webp")
+README_FENCE_RE = re.compile(r"^\s*(`{3,}|~{3,})")
 README_ASSET_IMG_RE = re.compile(r"!\[[^\]]*\]\((?:\./)?assets/([^)\s]+)(?:\s[^)]*)?\)")
 SVG_FORBIDDEN_TAG_RE = re.compile(
     r"<\s*(?:script|foreignobject|iframe|object|embed|audio|video|animate|set|handler)\b",
@@ -364,7 +365,9 @@ def _validate_command(
                 errors.append(f"{label} script does not exist: {script_arg!r}")
 
 
-def _validate_artwork_file(path: Path, label: str, errors: list[str]) -> None:
+def _validate_artwork_file(
+    path: Path, label: str, errors: list[str], *, require_viewbox: bool = True
+) -> None:
     try:
         raw = path.read_bytes()
     except OSError as exc:
@@ -382,7 +385,7 @@ def _validate_artwork_file(path: Path, label: str, errors: list[str]) -> None:
             return
         if "<svg" not in text.lower():
             errors.append(f"{label} must contain an <svg> root element")
-        if not SVG_VIEWBOX_RE.search(text):
+        if require_viewbox and not SVG_VIEWBOX_RE.search(text):
             errors.append(f"{label} must declare a viewBox attribute (recommended: 0 0 240 120)")
         if SVG_FORBIDDEN_TAG_RE.search(text):
             errors.append(f"{label} contains forbidden active/embedded SVG element")
@@ -474,20 +477,37 @@ def _validate_readme_file(root: Path, raw_path: Any, *, label: str, errors: list
         errors.append(f"{label} must be valid UTF-8")
         return
     seen_assets: set[str] = set()
-    for match in README_ASSET_IMG_RE.finditer(text):
-        sub_path = match.group(1)
-        if sub_path in seen_assets:
+    fence_char = ""
+    fence_len = 0
+    for line in text.splitlines():
+        fence_match = README_FENCE_RE.match(line)
+        if fence_match:
+            marker = fence_match.group(1)
+            if not fence_char:
+                fence_char, fence_len = marker[0], len(marker)
+            elif (
+                marker[0] == fence_char
+                and len(marker) >= fence_len
+                and not line[fence_match.end() :].strip()
+            ):
+                fence_char, fence_len = "", 0
             continue
-        seen_assets.add(sub_path)
-        asset_rel = f"assets/{sub_path}"
-        asset_label = f"{label} image {asset_rel!r}"
-        asset_checked = _check_safe_rel_path(root, asset_rel, label=asset_label, errors=errors)
-        if asset_checked is None:
+        if fence_char:
             continue
-        if not asset_checked.is_file():
-            errors.append(f"{asset_label} file not found")
-            continue
-        _validate_artwork_file(asset_checked, asset_label, errors)
+        for match in README_ASSET_IMG_RE.finditer(line):
+            sub_path = match.group(1)
+            if sub_path in seen_assets:
+                continue
+            seen_assets.add(sub_path)
+            asset_rel = f"assets/{sub_path}"
+            asset_label = f"{label} image {asset_rel!r}"
+            asset_checked = _check_safe_rel_path(root, asset_rel, label=asset_label, errors=errors)
+            if asset_checked is None:
+                continue
+            if not asset_checked.is_file():
+                errors.append(f"{asset_label} file not found")
+                continue
+            _validate_artwork_file(asset_checked, asset_label, errors, require_viewbox=False)
 
 
 def _validate_i18n(root: Path, i18n: Any, errors: list[str]) -> None:

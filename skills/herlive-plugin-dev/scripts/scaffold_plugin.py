@@ -419,6 +419,13 @@ def _ui_iframe_html(title: str) -> str:
       --call-fill: #273443;
       --call-ink: #ffffff;
     }}
+    :root[data-contrast="true"] {{
+      --line: var(--secondary);
+    }}
+    :root[data-reduced="true"] * {{
+      animation: none !important;
+      transition: none !important;
+    }}
     body {{
       margin: 0;
       padding: 16px;
@@ -463,11 +470,14 @@ def _ui_iframe_html(title: str) -> str:
 
     function applyTheme(snapshot) {{
       if (!snapshot || typeof snapshot !== "object") return;
-      if (snapshot.theme) document.documentElement.dataset.theme = String(snapshot.theme);
-      if (snapshot.locale) document.documentElement.lang = String(snapshot.locale);
+      const root = document.documentElement;
+      if (snapshot.theme) root.dataset.theme = String(snapshot.theme);
+      root.lang = String(snapshot.locale || "").startsWith("zh") ? "zh-CN" : "en";
+      root.dataset.contrast = String(Boolean(snapshot.highContrast));
+      root.dataset.reduced = String(Boolean(snapshot.reducedMotion));
       if (snapshot.tokens && typeof snapshot.tokens === "object") {{
         for (const [k, v] of Object.entries(snapshot.tokens)) {{
-          if (k.startsWith("--")) document.documentElement.style.setProperty(k, String(v));
+          if (k.startsWith("--")) root.style.setProperty(k, String(v));
         }}
       }}
     }}

@@ -30,6 +30,19 @@ def _opt_str(payload: dict[str, Any], key: str) -> str | None:
     return None
 
 
+def _tool_ok(evidence: str) -> dict[str, Any]:
+    return {"status": "verified", "delivery": "delivered", "evidence": evidence}
+
+
+def _tool_err(error_code: str, evidence: str) -> dict[str, Any]:
+    return {
+        "status": "error",
+        "delivery": "not_sent",
+        "error_code": error_code,
+        "evidence": evidence,
+    }
+
+
 class SessionNotesWorker:
     """Bidirectional stdio JSON-RPC 2.0 runtime worker for Notes & Tasks."""
 
@@ -161,12 +174,9 @@ class SessionNotesWorker:
         if tool_name == "append_session_note":
             content = str(args.get("content") or "").strip()
             if not content:
-                return {
-                    "status": "error",
-                    "delivery": "not_sent",
-                    "error_code": "invalid_args",
-                    "evidence": "append_session_note requires a non-empty 'content' string.",
-                }
+                return _tool_err(
+                    "invalid_args", "append_session_note requires a non-empty 'content' string."
+                )
             heading = str(args.get("heading") or "") or None
             note_id = str(args.get("note_id") or "") or None
             with self._state_lock:
@@ -177,29 +187,17 @@ class SessionNotesWorker:
                     require_existing_id=bool(note_id),
                 )
                 if updated is None:
-                    return {
-                        "status": "error",
-                        "delivery": "not_sent",
-                        "error_code": "note_not_found",
-                        "evidence": f"Target note {note_id!r} was not found.",
-                    }
+                    return _tool_err("note_not_found", f"Target note {note_id!r} was not found.")
                 panel = self._build_panel_locked()
             self._push_panel(panel)
-            return {
-                "status": "verified",
-                "delivery": "delivered",
-                "evidence": f"Appended note entry to '{updated['title']}' ({updated['id']}).",
-            }
+            return _tool_ok(f"Appended note entry to '{updated['title']}' ({updated['id']}).")
 
         if tool_name == "add_action_item":
             title = str(args.get("title") or "").strip()
             if not title:
-                return {
-                    "status": "error",
-                    "delivery": "not_sent",
-                    "error_code": "invalid_args",
-                    "evidence": "add_action_item requires a non-empty 'title' string.",
-                }
+                return _tool_err(
+                    "invalid_args", "add_action_item requires a non-empty 'title' string."
+                )
             note_id = str(args.get("note_id") or "") or None
             owner = str(args["owner"]) if "owner" in args and args["owner"] is not None else None
             priority = str(args.get("priority") or "") or None
@@ -214,61 +212,35 @@ class SessionNotesWorker:
                     require_existing_note=bool(note_id),
                 )
                 if item is None:
-                    return {
-                        "status": "error",
-                        "delivery": "not_sent",
-                        "error_code": "note_not_found",
-                        "evidence": f"Target note {note_id!r} was not found.",
-                    }
+                    return _tool_err("note_not_found", f"Target note {note_id!r} was not found.")
                 panel = self._build_panel_locked()
             self._push_panel(panel)
             owner_suffix = f", owner={item['owner']}" if item["owner"] else ""
-            return {
-                "status": "verified",
-                "delivery": "delivered",
-                "evidence": (
-                    f"Added action item {item['id']} ('{item['title']}', "
-                    f"priority={item['priority']}{owner_suffix})."
-                ),
-            }
+            return _tool_ok(
+                f"Added action item {item['id']} ('{item['title']}', "
+                f"priority={item['priority']}{owner_suffix})."
+            )
 
         if tool_name == "toggle_action_item":
             item_id = str(args.get("item_id") or "").strip()
             if not item_id:
-                return {
-                    "status": "error",
-                    "delivery": "not_sent",
-                    "error_code": "invalid_args",
-                    "evidence": "toggle_action_item requires a non-empty 'item_id' string.",
-                }
+                return _tool_err(
+                    "invalid_args", "toggle_action_item requires a non-empty 'item_id' string."
+                )
             done_arg = args.get("done")
             explicit_done = done_arg if isinstance(done_arg, bool) else None
             with self._state_lock:
                 item = self._store.toggle_action(item_id, done=explicit_done)
                 if item is None:
-                    return {
-                        "status": "error",
-                        "delivery": "not_sent",
-                        "error_code": "action_not_found",
-                        "evidence": f"Action item {item_id!r} was not found.",
-                    }
+                    return _tool_err("action_not_found", f"Action item {item_id!r} was not found.")
                 panel = self._build_panel_locked()
             self._push_panel(panel)
             state_label = "done" if item["done"] else "open"
-            return {
-                "status": "verified",
-                "delivery": "delivered",
-                "evidence": (
-                    f"Marked action item {item['id']} ('{item['title']}') as {state_label}."
-                ),
-            }
+            return _tool_ok(
+                f"Marked action item {item['id']} ('{item['title']}') as {state_label}."
+            )
 
-        return {
-            "status": "error",
-            "delivery": "not_sent",
-            "error_code": "unknown_tool",
-            "evidence": f"Unsupported external tool: {tool_name!r}",
-        }
+        return _tool_err("unknown_tool", f"Unsupported external tool: {tool_name!r}")
 
     def handle_hook(self, params: dict[str, Any]) -> dict[str, Any]:
         hook = str(params.get("hook") or "").strip()
@@ -362,10 +334,7 @@ class SessionNotesWorker:
                         f"and {pulled_notes} host note(s)."
                     )
                 )
-            panel = self._build_panel_locked()
-
-        self._push_panel(panel)
-        return panel
+            return self._build_panel_locked()
 
     def _handle_send_to_call(self, payload: dict[str, Any]) -> dict[str, Any]:
         note_id = str(payload.get("note_id") or "") or None
@@ -381,9 +350,7 @@ class SessionNotesWorker:
                     if zh
                     else "No active note available to send to the call."
                 )
-                panel = self._build_panel_locked()
-                self._push_panel(panel)
-                return panel
+                return self._build_panel_locked()
 
         event_type = (
             "session_notes_open_actions" if mode == "open_actions" else "session_notes_summary"
@@ -431,10 +398,7 @@ class SessionNotesWorker:
                     if zh
                     else "No active call — brief was not sent."
                 )
-            panel = self._build_panel_locked()
-
-        self._push_panel(panel)
-        return panel
+            return self._build_panel_locked()
 
     def handle_ui_action(self, params: dict[str, Any]) -> dict[str, Any]:
         event = str(params.get("event") or "refresh").strip()
@@ -510,10 +474,7 @@ class SessionNotesWorker:
                 self._store.export_markdown(
                     note_id=str(payload.get("note_id") or "") or None
                 )
-            panel = self._build_panel_locked()
-
-        self._push_panel(panel)
-        return panel
+            return self._build_panel_locked()
 
     def shutdown(self) -> dict[str, Any]:
         self._shutdown_event.set()

@@ -2,10 +2,10 @@
 """Deterministic builder for the HerLive Plugin Registry & GitHub Pages site (stdlib only).
 
 Builds `dist/`:
-1. Validates every official plugin in `plugins/*/herlive-plugin.toml` using `verify_plugin.py`.
+1. Validates every official plugin in `plugins/*/herlive-plugin.toml` via `verify_plugin.py`.
 2. Packs deterministic ZIP archives into `dist/packages/<id>-<version>.zip` and computes SHA-256.
 3. Validates and merges `community/registry.json` (`verified` entries) with official entries.
-4. Writes `dist/registry.json` and validates it with `scripts/validate_registry.py`.
+4. Writes `dist/registry.json` and validates it via `validate_registry.py`.
 5. Copies `web/*` into `dist/` and publishes `skills/herlive-plugin-dev/` into `dist/skills/`
    after verifying every SHA-256 digest in `skill-manifest.json`.
 """
@@ -19,48 +19,43 @@ import json
 import os
 import re
 import shutil
-import subprocess
 import sys
-import tomllib
 import urllib.parse
 import zipfile
 from pathlib import Path, PurePosixPath
 from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
+_SCRIPTS_DIR = Path(__file__).resolve().parent
+_VERIFY_DIR = REPO_ROOT / "skills" / "herlive-plugin-dev" / "scripts"
+for _path in (str(_SCRIPTS_DIR), str(_VERIFY_DIR)):
+    if _path not in sys.path:
+        sys.path.insert(0, _path)
+
+from validate_registry import validate_registry_document  # noqa: E402
+from verify_plugin import (  # noqa: E402
+    MAX_PLUGIN_README_BYTES,
+    README_FENCE_RE,
+    _check_safe_rel_path,
+    _validate_artwork_file,
+    emit_registry_entry,
+    smoke_test_plugin,
+    validate_plugin,
+)
+
 DEFAULT_SITE_URL = "https://herlive.github.io/HerLive-Plugins"
 DEFAULT_REPO_URL = "https://github.com/HerLive/HerLive-Plugins"
 FIXED_ZIP_TIME = (2025, 1, 1, 0, 0, 0)
 SKIP_DIRS = frozenset({"__pycache__", ".git", ".pytest_cache", "node_modules"})
 SKIP_FILES = frozenset({".DS_Store", "Thumbs.db", ".etag"})
 SKIP_SUFFIXES = (".pyc", ".pyo")
-MAX_README_BYTES = 64 * 1024
-MAX_MEDIA_SVG_BYTES = 64 * 1024
-MAX_MEDIA_RASTER_BYTES = 256 * 1024
-ALLOWED_MEDIA_EXTS = (".svg", ".png", ".webp")
 
-_MD_FENCE_RE = re.compile(r"^\s*(`{3,}|~{3,})")
 _MD_IMAGE_RE = re.compile(
     r"!\[(?P<alt>[^\]]*)\]\("
     r"(?P<target><[^>]+>|[^)\s]+)"
     r"(?P<title>\s+(?:\"[^\"]*\"|'[^']*'))?"
     r"\)"
 )
-_SVG_FORBIDDEN_TAG_RE = re.compile(
-    r"<\s*(?:script|foreignobject|iframe|object|embed|audio|video|animate|set|handler)\b",
-    re.IGNORECASE,
-)
-_SVG_EVENT_HANDLER_RE = re.compile(r"\bon[a-z]+\s*=", re.IGNORECASE)
-_SVG_UNSAFE_SCHEME_RE = re.compile(
-    r"(?:javascript|vbscript)\s*:|data\s*:\s*text/html", re.IGNORECASE
-)
-_SVG_EXTERNAL_REF_RE = re.compile(
-    r"""(?:(?:xlink:)?href|src)\s*=\s*["']\s*(?:https?:|file:|//)"""
-    r"""|url\s*\(\s*["']?\s*(?:https?:|file:|//)""",
-    re.IGNORECASE,
-)
-_SVG_IMPORT_RE = re.compile(r"@import\b", re.IGNORECASE)
-_SVG_VIEWBOX_RE = re.compile(r"\bviewBox\s*=", re.IGNORECASE)
 
 
 def _sha256_file(path: Path) -> str:
@@ -71,116 +66,40 @@ def _sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
-def _extract_registry_i18n(manifest: dict[str, Any]) -> dict[str, dict[str, str]]:
-    raw_i18n = manifest.get("i18n")
-    if not isinstance(raw_i18n, dict):
-        return {}
-    out: dict[str, dict[str, str]] = {}
-    for locale, table in raw_i18n.items():
-        if not isinstance(locale, str) or not isinstance(table, dict):
-            continue
-        item: dict[str, str] = {}
-        name = str(table.get("name") or "").strip()
-        desc = str(table.get("description") or "").strip()
-        if name:
-            item["name"] = name
-        if desc:
-            item["description"] = desc
-        if item:
-            out[locale] = item
-    return out
+def _resolve_safe_plugin_file(plugin_dir: Path, rel_path: str, *, label: str) -> Path:
+    errors: list[str] = []
+    checked = _check_safe_rel_path(plugin_dir, rel_path, label=label, errors=errors)
+    if errors or checked is None:
+        raise RuntimeError(
+            errors[0] if errors else f"Unsafe relative path for {label}: {rel_path!r}"
+        )
+    if not checked.is_file():
+        raise RuntimeError(f"Missing file for {label}: {rel_path!r}")
+    return checked
 
 
-def _publish_artwork(
+def _publish_covers(
     plugin_dir: Path,
     manifest: dict[str, Any],
     *,
     plugin_id: str,
     covers_dir: Path,
     clean_site_url: str,
-) -> dict[str, Any] | None:
+) -> tuple[str | None, str | None]:
     raw_art = manifest.get("artwork")
     if not isinstance(raw_art, dict):
-        return None
+        return None, None
     covers_dir.mkdir(parents=True, exist_ok=True)
 
     def _copy_cover(rel_path: Any, suffix: str) -> str | None:
         if not isinstance(rel_path, str) or not rel_path.strip():
             return None
-        src = (plugin_dir / rel_path.strip()).resolve()
-        if not src.is_relative_to(plugin_dir.resolve()) or not src.is_file():
-            raise RuntimeError(f"Missing artwork file for {plugin_id}: {rel_path!r}")
+        src = _resolve_safe_plugin_file(plugin_dir, rel_path, label=f"{plugin_id} artwork")
         dest_name = f"{plugin_id}{suffix}{src.suffix.lower()}"
         shutil.copy2(src, covers_dir / dest_name)
         return f"{clean_site_url}/covers/{dest_name}"
 
-    cover_url = _copy_cover(raw_art.get("cover"), "")
-    cover_dark_url = _copy_cover(raw_art.get("cover_dark"), "-dark")
-    tone = str(raw_art.get("tone") or "").strip()
-    tint = str(raw_art.get("tint") or "").strip()
-    if not cover_url and not cover_dark_url and not tone and not tint:
-        return None
-    return {
-        "cover_url": cover_url,
-        "cover_dark_url": cover_dark_url,
-        "tone": tone,
-        "tint": tint,
-    }
-
-
-def _resolve_safe_plugin_file(plugin_dir: Path, rel_path: str, *, label: str) -> Path:
-    clean = rel_path.strip()
-    if not clean or "\\" in clean:
-        raise RuntimeError(f"Unsafe relative path for {label}: {rel_path!r}")
-    rel = PurePosixPath(clean)
-    if rel.is_absolute() or ".." in rel.parts or not rel.parts:
-        raise RuntimeError(f"Unsafe relative path for {label}: {rel_path!r}")
-    root = plugin_dir.resolve()
-    cursor = root
-    for part in rel.parts:
-        cursor = cursor / part
-        if cursor.is_symlink():
-            raise RuntimeError(f"Symlink not allowed for {label}: {rel_path!r}")
-    resolved = cursor.resolve()
-    if not resolved.is_relative_to(root):
-        raise RuntimeError(f"Path escapes plugin root for {label}: {rel_path!r}")
-    if not cursor.is_file():
-        raise RuntimeError(f"Missing file for {label}: {rel_path!r}")
-    return cursor
-
-
-def _validate_media_asset(src: Path, *, label: str) -> None:
-    lower = src.name.lower()
-    if not lower.endswith(ALLOWED_MEDIA_EXTS):
-        raise RuntimeError(
-            f"Unsupported image extension for {label}: {src.name!r} "
-            "(allowed: .svg, .png, .webp)"
-        )
-    raw = src.read_bytes()
-    if lower.endswith(".svg"):
-        if len(raw) > MAX_MEDIA_SVG_BYTES:
-            raise RuntimeError(f"SVG media exceeds {MAX_MEDIA_SVG_BYTES} bytes for {label}")
-        try:
-            text = raw.decode("utf-8")
-        except UnicodeDecodeError as exc:
-            raise RuntimeError(f"SVG media must be valid UTF-8 for {label}") from exc
-        if "<svg" not in text.lower():
-            raise RuntimeError(f"SVG media missing <svg> root for {label}")
-        if (
-            _SVG_FORBIDDEN_TAG_RE.search(text)
-            or _SVG_EVENT_HANDLER_RE.search(text)
-            or _SVG_UNSAFE_SCHEME_RE.search(text)
-            or _SVG_EXTERNAL_REF_RE.search(text)
-            or _SVG_IMPORT_RE.search(text)
-        ):
-            raise RuntimeError(f"SVG media failed static safety checks for {label}")
-        return
-    if len(raw) > MAX_MEDIA_RASTER_BYTES:
-        raise RuntimeError(f"Raster media exceeds {MAX_MEDIA_RASTER_BYTES} bytes for {label}")
-    if lower.endswith(".png") and not raw.startswith(b"\x89PNG\r\n\x1a\n"):
-        raise RuntimeError(f"Invalid PNG header for {label}")
-    if lower.endswith(".webp") and (len(raw) < 12 or raw[:4] != b"RIFF" or raw[8:12] != b"WEBP"):
-        raise RuntimeError(f"Invalid WebP header for {label}")
+    return _copy_cover(raw_art.get("cover"), ""), _copy_cover(raw_art.get("cover_dark"), "-dark")
 
 
 def _rewrite_readme_images(
@@ -203,8 +122,7 @@ def _rewrite_readme_images(
             if raw_target.startswith("<") and raw_target.endswith(">")
             else raw_target
         )
-        lower_target = target.lower()
-        if lower_target.startswith(("https://", "http://")):
+        if target.lower().startswith(("https://", "http://")):
             return match.group(0)
         norm = target[2:] if target.startswith("./") else target
         rel_posix = PurePosixPath(norm)
@@ -215,13 +133,14 @@ def _rewrite_readme_images(
             or len(rel_posix.parts) < 2
             or rel_posix.parts[0] != "assets"
         ):
-            raise RuntimeError(
-                f"{label} references image outside 'assets/': {target!r}"
-            )
+            raise RuntimeError(f"{label} references image outside 'assets/': {target!r}")
         src = _resolve_safe_plugin_file(plugin_dir, norm, label=f"{label} image {target!r}")
         if not src.resolve().is_relative_to(assets_root):
             raise RuntimeError(f"{label} image escapes assets/: {target!r}")
-        _validate_media_asset(src, label=f"{label} image {target!r}")
+        errors: list[str] = []
+        _validate_artwork_file(src, f"{label} image {target!r}", errors, require_viewbox=False)
+        if errors:
+            raise RuntimeError(errors[0])
         rel_under_assets = PurePosixPath(*rel_posix.parts[1:])
         dest = media_dir / plugin_id / rel_under_assets
         dest.parent.mkdir(parents=True, exist_ok=True)
@@ -230,28 +149,21 @@ def _rewrite_readme_images(
         return f"![{alt}]({clean_site_url}/media/{plugin_id}/{quoted_rel}{title})"
 
     out_lines: list[str] = []
-    fence_char = ""
-    fence_len = 0
+    fence_char, fence_len = "", 0
     for line in markdown_text.splitlines(keepends=True):
-        fence_match = _MD_FENCE_RE.match(line)
-        if fence_match:
+        if fence_match := README_FENCE_RE.match(line):
             marker = fence_match.group(1)
             if not fence_char:
-                fence_char = marker[0]
-                fence_len = len(marker)
+                fence_char, fence_len = marker[0], len(marker)
             elif (
                 marker[0] == fence_char
                 and len(marker) >= fence_len
                 and not line[fence_match.end() :].strip()
             ):
-                fence_char = ""
-                fence_len = 0
+                fence_char, fence_len = "", 0
             out_lines.append(line)
             continue
-        if fence_char:
-            out_lines.append(line)
-            continue
-        out_lines.append(_MD_IMAGE_RE.sub(_replace, line))
+        out_lines.append(line if fence_char else _MD_IMAGE_RE.sub(_replace, line))
     return "".join(out_lines)
 
 
@@ -271,8 +183,8 @@ def _publish_readmes(
             raise RuntimeError(f"README must be a .md file for {label}: {rel_path!r}")
         src = _resolve_safe_plugin_file(plugin_dir, rel_path, label=label)
         raw = src.read_bytes()
-        if len(raw) > MAX_README_BYTES:
-            raise RuntimeError(f"README exceeds {MAX_README_BYTES} bytes for {label}")
+        if len(raw) > MAX_PLUGIN_README_BYTES:
+            raise RuntimeError(f"README exceeds {MAX_PLUGIN_README_BYTES} bytes for {label}")
         try:
             text = raw.decode("utf-8")
         except UnicodeDecodeError as exc:
@@ -293,110 +205,24 @@ def _publish_readmes(
     raw_readme = manifest.get("readme")
     if isinstance(raw_readme, str) and raw_readme.strip():
         readme_url = _publish_one(
-            raw_readme.strip(),
-            f"{plugin_id}.md",
-            label=f"{plugin_id} readme",
+            raw_readme.strip(), f"{plugin_id}.md", label=f"{plugin_id} readme"
         )
     elif (plugin_dir / "README.md").exists() or (plugin_dir / "README.md").is_symlink():
-        readme_url = _publish_one(
-            "README.md",
-            f"{plugin_id}.md",
-            label=f"{plugin_id} readme",
-        )
+        readme_url = _publish_one("README.md", f"{plugin_id}.md", label=f"{plugin_id} readme")
 
     localized_urls: dict[str, str] = {}
-    raw_i18n = manifest.get("i18n")
-    if isinstance(raw_i18n, dict):
+    if isinstance(raw_i18n := manifest.get("i18n"), dict):
         for locale, table in sorted(raw_i18n.items()):
-            if not isinstance(locale, str) or not isinstance(table, dict):
-                continue
-            raw_loc_readme = table.get("readme")
-            if isinstance(raw_loc_readme, str) and raw_loc_readme.strip():
-                localized_urls[locale] = _publish_one(
-                    raw_loc_readme.strip(),
-                    f"{plugin_id}.{locale}.md",
-                    label=f"{plugin_id} i18n.{locale}.readme",
-                )
+            if isinstance(locale, str) and isinstance(table, dict):
+                raw_loc = table.get("readme")
+                if isinstance(raw_loc, str) and raw_loc.strip():
+                    localized_urls[locale] = _publish_one(
+                        raw_loc.strip(),
+                        f"{plugin_id}.{locale}.md",
+                        label=f"{plugin_id} i18n.{locale}.readme",
+                    )
 
     return readme_url, localized_urls
-
-
-def _validate_pointer_pack_assets(
-    plugin_dir: Path,
-    manifest: dict[str, Any],
-    *,
-    plugin_id: str,
-) -> None:
-    contributes = manifest.get("contributes")
-    if not isinstance(contributes, dict):
-        return
-    packs = contributes.get("pointer_packs")
-    if not isinstance(packs, list):
-        return
-    assets_root = (plugin_dir / "assets").resolve()
-    for idx, pack in enumerate(packs):
-        if not isinstance(pack, dict):
-            continue
-        if pack.get("archetype") != "custom_svg":
-            continue
-        pack_id = str(pack.get("id") or f"#{idx}")
-        svg = pack.get("svg")
-        if not isinstance(svg, dict):
-            raise RuntimeError(
-                f"Pointer pack {plugin_id}:{pack_id} with archetype='custom_svg' requires [svg]"
-            )
-        for key, required in (("asset", True), ("dark_asset", False)):
-            raw = svg.get(key)
-            if raw is None:
-                if required:
-                    raise RuntimeError(
-                        f"Pointer pack {plugin_id}:{pack_id} missing required svg.{key}"
-                    )
-                continue
-            if not isinstance(raw, str) or not raw.strip():
-                raise RuntimeError(
-                    f"Pointer pack {plugin_id}:{pack_id} svg.{key} must be a non-empty .svg path"
-                )
-            rel_posix = PurePosixPath(raw.strip())
-            if (
-                not rel_posix.parts
-                or rel_posix.parts[0] != "assets"
-                or not raw.strip().lower().endswith(".svg")
-            ):
-                raise RuntimeError(
-                    f"Pointer pack {plugin_id}:{pack_id} svg.{key} must be a .svg under 'assets/'"
-                )
-            label = f"{plugin_id} pointer_packs[{pack_id}].svg.{key}"
-            src = _resolve_safe_plugin_file(plugin_dir, raw.strip(), label=label)
-            if not src.resolve().is_relative_to(assets_root):
-                raise RuntimeError(f"{label} escapes assets/: {raw!r}")
-            _validate_media_asset(src, label=label)
-            if not _SVG_VIEWBOX_RE.search(src.read_text(encoding="utf-8")):
-                raise RuntimeError(f"{label} SVG must declare a viewBox attribute")
-
-
-def _detect_slots(manifest: dict[str, Any]) -> list[str]:
-    contributes = manifest.get("contributes")
-    if not isinstance(contributes, dict):
-        return []
-    slots: list[str] = []
-    if contributes.get("skins"):
-        slots.append("skin")
-    if contributes.get("pointer_packs"):
-        slots.append("pointer")
-    if contributes.get("surfaces"):
-        slots.append("surface")
-    if contributes.get("personalization"):
-        slots.append("personalization")
-    if contributes.get("talker_presets"):
-        slots.append("provider")
-    if contributes.get("external_tools"):
-        slots.append("tool_pack")
-    if contributes.get("hooks"):
-        slots.append("hook")
-    if contributes.get("ui_actions"):
-        slots.append("ui")
-    return slots
 
 
 def _pack_deterministic_zip(plugin_dir: Path, archive_path: Path, *, root_name: str) -> str:
@@ -422,8 +248,7 @@ def _pack_deterministic_zip(plugin_dir: Path, archive_path: Path, *, root_name: 
         archive_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9
     ) as zf:
         for fpath in sorted(files, key=lambda p: p.relative_to(src_root).as_posix()):
-            rel_posix = fpath.relative_to(src_root).as_posix()
-            arcname = f"{root_name}/{rel_posix}"
+            arcname = f"{root_name}/{fpath.relative_to(src_root).as_posix()}"
             info = zipfile.ZipInfo(filename=arcname, date_time=FIXED_ZIP_TIME)
             mode = 0o755 if os.access(fpath, os.X_OK) else 0o644
             info.external_attr = (0o100000 | mode) << 16
@@ -431,17 +256,6 @@ def _pack_deterministic_zip(plugin_dir: Path, archive_path: Path, *, root_name: 
             zf.writestr(info, fpath.read_bytes())
 
     return _sha256_file(archive_path)
-
-
-def _run_plugin_verifier(plugin_dir: Path, *, smoke_test: bool) -> None:
-    verifier = REPO_ROOT / "skills" / "herlive-plugin-dev" / "scripts" / "verify_plugin.py"
-    cmd = [sys.executable, str(verifier), str(plugin_dir)]
-    if smoke_test:
-        cmd.append("--smoke-test")
-    proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
-    if proc.returncode != 0:
-        detail = (proc.stderr or proc.stdout or "").strip()
-        raise RuntimeError(f"Plugin verification failed for {plugin_dir.name}: {detail}")
 
 
 def _verify_skill_manifest(skill_dir: Path) -> None:
@@ -472,16 +286,14 @@ def _copy_tree_clean(src: Path, dst: Path) -> None:
         dirnames[:] = sorted(
             d for d in dirnames if d not in SKIP_DIRS and not (current / d).is_symlink()
         )
-        rel_dir = current.relative_to(src)
-        target_dir = dst / rel_dir
+        target_dir = dst / current.relative_to(src)
         target_dir.mkdir(parents=True, exist_ok=True)
         for fname in sorted(filenames):
             if fname in SKIP_FILES or fname.endswith(SKIP_SUFFIXES):
                 continue
             fpath = current / fname
-            if fpath.is_symlink() or not fpath.is_file():
-                continue
-            shutil.copy2(fpath, target_dir / fname)
+            if not fpath.is_symlink() and fpath.is_file():
+                shutil.copy2(fpath, target_dir / fname)
 
 
 def build_site(
@@ -513,30 +325,37 @@ def build_site(
     # 3. Validate and package every official plugin under plugins/.
     official_entries: list[dict[str, Any]] = []
     official_ids: set[str] = set()
-    packages_dir = out_dir / "packages"
-    covers_dir = out_dir / "covers"
-    docs_dir = out_dir / "docs"
-    media_dir = out_dir / "media"
+    packages_dir, covers_dir = out_dir / "packages", out_dir / "covers"
+    docs_dir, media_dir = out_dir / "docs", out_dir / "media"
+
     for entry in sorted(plugins_root.iterdir(), key=lambda p: p.name):
-        if entry.is_symlink() or not entry.is_dir():
+        if (
+            entry.is_symlink()
+            or not entry.is_dir()
+            or not (entry / "herlive-plugin.toml").is_file()
+        ):
             continue
-        manifest_path = entry / "herlive-plugin.toml"
-        if not manifest_path.is_file():
-            continue
-        _run_plugin_verifier(entry, smoke_test=smoke_test)
-        manifest = tomllib.loads(manifest_path.read_text(encoding="utf-8"))
+        manifest, errors = validate_plugin(entry)
+        if errors or manifest is None:
+            raise RuntimeError(
+                f"Plugin verification failed for {entry.name}: {'; '.join(errors)}"
+            )
+        if smoke_test:
+            smoke_errors = smoke_test_plugin(entry, manifest)
+            if smoke_errors:
+                raise RuntimeError(
+                    f"Plugin smoke test failed for {entry.name}: {'; '.join(smoke_errors)}"
+                )
+
         plugin_id = str(manifest["id"]).strip()
         version = str(manifest["version"]).strip()
         if plugin_id in official_ids:
             raise RuntimeError(f"Duplicate official plugin id: {plugin_id!r}")
         official_ids.add(plugin_id)
-        _validate_pointer_pack_assets(entry, manifest, plugin_id=plugin_id)
 
         archive_name = f"{plugin_id}-{version}.zip"
-        archive_path = packages_dir / archive_name
-        digest = _pack_deterministic_zip(entry, archive_path, root_name=entry.name)
-        i18n_summary = _extract_registry_i18n(manifest)
-        artwork_meta = _publish_artwork(
+        digest = _pack_deterministic_zip(entry, packages_dir / archive_name, root_name=entry.name)
+        cover_url, cover_dark_url = _publish_covers(
             entry,
             manifest,
             plugin_id=plugin_id,
@@ -551,29 +370,20 @@ def build_site(
             media_dir=media_dir,
             clean_site_url=clean_site_url,
         )
-        for loc, loc_readme_url in localized_readmes.items():
-            i18n_summary.setdefault(loc, {})["readme_url"] = loc_readme_url
-        registry_item: dict[str, Any] = {
-            "id": plugin_id,
-            "name": str(manifest["name"]).strip(),
-            "version": version,
-            "description": str(manifest.get("description") or "").strip(),
-            "author": str(manifest.get("author") or "HerLive Team").strip(),
-            "trust": "official",
-            "slots": _detect_slots(manifest),
-            "permissions": list(manifest.get("permissions") or []),
-            "source_url": f"{clean_repo_url}/tree/main/plugins/{entry.name}",
-            "archive_url": f"{clean_site_url}/packages/{archive_name}",
-            "sha256": digest,
-            "min_core_protocol": int(manifest.get("min_core_protocol", 1)),
-            "homepage": f"{clean_site_url}/#{plugin_id}",
-        }
-        if readme_url:
-            registry_item["readme_url"] = readme_url
-        if i18n_summary:
-            registry_item["i18n"] = i18n_summary
-        if artwork_meta:
-            registry_item["artwork"] = artwork_meta
+        registry_item = emit_registry_entry(
+            manifest,
+            source_url=f"{clean_repo_url}/tree/main/plugins/{entry.name}",
+            homepage=f"{clean_site_url}/#{plugin_id}",
+            trust="official",
+            archive_url=f"{clean_site_url}/packages/{archive_name}",
+            sha256=digest,
+            cover_url=cover_url,
+            cover_dark_url=cover_dark_url,
+            readme_url=readme_url,
+            i18n_readme_urls=localized_readmes or None,
+        )
+        if not registry_item.get("author"):
+            registry_item["author"] = "HerLive Team"
         official_entries.append(registry_item)
 
     # 4. Load and validate community PR entries (must be 'verified' and non-colliding).
@@ -588,9 +398,7 @@ def build_site(
                 raise RuntimeError("community/registry.json entry must be an object")
             pid = str(item.get("id") or "").strip()
             if pid in official_ids:
-                raise RuntimeError(
-                    f"Community plugin id {pid!r} collides with an official plugin"
-                )
+                raise RuntimeError(f"Community plugin id {pid!r} collides with an official plugin")
             if pid.startswith("herlive."):
                 raise RuntimeError(
                     f"Community plugin id {pid!r} cannot use reserved official prefix 'herlive.'"
@@ -601,31 +409,20 @@ def build_site(
                 )
             community_entries.append(item)
 
-    generated_at = dt.datetime.now(dt.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    generated_at = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")  # noqa: UP017
     registry_doc: dict[str, Any] = {
         "schema_version": 1,
         "generated_at": generated_at,
         "registry_url": f"{clean_site_url}/registry.json",
         "plugins": official_entries + community_entries,
     }
-    registry_out = out_dir / "registry.json"
-    registry_out.write_text(
+    if val_errors := validate_registry_document(registry_doc):
+        raise RuntimeError(f"Merged registry validation failed: {'; '.join(val_errors)}")
+
+    (out_dir / "registry.json").write_text(
         json.dumps(registry_doc, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
-
-    # 5. Validate merged registry.json with the canonical validator.
-    validator = REPO_ROOT / "scripts" / "validate_registry.py"
-    proc = subprocess.run(
-        [sys.executable, str(validator), str(registry_out)],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    if proc.returncode != 0:
-        detail = (proc.stderr or proc.stdout or "").strip()
-        raise RuntimeError(f"Merged registry validation failed: {detail}")
-
     return registry_doc
 
 

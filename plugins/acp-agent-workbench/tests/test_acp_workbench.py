@@ -1783,27 +1783,9 @@ def test_acp_unit_helpers() -> None:
     assert flat_evts == [{"kind": "thought_chunk", "text": "thinking..."}]
 
     opts = [
-        {
-            "optionId": "a1",
-            "option_id": "a1",
-            "name": "Allow once",
-            "label": "Allow once",
-            "kind": "allow_once",
-        },
-        {
-            "optionId": "a2",
-            "option_id": "a2",
-            "name": "Allow always",
-            "label": "Allow always",
-            "kind": "allow_always",
-        },
-        {
-            "optionId": "r1",
-            "option_id": "r1",
-            "name": "Reject",
-            "label": "Reject",
-            "kind": "reject_once",
-        },
+        {"id": "a1", "label": "Allow once", "kind": "allow_once"},
+        {"id": "a2", "label": "Allow always", "kind": "allow_always"},
+        {"id": "r1", "label": "Reject", "kind": "reject_once"},
     ]
     assert build_acp_permission_outcome(opts, "allow_always") == {
         "outcome": "selected",
@@ -1815,6 +1797,24 @@ def test_acp_unit_helpers() -> None:
     }
     assert build_acp_permission_outcome(opts[:2], "reject") == {"outcome": "cancelled"}
     assert build_acp_permission_outcome(opts, "cancelled") == {"outcome": "cancelled"}
+
+    # Verify tool_call_update enforces the per-message tool call cap cleanly.
+    store_mod = importlib.import_module("store")
+    store = store_mod.ThreadStore()
+    thr = store.create_thread(harness="claude", protocol="stream-json", cwd="/tmp")
+    msg = store.append_turn_messages(thr, "stress tool updates")
+    for idx in range(store_mod.MAX_TOOL_CALLS_PER_MESSAGE + 12):
+        store.apply_agent_event(
+            thr,
+            msg,
+            {
+                "kind": "tool_call_update",
+                "tool_call": {"id": f"u-{idx}", "title": f"Step {idx}", "status": "completed"},
+            },
+        )
+    assert len(msg["tool_calls"]) == store_mod.MAX_TOOL_CALLS_PER_MESSAGE
+    assert msg["tool_calls"][0]["id"] == "u-12"
+    assert msg["tool_calls"][-1]["id"] == f"u-{store_mod.MAX_TOOL_CALLS_PER_MESSAGE + 11}"
 
 
 def test_smart_default_cwd_persistence_and_voice_inheritance(tmp_path: Path) -> None:

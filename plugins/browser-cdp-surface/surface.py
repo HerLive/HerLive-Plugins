@@ -42,35 +42,38 @@ _MODIFIER_BITS: dict[str, int] = {
     "shift": 8,
 }
 
-# Canonical key definitions: alias -> (CDP key, CDP code, windowsVirtualKeyCode, text)
+# Canonical key definitions: key_id -> (CDP key, CDP code, windowsVirtualKeyCode, text)
 _KEY_DEFS: dict[str, tuple[str, str, int, str]] = {
     "enter": ("Enter", "Enter", 13, "\r"),
-    "return": ("Enter", "Enter", 13, "\r"),
     "tab": ("Tab", "Tab", 9, ""),
     "escape": ("Escape", "Escape", 27, ""),
-    "esc": ("Escape", "Escape", 27, ""),
     "backspace": ("Backspace", "Backspace", 8, ""),
-    "bs": ("Backspace", "Backspace", 8, ""),
     "delete": ("Delete", "Delete", 46, ""),
-    "del": ("Delete", "Delete", 46, ""),
     "space": (" ", "Space", 32, " "),
-    "spacebar": (" ", "Space", 32, " "),
     "up": ("ArrowUp", "ArrowUp", 38, ""),
-    "arrowup": ("ArrowUp", "ArrowUp", 38, ""),
     "down": ("ArrowDown", "ArrowDown", 40, ""),
-    "arrowdown": ("ArrowDown", "ArrowDown", 40, ""),
     "left": ("ArrowLeft", "ArrowLeft", 37, ""),
-    "arrowleft": ("ArrowLeft", "ArrowLeft", 37, ""),
     "right": ("ArrowRight", "ArrowRight", 39, ""),
-    "arrowright": ("ArrowRight", "ArrowRight", 39, ""),
     "home": ("Home", "Home", 36, ""),
     "end": ("End", "End", 35, ""),
     "pageup": ("PageUp", "PageUp", 33, ""),
-    "pgup": ("PageUp", "PageUp", 33, ""),
     "pagedown": ("PageDown", "PageDown", 34, ""),
-    "pgdn": ("PageDown", "PageDown", 34, ""),
     "insert": ("Insert", "Insert", 45, ""),
     **{f"f{n}": (f"F{n}", f"F{n}", 111 + n, "") for n in range(1, 13)},
+}
+
+_KEY_ALIASES: dict[str, str] = {
+    "return": "enter",
+    "esc": "escape",
+    "bs": "backspace",
+    "del": "delete",
+    "spacebar": "space",
+    "arrowup": "up",
+    "arrowdown": "down",
+    "arrowleft": "left",
+    "arrowright": "right",
+    "pgup": "pageup",
+    "pgdn": "pagedown",
 }
 
 _PUNCTUATION_KEYS: dict[str, tuple[str, int]] = {
@@ -161,6 +164,33 @@ def _now_ms() -> int:
     return int(time.time() * 1000)
 
 
+def _ok(evidence: str, *, await_vision: bool = True) -> dict[str, Any]:
+    return {
+        "status": "verified",
+        "delivery": "delivered",
+        "evidence": evidence,
+        "await_vision": await_vision,
+        "executed_at_ms": _now_ms(),
+    }
+
+
+def _err(
+    error_code: str,
+    evidence: str,
+    *,
+    delivery: str = "not_sent",
+    await_vision: bool = False,
+) -> dict[str, Any]:
+    return {
+        "status": "error",
+        "delivery": delivery,
+        "error_code": error_code,
+        "evidence": evidence,
+        "await_vision": await_vision,
+        "executed_at_ms": _now_ms(),
+    }
+
+
 def _clamp_int(value: Any, lo: int, hi: int, default: int) -> int:
     if isinstance(value, bool) or value is None:
         return default
@@ -203,7 +233,7 @@ def _parse_key_chord(raw_keys: str) -> tuple[str, str, int, str, int]:
             raise ValueError(f"Unknown modifier {mod!r} in key chord {raw_keys!r}")
         mod_mask |= bit
 
-    lower = primary.lower()
+    lower = _KEY_ALIASES.get(primary.lower(), primary.lower())
     if lower in _KEY_DEFS:
         key, code, vk, text = _KEY_DEFS[lower]
         return key, code, vk, text, mod_mask
@@ -488,58 +518,28 @@ class BrowserCdpSurface:
         try:
             return self._with_cdp_retry(lambda cdp: self._execute_connected(cdp, op, args))
         except CdpConnectionError as exc:
-            return {
-                "status": "error",
-                "delivery": "not_sent",
-                "error_code": "transport_lost",
-                "evidence": f"{self._disconnect_hint()}. ({exc})",
-                "await_vision": False,
-                "executed_at_ms": _now_ms(),
-            }
+            return _err("transport_lost", f"{self._disconnect_hint()}. ({exc})")
         except (TypeError, ValueError) as exc:
-            return {
-                "status": "error",
-                "delivery": "not_sent",
-                "error_code": "invalid_argument",
-                "evidence": str(exc),
-                "await_vision": False,
-                "executed_at_ms": _now_ms(),
-            }
+            return _err("invalid_argument", str(exc))
         except CdpError as exc:
-            return {
-                "status": "error",
-                "delivery": "not_sent",
-                "error_code": "action_failed",
-                "evidence": str(exc),
-                "await_vision": False,
-                "executed_at_ms": _now_ms(),
-            }
+            return _err("action_failed", str(exc))
 
     def _execute_connected(self, cdp: CdpClient, op: str, args: dict[str, Any]) -> dict[str, Any]:
-        if op == "click":
-            return self._op_click(cdp, args)
-        if op == "type":
-            return self._op_type(cdp, args)
-        if op == "press":
-            return self._op_press(cdp, args)
-        if op == "scroll":
-            return self._op_scroll(cdp, args)
-        if op == "drag":
-            return self._op_drag(cdp, args)
-        if op in ("open_app", "navigate"):
-            return self._op_navigate(cdp, args)
-        if op == "switch_window":
-            return self._op_switch_window(cdp, args)
-        if op == "inspect":
-            return self._op_inspect(cdp, args)
-        return {
-            "status": "error",
-            "delivery": "not_sent",
-            "error_code": "unsupported",
-            "evidence": f"Unsupported Browser CDP operation: {op!r}",
-            "await_vision": False,
-            "executed_at_ms": _now_ms(),
+        handlers = {
+            "click": self._op_click,
+            "type": self._op_type,
+            "press": self._op_press,
+            "scroll": self._op_scroll,
+            "drag": self._op_drag,
+            "open_app": self._op_navigate,
+            "navigate": self._op_navigate,
+            "switch_window": self._op_switch_window,
+            "inspect": self._op_inspect,
         }
+        handler = handlers.get(op)
+        if handler is not None:
+            return handler(cdp, args)
+        return _err("unsupported", f"Unsupported Browser CDP operation: {op!r}")
 
     def _dispatch_mouse_click(
         self,
@@ -551,12 +551,15 @@ class BrowserCdpSurface:
         clicks: int = 1,
         modifiers: int = 0,
         hold_ms: int = 0,
+        on_hold: Callable[[], None] | None = None,
+        release_xy: tuple[int, int] | None = None,
     ) -> None:
         buttons_mask = 2 if button == "right" else (4 if button == "middle" else 1)
         cdp.call(
             "Input.dispatchMouseEvent",
             {"type": "mouseMoved", "x": x, "y": y, "modifiers": modifiers},
         )
+        rx, ry = release_xy if release_xy is not None else (x, y)
         for click_idx in range(1, clicks + 1):
             cdp.call(
                 "Input.dispatchMouseEvent",
@@ -572,12 +575,14 @@ class BrowserCdpSurface:
             )
             if hold_ms > 0 and clicks == 1:
                 time.sleep(min(hold_ms, 2000) / 1000.0)
+            if on_hold is not None:
+                on_hold()
             cdp.call(
                 "Input.dispatchMouseEvent",
                 {
                     "type": "mouseReleased",
-                    "x": x,
-                    "y": y,
+                    "x": rx,
+                    "y": ry,
                     "button": button,
                     "buttons": 0,
                     "clickCount": click_idx,
@@ -610,16 +615,17 @@ class BrowserCdpSurface:
         if commands:
             down_params["commands"] = commands
         cdp.call("Input.dispatchKeyEvent", down_params)
-
-        up_params: dict[str, Any] = {
-            "type": "keyUp",
-            "key": key,
-            "code": code,
-            "windowsVirtualKeyCode": vk,
-            "nativeVirtualKeyCode": vk,
-            "modifiers": modifiers,
-        }
-        cdp.call("Input.dispatchKeyEvent", up_params)
+        cdp.call(
+            "Input.dispatchKeyEvent",
+            {
+                "type": "keyUp",
+                "key": key,
+                "code": code,
+                "windowsVirtualKeyCode": vk,
+                "nativeVirtualKeyCode": vk,
+                "modifiers": modifiers,
+            },
+        )
 
     def _op_click(self, cdp: CdpClient, args: dict[str, Any]) -> dict[str, Any]:
         nx, ny, x, y = self._norm_to_px(args.get("at"))
@@ -634,13 +640,7 @@ class BrowserCdpSurface:
             )
             if hold_ms > 0:
                 time.sleep(hold_ms / 1000.0)
-            return {
-                "status": "verified",
-                "delivery": "delivered",
-                "evidence": f"Hovered at viewport ({x}, {y}) [norm {nx}, {ny}].",
-                "await_vision": True,
-                "executed_at_ms": _now_ms(),
-            }
+            return _ok(f"Hovered at viewport ({x}, {y}) [norm {nx}, {ny}].")
 
         raw_button = str(args.get("button") or "left").strip().lower()
         button = raw_button if raw_button in ("left", "right", "middle") else "left"
@@ -648,24 +648,11 @@ class BrowserCdpSurface:
         clicks = _clamp_int(raw_clicks, 1, 3, 1)
 
         self._dispatch_mouse_click(
-            cdp,
-            x=x,
-            y=y,
-            button=button,
-            clicks=clicks,
-            modifiers=modifiers,
-            hold_ms=hold_ms,
+            cdp, x=x, y=y, button=button, clicks=clicks, modifiers=modifiers, hold_ms=hold_ms
         )
-        return {
-            "status": "verified",
-            "delivery": "delivered",
-            "evidence": (
-                f"Dispatched {button} click (x{clicks}) at viewport ({x}, {y}) "
-                f"[norm {nx}, {ny}]."
-            ),
-            "await_vision": True,
-            "executed_at_ms": _now_ms(),
-        }
+        return _ok(
+            f"Dispatched {button} click (x{clicks}) at viewport ({x}, {y}) [norm {nx}, {ny}]."
+        )
 
     def _op_type(self, cdp: CdpClient, args: dict[str, Any]) -> dict[str, Any]:
         text = args.get("text")
@@ -681,52 +668,30 @@ class BrowserCdpSurface:
 
         if bool(args.get("replace", False)):
             self._dispatch_key_event(
-                cdp,
-                key="a",
-                code="KeyA",
-                vk=65,
-                modifiers=2,
-                commands=["selectAll"],
+                cdp, key="a", code="KeyA", vk=65, modifiers=2, commands=["selectAll"]
             )
-            self._dispatch_key_event(cdp, key="Backspace", code="Backspace", vk=8)
+            bk_key, bk_code, bk_vk, bk_text = _KEY_DEFS["backspace"]
+            self._dispatch_key_event(cdp, key=bk_key, code=bk_code, vk=bk_vk, text=bk_text)
 
         cdp.call("Input.insertText", {"text": text})
 
         submitted = bool(args.get("submit", False) or args.get("enter", False))
         if submitted:
-            self._dispatch_key_event(cdp, key="Enter", code="Enter", vk=13, text="\r")
+            en_key, en_code, en_vk, en_text = _KEY_DEFS["enter"]
+            self._dispatch_key_event(cdp, key=en_key, code=en_code, vk=en_vk, text=en_text)
 
-        return {
-            "status": "verified",
-            "delivery": "delivered",
-            "evidence": (
-                f"Inserted {len(text)} chars via CDP{clicked_note}"
-                + (" and pressed Enter." if submitted else ".")
-            ),
-            "await_vision": True,
-            "executed_at_ms": _now_ms(),
-        }
+        return _ok(
+            f"Inserted {len(text)} chars via CDP{clicked_note}"
+            + (" and pressed Enter." if submitted else ".")
+        )
 
     def _op_press(self, cdp: CdpClient, args: dict[str, Any]) -> dict[str, Any]:
         raw_keys = args.get("keys") if args.get("keys") is not None else args.get("key")
         if not isinstance(raw_keys, str) or not raw_keys.strip():
             raise ValueError("press requires a non-empty 'keys' string")
         key, code, vk, text, modifiers = _parse_key_chord(raw_keys)
-        self._dispatch_key_event(
-            cdp,
-            key=key,
-            code=code,
-            vk=vk,
-            text=text,
-            modifiers=modifiers,
-        )
-        return {
-            "status": "verified",
-            "delivery": "delivered",
-            "evidence": f"Dispatched key chord '{raw_keys.strip()}' (key={key}, mod={modifiers}).",
-            "await_vision": True,
-            "executed_at_ms": _now_ms(),
-        }
+        self._dispatch_key_event(cdp, key=key, code=code, vk=vk, text=text, modifiers=modifiers)
+        return _ok(f"Dispatched key chord '{raw_keys.strip()}' (key={key}, mod={modifiers}).")
 
     def _op_scroll(self, cdp: CdpClient, args: dict[str, Any]) -> dict[str, Any]:
         point = args.get("at") if args.get("at") is not None else [500, 500]
@@ -743,16 +708,15 @@ class BrowserCdpSurface:
             amount = _clamp_int(args.get("amount"), 1, 30, 5)
             step_y = max(60, round(self._viewport_h * 0.10)) * amount
             step_x = max(60, round(self._viewport_w * 0.10)) * amount
-            if direction == "down":
-                delta_x, delta_y = 0, step_y
-            elif direction == "up":
-                delta_x, delta_y = 0, -step_y
-            elif direction == "right":
-                delta_x, delta_y = step_x, 0
-            elif direction == "left":
-                delta_x, delta_y = -step_x, 0
-            else:
+            deltas = {
+                "down": (0, step_y),
+                "up": (0, -step_y),
+                "right": (step_x, 0),
+                "left": (-step_x, 0),
+            }
+            if direction not in deltas:
                 raise ValueError(f"Unsupported scroll direction: {direction!r}")
+            delta_x, delta_y = deltas[direction]
 
         cdp.call(
             "Input.dispatchMouseEvent",
@@ -765,15 +729,9 @@ class BrowserCdpSurface:
                 "modifiers": modifiers,
             },
         )
-        return {
-            "status": "verified",
-            "delivery": "delivered",
-            "evidence": (
-                f"Scrolled {direction} (deltaX={delta_x}, deltaY={delta_y}) at viewport ({x}, {y})."
-            ),
-            "await_vision": True,
-            "executed_at_ms": _now_ms(),
-        }
+        return _ok(
+            f"Scrolled {direction} (deltaX={delta_x}, deltaY={delta_y}) at viewport ({x}, {y})."
+        )
 
     def _op_drag(self, cdp: CdpClient, args: dict[str, Any]) -> dict[str, Any]:
         raw_points = args.get("points")
@@ -788,104 +746,64 @@ class BrowserCdpSurface:
         hold_ms = _clamp_int(args.get("hold_ms"), 0, 1500, 0)
 
         _, _, start_x, start_y = px_points[0]
-        cdp.call(
-            "Input.dispatchMouseEvent",
-            {"type": "mouseMoved", "x": start_x, "y": start_y, "modifiers": modifiers},
-        )
-        cdp.call(
-            "Input.dispatchMouseEvent",
-            {
-                "type": "mousePressed",
-                "x": start_x,
-                "y": start_y,
-                "button": "left",
-                "buttons": 1,
-                "clickCount": 1,
-                "modifiers": modifiers,
-            },
-        )
-        if hold_ms > 0:
-            time.sleep(hold_ms / 1000.0)
-
-        for idx in range(len(px_points) - 1):
-            _, _, x0, y0 = px_points[idx]
-            _, _, x1, y1 = px_points[idx + 1]
-            for step in range(1, steps_per_seg + 1):
-                t = step / steps_per_seg
-                ix = round(x0 + (x1 - x0) * t)
-                iy = round(y0 + (y1 - y0) * t)
-                cdp.call(
-                    "Input.dispatchMouseEvent",
-                    {
-                        "type": "mouseMoved",
-                        "x": ix,
-                        "y": iy,
-                        "button": "left",
-                        "buttons": 1,
-                        "modifiers": modifiers,
-                    },
-                )
-
         end_nx, end_ny, end_x, end_y = px_points[-1]
-        cdp.call(
-            "Input.dispatchMouseEvent",
-            {
-                "type": "mouseReleased",
-                "x": end_x,
-                "y": end_y,
-                "button": "left",
-                "buttons": 0,
-                "clickCount": 1,
-                "modifiers": modifiers,
-            },
+
+        def _sweep() -> None:
+            for idx in range(len(px_points) - 1):
+                _, _, x0, y0 = px_points[idx]
+                _, _, x1, y1 = px_points[idx + 1]
+                for step in range(1, steps_per_seg + 1):
+                    t = step / steps_per_seg
+                    cdp.call(
+                        "Input.dispatchMouseEvent",
+                        {
+                            "type": "mouseMoved",
+                            "x": round(x0 + (x1 - x0) * t),
+                            "y": round(y0 + (y1 - y0) * t),
+                            "button": "left",
+                            "buttons": 1,
+                            "modifiers": modifiers,
+                        },
+                    )
+
+        self._dispatch_mouse_click(
+            cdp,
+            x=start_x,
+            y=start_y,
+            button="left",
+            clicks=1,
+            modifiers=modifiers,
+            hold_ms=hold_ms,
+            on_hold=_sweep,
+            release_xy=(end_x, end_y),
         )
         self._cursor_norm = [end_nx, end_ny]
-        return {
-            "status": "verified",
-            "delivery": "delivered",
-            "evidence": (
-                f"Dragged from ({start_x}, {start_y}) to ({end_x}, {end_y}) "
-                f"across {len(px_points)} waypoints."
-            ),
-            "await_vision": True,
-            "executed_at_ms": _now_ms(),
-        }
+        return _ok(
+            f"Dragged from ({start_x}, {start_y}) to ({end_x}, {end_y}) "
+            f"across {len(px_points)} waypoints."
+        )
 
     def _op_navigate(self, cdp: CdpClient, args: dict[str, Any]) -> dict[str, Any]:
         raw_url = str(args.get("url") or "").strip()
         raw_name = str(args.get("name") or "").strip()
         target_url = _normalize_navigation_url(raw_url) or _normalize_navigation_url(raw_name)
         if not target_url:
-            return {
-                "status": "error",
-                "delivery": "not_sent",
-                "error_code": "unsupported",
-                "evidence": (
-                    "Browser Control (CDP) controls browser tabs only; pass a valid http(s) URL "
-                    "in open_app(url='https://...') or navigate(url=...)."
-                ),
-                "await_vision": False,
-                "executed_at_ms": _now_ms(),
-            }
+            return _err(
+                "unsupported",
+                "Browser Control (CDP) controls browser tabs only; pass a valid http(s) URL "
+                "in open_app(url='https://...') or navigate(url=...).",
+            )
 
         res = cdp.call("Page.navigate", {"url": target_url})
         err_text = res.get("errorText")
         if isinstance(err_text, str) and err_text.strip():
-            return {
-                "status": "error",
-                "delivery": "delivered",
-                "error_code": "action_failed",
-                "evidence": f"Navigation to {target_url} failed: {err_text.strip()}",
-                "await_vision": True,
-                "executed_at_ms": _now_ms(),
-            }
-        return {
-            "status": "verified",
-            "delivery": "delivered",
-            "evidence": f"Navigated browser tab to {target_url}.",
-            "await_vision": True,
-            "executed_at_ms": _now_ms(),
-        }
+            return _err(
+                "action_failed",
+                f"Navigation to {target_url} failed: {err_text.strip()}",
+                delivery="delivered",
+                await_vision=True,
+            )
+        return _ok(f"Navigated browser tab to {target_url}.")
 
     def _op_switch_window(self, cdp: CdpClient, args: dict[str, Any]) -> dict[str, Any]:
         raw_target = str(
@@ -925,17 +843,8 @@ class BrowserCdpSurface:
                     break
 
         if matched is None:
-            avail = ", ".join(
-                f"{p.title or 'Untitled'} ({p.url})" for p in pages[:6]
-            ) or "none"
-            return {
-                "status": "error",
-                "delivery": "not_sent",
-                "error_code": "not_found",
-                "evidence": f"No browser tab matched {raw_target!r}. Open tabs: {avail}.",
-                "await_vision": False,
-                "executed_at_ms": _now_ms(),
-            }
+            avail = ", ".join(f"{p.title or 'Untitled'} ({p.url})" for p in pages[:6]) or "none"
+            return _err("not_found", f"No browser tab matched {raw_target!r}. Open tabs: {avail}.")
 
         cdp.switch_target(matched)
         label = (
@@ -943,13 +852,7 @@ class BrowserCdpSurface:
             if (matched.title and matched.url)
             else (matched.title or matched.url or matched.target_id)
         )
-        return {
-            "status": "verified",
-            "delivery": "delivered",
-            "evidence": f"Switched CDP session to tab: {label}.",
-            "await_vision": True,
-            "executed_at_ms": _now_ms(),
-        }
+        return _ok(f"Switched CDP session to tab: {label}.")
 
     def _op_inspect(self, cdp: CdpClient, args: dict[str, Any]) -> dict[str, Any]:
         query = str(args.get("query") or "").strip()
@@ -967,13 +870,7 @@ class BrowserCdpSurface:
         if query:
             lines = [ln for ln in text.splitlines() if _matches_query(ln, query)]
             text = "\n".join(lines[:40])
-        return {
-            "status": "verified",
-            "delivery": "delivered",
-            "evidence": text[:3000] or "(empty page text)",
-            "await_vision": False,
-            "executed_at_ms": _now_ms(),
-        }
+        return _ok(text[:3000] or "(empty page text)", await_vision=False)
 
     def handle_shutdown(self) -> dict[str, Any]:
         if self._cdp is not None:
@@ -1012,23 +909,43 @@ def main() -> int:
             method = str(req.get("method") or "")
             params = req.get("params") if isinstance(req.get("params"), dict) else {}
 
-            if method == "initialize":
-                _send({"jsonrpc": "2.0", "id": req_id, "result": surface.handle_initialize(params)})
-            elif method == "observe":
-                _send({"jsonrpc": "2.0", "id": req_id, "result": surface.handle_observe(params)})
-            elif method == "execute":
-                _send({"jsonrpc": "2.0", "id": req_id, "result": surface.handle_execute(params)})
-            elif method == "shutdown":
-                _send({"jsonrpc": "2.0", "id": req_id, "result": surface.handle_shutdown()})
-                break
-            else:
-                _send(
-                    {
-                        "jsonrpc": "2.0",
-                        "id": req_id,
-                        "error": {"code": -32601, "message": f"Unknown method: {method}"},
-                    }
-                )
+            try:
+                if method == "initialize":
+                    result: Any = surface.handle_initialize(params)
+                elif method == "observe":
+                    result = surface.handle_observe(params)
+                elif method == "execute":
+                    result = surface.handle_execute(params)
+                elif method == "shutdown":
+                    result = surface.handle_shutdown()
+                    if req_id is not None:
+                        _send({"jsonrpc": "2.0", "id": req_id, "result": result})
+                    break
+                else:
+                    if req_id is not None:
+                        _send(
+                            {
+                                "jsonrpc": "2.0",
+                                "id": req_id,
+                                "error": {"code": -32601, "message": f"Unknown method: {method}"},
+                            }
+                        )
+                    continue
+            except Exception as exc:
+                sys.stderr.write(f"[browser-cdp-surface] RPC {method} error: {exc}\n")
+                sys.stderr.flush()
+                if req_id is not None:
+                    _send(
+                        {
+                            "jsonrpc": "2.0",
+                            "id": req_id,
+                            "error": {"code": -32000, "message": str(exc)},
+                        }
+                    )
+                continue
+
+            if req_id is not None:
+                _send({"jsonrpc": "2.0", "id": req_id, "result": result})
     finally:
         surface.handle_shutdown()
     return 0

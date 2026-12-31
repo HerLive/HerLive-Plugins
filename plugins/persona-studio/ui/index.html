@@ -244,18 +244,18 @@
         text-align: center;
         padding-top: 30vh;
       }
-      :root[data-contrast="high"] {
+      :root[data-contrast="true"] {
         --line: var(--faint) !important;
         --secondary: var(--ink) !important;
       }
       @media (prefers-reduced-motion: no-preference) {
-        :root:not([data-motion="reduce"]) body {
+        :root:not([data-reduced="true"]) body {
           scroll-behavior: smooth;
         }
-        :root:not([data-motion="reduce"]) summary::before {
+        :root:not([data-reduced="true"]) summary::before {
           transition: transform 0.16s ease;
         }
-        :root:not([data-motion="reduce"]) details[open] > :not(summary) {
+        :root:not([data-reduced="true"]) details[open] > :not(summary) {
           animation: reveal 0.16s ease-out;
         }
         @keyframes reveal {
@@ -264,7 +264,7 @@
             transform: translateY(-3px);
           }
         }
-        :root:not([data-motion="reduce"]) button:hover {
+        :root:not([data-reduced="true"]) button:hover {
           transition:
             background-color 0.14s,
             border-color 0.14s,
@@ -579,10 +579,10 @@
         serial = 0;
 
       function syncTheme(theme) {
-        root.lang = theme.locale === "zh-CN" ? "zh-CN" : "en";
+        root.lang = theme.locale?.startsWith("zh") ? "zh-CN" : "en";
         root.dataset.theme = theme.theme;
-        root.dataset.motion = theme.reducedMotion ? "reduce" : "full";
-        root.dataset.contrast = theme.highContrast ? "high" : "normal";
+        root.dataset.reduced = String(Boolean(theme.reducedMotion));
+        root.dataset.contrast = String(Boolean(theme.highContrast));
         for (const name of tokens) root.style.setProperty(name, theme.tokens?.[name] || "");
         for (const el of document.querySelectorAll("[data-en]"))
           el.textContent = t(el.dataset.en, el.dataset.zh);
@@ -668,16 +668,8 @@
         custom:
           "M3 7h4m4 0h10M3 17h10m4 0h4M7 5v4a2 2 0 0 0 4 0V5a2 2 0 0 0-4 0ZM13 15v4a2 2 0 0 0 4 0v-4a2 2 0 0 0-4 0Z",
       };
-      const captions = {
-        mind_reader: ["Anticipates your next step.", "预判下一步，主动帮你推进。"],
-        careful_copilot: ["Explains changes before acting.", "操作前先说明，关键步骤会请你确认。"],
-        meeting_scribe: ["Captures decisions and next steps.", "静静记下会议决议和待办事项。"],
-        voice_dictation: ["Turns speech into polished text.", "把口述内容整理成流畅的文字。"],
-        pair_programmer: ["Helps you find and fix bugs.", "和你一起定位问题，修复代码。"],
-        screen_tutor: ["Points out each step as you go.", "用指针标出每一步，由你亲手操作。"],
-        quiet_desk: ["Speaks only when you ask.", "只在你开口询问时回应。"],
-        custom: ["Follows your own instructions.", "按照你写的指令与你协作。"],
-      };
+      let previewState = null;
+      let previewTimer = 0;
 
       function render() {
         const focused = document.activeElement;
@@ -689,9 +681,9 @@
           const name = local(preset, "name");
           const heading = element("strong", "", name);
           heading.prepend(icon);
-          const caption = captions[preset.id];
-          card.title = local(preset, "tagline");
-          card.append(heading, element("span", "muted", caption ? t(...caption) : card.title));
+          const tagline = local(preset, "tagline");
+          card.title = tagline;
+          card.append(heading, element("span", "muted", tagline));
           if (preset.id === state.active_preset) {
             heading.append(byId("selection").content.cloneNode(true));
             byId("presetName").replaceChildren(icon.cloneNode(true), name);
@@ -714,68 +706,30 @@
         updateEditor();
       }
 
-      // There is no dry-run action for unsaved edits. Mirror presets.py locally and
-      // replace the preview with the authoritative worker text on every save.
-      const initiative = {
-        low: "Stay quiet during routine screen changes; speak or act only when directly addressed or asked.",
-        balanced:
-          "Volunteer concise guidance at clear friction points, and confirm before side-effecting actions.",
-        high: "Anticipate the obvious next step from live screen and cursor context, execute safe read/navigation steps promptly, and flag blockers early.",
-      };
-      const detail = {
-        terse:
-          "Keep spoken responses to one crisp sentence; offload lists, code, or paths into compact visual cards.",
-        balanced:
-          "Give clear, natural 1-2 sentence spoken updates paired with concise on-screen highlights.",
-        detailed:
-          "Explain the reasoning step by step in plain spoken language while pacing alongside what is visible on screen.",
-      };
-      const reservedChars = 93; // Manifest template and two separating newlines.
-      function previewDraft() {
-        const preset = state.presets.find((item) => item.id === state.active_preset);
-        const level = (key) => (draft[key] === "preset_default" ? preset[key] : draft[key]);
-        const clean = (text) => Array.from(text.replace(/[\x00-\x08\x0b-\x1f]/g, "").trim());
-        const name = clean(draft.user_name);
-        const custom = clean(draft.custom_prompt);
-        const proactivity = level("proactivity");
-        const verbosity = level("verbosity");
-        const lines = ["Active Persona: " + preset.name + " (" + preset.id + ")"];
-        if (name.length)
-          lines.push("Address user naturally as: " + name.slice(0, 80).join("").trimEnd() + ".");
-        lines.push(
-          "Proactivity (" + proactivity + "): " + initiative[proactivity],
-          "Verbosity (" + verbosity + "): " + detail[verbosity],
-          "",
-          "Behavior:",
-          preset.instructions,
-        );
-        if (custom.length)
-          lines.push("", "Additional User Rules:", custom.slice(0, 1500).join("").trimEnd());
-        const chars = Array.from(lines.join("\n"));
-        const limit = state.max_chars - reservedChars;
-        const clipped = chars.length > limit;
-        const text = clipped
-          ? chars
-              .slice(0, limit - 3)
-              .join("")
-              .trimEnd() + "..."
-          : chars.join("");
-        return {
-          text,
-          count: Array.from(text).length,
-          clipped: clipped || name.length > 80 || custom.length > 1500,
+      function requestPreview(immediate = false) {
+        clearTimeout(previewTimer);
+        if (!state || !dirty()) {
+          previewState = null;
+          return;
+        }
+        const run = () => {
+          if (state && dirty())
+            invoke("preview_profile", { preset: state.active_preset, ...draft });
         };
+        if (immediate) run();
+        else previewTimer = setTimeout(run, 120);
       }
 
       function updateEditor() {
         for (const key of ["proactivity", "verbosity"]) mark(byId(key), draft[key]);
         const changed = dirty();
-        const { text, count, clipped } = changed
-          ? previewDraft()
-          : { text: state.compiled_prompt, count: state.compiled_chars };
+        const activePreview = changed && previewState ? previewState : null;
+        const text = activePreview ? activePreview.compiled_prompt : state.compiled_prompt;
+        const count = activePreview ? activePreview.compiled_chars : state.compiled_chars;
+        const clipped = Boolean(activePreview?.clipped);
         byId("prompt").textContent = text;
         byId("budget").textContent = count + " / " + state.max_chars;
-        byId("preview").classList.toggle("over", !!clipped);
+        byId("preview").classList.toggle("over", clipped);
         byId("notice").textContent = clipped
           ? t("Over the limit. The preview is shortened.", "已超出限制，预览已截短。")
           : changed
@@ -785,6 +739,11 @@
       }
 
       function accept(data, event, submitted) {
+        if (event === "preview_profile") {
+          if (data.preview && dirty()) previewState = data.preview;
+          updateEditor();
+          return;
+        }
         if (!event && state && JSON.stringify(data) === JSON.stringify(state)) return;
         // A host push can arrive before the correlated response. Only replace clean fields.
         for (const key of fields) {
@@ -798,7 +757,9 @@
           }
         }
         state = data;
+        if (!dirty()) previewState = null;
         render();
+        if (dirty()) requestPreview(true);
         if (!dirty() && (event === "update_profile" || event === "reset_defaults")) {
           byId("notice").textContent =
             event === "update_profile"
@@ -819,6 +780,7 @@
           button.onclick = () => {
             draft[key] = button.value;
             updateEditor();
+            requestPreview(true);
           };
         }
       }
@@ -826,10 +788,14 @@
         byId(key).oninput = () => {
           draft[key] = byId(key).value;
           updateEditor();
+          requestPreview(false);
         };
       }
       byId("preview").ontoggle = (e) => {
-        if (e.target.open) e.target.scrollIntoView({ block: "nearest" });
+        if (e.target.open) {
+          if (dirty() && !previewState) requestPreview(true);
+          e.target.scrollIntoView({ block: "nearest" });
+        }
       };
       byId("apply").onclick = () =>
         invoke("update_profile", { preset: state.active_preset, ...draft });

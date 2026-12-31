@@ -6,9 +6,9 @@
   "files": {
     "SKILL.md": "dc70da88cc6e1df64273beefa53cf9e4a9e683b982cc90bf5157f27a9ff17394",
     "references/artwork-guide.md": "8ca24d46f75ed5d6a9ad425474d7e13f4fdfa31f66320e4ba25146fa19b12676",
-    "references/plugin-contract.md": "63bcb4f4e89ab0197074a6ff255096845ed6666102dcdd3f042dfefd960a8c1a",
+    "references/plugin-contract.md": "b32b68331fe45794f58e2fc56d708019934bfe0109893e592db0f41b6123e1be",
     "scripts/check_update.py": "54d914cadf357e1654f9b5caae70bef2a5bf24184f37173dd7f880483ea0a759",
-    "scripts/scaffold_plugin.py": "d670ac43e75cd13f78d02d4631417c0898d18861c9a428c57a3df0d52b75c50d",
-    "scripts/verify_plugin.py": "0fdaa14337ca5e45f86e48a77caed4110ee30dbe4c8e7048a3431799ab8cb0c0"
+    "scripts/scaffold_plugin.py": "57beab1d04300259b87c8efe7b62d4529e567e96825f02c797f5fe168d38265f",
+    "scripts/verify_plugin.py": "d6eefdb429a74cc457dad324fca1279ef5466a71512bc7021478f3dcab346274"
   }
 }

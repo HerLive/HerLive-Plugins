@@ -241,18 +241,18 @@
         text-align: center;
         padding-top: 30vh;
       }
-      :root[data-contrast="high"] {
+      :root[data-contrast="true"] {
         --line: var(--faint) !important;
         --secondary: var(--ink) !important;
       }
       @media (prefers-reduced-motion: no-preference) {
-        :root:not([data-motion="reduce"]) body {
+        :root:not([data-reduced="true"]) body {
           scroll-behavior: smooth;
         }
-        :root:not([data-motion="reduce"]) summary::before {
+        :root:not([data-reduced="true"]) summary::before {
           transition: transform 0.16s ease;
         }
-        :root:not([data-motion="reduce"]) details[open] > :not(summary) {
+        :root:not([data-reduced="true"]) details[open] > :not(summary) {
           animation: reveal 0.16s ease-out;
         }
         @keyframes reveal {
@@ -261,7 +261,7 @@
             transform: translateY(-3px);
           }
         }
-        :root:not([data-motion="reduce"]) button:hover {
+        :root:not([data-reduced="true"]) button:hover {
           transition:
             background-color 0.14s,
             border-color 0.14s,
@@ -867,10 +867,10 @@
         serial = 0;
 
       function syncTheme(theme) {
-        root.lang = theme.locale === "zh-CN" ? "zh-CN" : "en";
+        root.lang = theme.locale?.startsWith("zh") ? "zh-CN" : "en";
         root.dataset.theme = theme.theme;
-        root.dataset.motion = theme.reducedMotion ? "reduce" : "full";
-        root.dataset.contrast = theme.highContrast ? "high" : "normal";
+        root.dataset.reduced = String(Boolean(theme.reducedMotion));
+        root.dataset.contrast = String(Boolean(theme.highContrast));
         for (const name of tokens) root.style.setProperty(name, theme.tokens?.[name] || "");
         for (const el of document.querySelectorAll("[data-en]"))
           el.textContent = t(el.dataset.en, el.dataset.zh);
@@ -978,7 +978,6 @@
         protected_window: ["Protected window", "敏感窗口保护"],
         custom_pattern: ["Custom rule", "自定义规则"],
         strict_confirm: ["Strict confirmation", "严格模式确认"],
-        read_only_fast_allow: ["Read-only allow", "只读放行"],
         read_only: ["Read-only allow", "只读放行"],
         clean: ["Safety check", "安全检查"],
         paused: ["Guard paused", "防护已暂停"],
@@ -996,6 +995,11 @@
         pipe_to_shell: ["execution of a downloaded script", "下载并执行脚本"],
         system_shutdown: ["system shutdown", "系统关机"],
         fork_bomb: ["uncontrolled process creation", "无限创建进程"],
+      };
+      const strictSubrules = {
+        type_submit: ["Confirm before submitting text.", "提交输入的文本前需确认"],
+        open_app: ["Confirm before opening the app.", "打开应用前需确认"],
+        invoke_menu: ["Confirm before using this menu action.", "执行菜单操作前需确认"],
       };
       function operationLabel(op) {
         return Object.hasOwn(operations, op)
@@ -1015,53 +1019,37 @@
         }[decision];
       }
 
-      // Earlier audit records may only carry the match inside the English reason.
-      function reasonLabel({ rule, reason = "", matched, decision, op }) {
-        const match =
-          matched || reason.match(/'(.+?)'(?: is active| requires| in strict|\.|$)/)?.[1];
-        const suffix = match ? t(" (" + match + ")", "（" + match + "）") : "";
+      function reasonLabel({ rule, subrule = "", matched = "", decision, op }) {
+        const suffix = matched ? t(" (" + matched + ")", "（" + matched + "）") : "";
         switch (rule) {
-          case "destructive_shell": {
-            const kind = reason.match(/command \((\w+)\)/)?.[1];
-            if (!Object.hasOwn(commandNames, kind))
-              return t("Blocked a destructive command", "已拦截高危命令") + suffix;
-            const name = t(...commandNames[kind]);
-            return t("Blocked " + name, "已拦截高危" + name + "命令") + suffix;
-          }
+          case "destructive_shell":
+            return Object.hasOwn(commandNames, subrule)
+              ? t("Blocked " + t(...commandNames[subrule]), "已拦截高危" + t(...commandNames[subrule]) + "命令") + suffix
+              : t("Blocked a destructive command", "已拦截高危命令") + suffix;
           case "protected_window":
-            return match
+            return matched
               ? t(
-                  "The window matches “" + match + "”. Confirm before continuing.",
-                  "前台窗口命中敏感词「" + match + "」，操作前需确认",
+                  "The window matches “" + matched + "”. Confirm before continuing.",
+                  "前台窗口命中敏感词「" + matched + "」，操作前需确认",
                 )
               : t("Confirm before acting in this window.", "在敏感窗口中操作前需确认");
           case "destructive_hotkey":
             if (decision === "deny")
-              return (
-                t(
-                  "Strict mode blocked the Empty Trash shortcut",
-                  "严格模式已拦截清空废纸篓快捷键",
-                ) + suffix
-              );
+              return t("Strict mode blocked the Empty Trash shortcut", "严格模式已拦截清空废纸篓快捷键") + suffix;
             return (
-              (reason.includes("Quit")
+              (subrule === "quit_app"
                 ? t("Confirm before quitting the app", "退出应用前需确认")
                 : t("Confirm before emptying the Trash", "清空废纸篓前需确认")) + suffix
             );
           case "custom_pattern":
             return t("A custom rule blocked this action.", "操作命中自定义规则，已拦截");
           case "strict_confirm":
-            if (op === "type")
-              return t("Confirm before submitting text.", "提交输入的文本前需确认");
-            if (op === "press")
+            if (subrule === "press_enter" || (!subrule && op === "press"))
               return t("Confirm before using this shortcut", "使用快捷键前需确认") + suffix;
-            if (op === "open_app") return t("Confirm before opening the app.", "打开应用前需确认");
-            if (op === "invoke_menu")
-              return t("Confirm before using this menu action.", "执行菜单操作前需确认");
+            if (Object.hasOwn(strictSubrules, subrule)) return t(...strictSubrules[subrule]);
             return t("Strict mode requires your confirmation.", "严格模式下，操作前需确认");
           case "read_only":
-          case "read_only_fast_allow":
-            return op === "inspect" || reason.includes("observation allowed")
+            return subrule === "inspect" || op === "inspect"
               ? t(
                   "Screen inspection is read-only and was allowed automatically.",
                   "只读屏幕观察已自动放行",

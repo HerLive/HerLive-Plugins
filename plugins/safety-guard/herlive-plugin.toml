@@ -102,7 +102,7 @@ description = "Comma-separated window or app keywords that require confirmation 
 default = "Bank,Stripe,AWS,Production,Payroll,1Password,银行,支付宝,微信支付,生产环境"
 
 [contributes.hooks]
-tool_gate = ["onBeforeToolCall", "onAfterToolCall"]
+tool_gate = ["onBeforeToolCall"]
 observe = ["onViewChanged"]
 gate_timeout_ms = 80
 

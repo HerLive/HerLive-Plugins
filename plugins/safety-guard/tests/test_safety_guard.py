@@ -145,10 +145,7 @@ def test_manifest_contract_and_permissions() -> None:
         "ui:header_action",
         "ui:modal",
     }
-    assert manifest["contributes"]["hooks"]["tool_gate"] == [
-        "onBeforeToolCall",
-        "onAfterToolCall",
-    ]
+    assert manifest["contributes"]["hooks"]["tool_gate"] == ["onBeforeToolCall"]
     assert manifest["contributes"]["hooks"]["observe"] == ["onViewChanged"]
     assert manifest["contributes"]["hooks"]["gate_timeout_ms"] == 80
 
@@ -185,6 +182,7 @@ def test_destructive_shell_commands_are_denied(text: str) -> None:
     )
     assert verdict.decision == "deny"
     assert verdict.rule == "destructive_shell"
+    assert verdict.subrule != ""
 
     # Also catches destructive prompts sent to external agent tools.
     agent_verdict = evaluate_action(
@@ -448,7 +446,7 @@ def test_worker_stdio_gate_latency_dry_run_pause_and_audit_persistence(
         }
         assert len(latest_pushed["data"]["audit"]) == 2
 
-        # 4. Safe read-only call does not spam ui.update_panel, and onAfterToolCall annotates it.
+        # 4. Safe read-only call does not spam ui.update_panel, and ui.action does not double-push.
         worker.notifications.clear()
         gate_ro = worker.call(
             "hook.invoke",
@@ -467,19 +465,15 @@ def test_worker_stdio_gate_latency_dry_run_pause_and_audit_persistence(
         assert not [
             n for n in worker.notifications if n.get("method") == "ui.update_panel"
         ]
-        after_res = worker.call(
-            "hook.invoke",
-            {
-                "hook": "onAfterToolCall",
-                "payload": {"op": "inspect", "action_id": "act-3", "status": "verified"},
-            },
-        )
-        assert after_res["ok"] is True
 
         refreshed = worker.call(
             "ui.action",
             {"action_id": "guard_modal", "event": "refresh", "payload": {}},
         )
+        assert not [
+            n for n in worker.notifications if n.get("method") == "ui.update_panel"
+        ]
+        assert refreshed["blocks"] == []
         assert refreshed["badge"] == "2"
         assert refreshed["data"]["stats"] == {
             "allowed": 1,
@@ -488,7 +482,7 @@ def test_worker_stdio_gate_latency_dry_run_pause_and_audit_persistence(
         }
         assert len(refreshed["data"]["audit"]) == 3
         assert refreshed["data"]["audit"][0]["action_id"] == "act-3"
-        assert refreshed["data"]["audit"][0]["result_status"] == "verified"
+        assert refreshed["data"]["audit"][0]["subrule"] == "inspect"
 
         # 5. Dry-run rule tester does NOT pollute real stats or audit log.
         dry_panel = worker.call(
@@ -577,7 +571,7 @@ def test_worker_stdio_gate_latency_dry_run_pause_and_audit_persistence(
         assert opened["data"]["stats"]["approval_required"] == 1
         assert opened["badge"] == "2"
         act3_entry = next(e for e in opened["data"]["audit"] if e["action_id"] == "act-3")
-        assert act3_entry["result_status"] == "verified"
+        assert act3_entry["subrule"] == "inspect"
 
         cleared = worker2.call(
             "ui.action",

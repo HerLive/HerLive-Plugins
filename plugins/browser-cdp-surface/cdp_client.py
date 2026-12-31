@@ -109,7 +109,7 @@ def format_host_for_url(host: str) -> str:
 
 
 def detect_image_dimensions(raw: bytes) -> tuple[int, int, str] | None:
-    """Extract `(width, height, mime)` from raw PNG, JPEG, or WebP bytes using stdlib only."""
+    """Extract `(width, height, mime)` from raw PNG or JPEG bytes using stdlib only."""
     if len(raw) >= 24 and raw.startswith(b"\x89PNG\r\n\x1a\n") and raw[12:16] == b"IHDR":
         width, height = struct.unpack(">II", raw[16:24])
         if width > 0 and height > 0:
@@ -140,23 +140,6 @@ def detect_image_dimensions(raw: bytes) -> tuple[int, int, str] | None:
                     return int(width), int(height), "image/jpeg"
                 break
             pos += seg_len
-
-    if len(raw) >= 30 and raw[:4] == b"RIFF" and raw[8:12] == b"WEBP":
-        chunk = raw[12:16]
-        if chunk == b"VP8X" and len(raw) >= 30:
-            width = int.from_bytes(raw[24:27], "little") + 1
-            height = int.from_bytes(raw[27:30], "little") + 1
-            return width, height, "image/webp"
-        if chunk == b"VP8 " and len(raw) >= 30 and raw[23:26] == b"\x9d\x01\x2a":
-            width = struct.unpack("<H", raw[26:28])[0] & 0x3FFF
-            height = struct.unpack("<H", raw[28:30])[0] & 0x3FFF
-            if width > 0 and height > 0:
-                return width, height, "image/webp"
-        if chunk == b"VP8L" and len(raw) >= 25 and raw[20] == 0x2F:
-            bits = struct.unpack("<I", raw[21:25])[0]
-            width = (bits & 0x3FFF) + 1
-            height = ((bits >> 14) & 0x3FFF) + 1
-            return width, height, "image/webp"
 
     return None
 
@@ -331,12 +314,6 @@ class WebSocketClient:
 
     def send_text(self, text: str) -> None:
         self._send_frame(0x1, text.encode("utf-8"), fin=True)
-
-    def send_binary(self, data: bytes) -> None:
-        self._send_frame(0x2, data, fin=True)
-
-    def send_ping(self, payload: bytes = b"") -> None:
-        self._send_frame(0x9, payload[:125], fin=True)
 
     def recv_message(self, *, timeout_s: float | None = None) -> str | bytes:
         """Read one complete (possibly fragmented) WebSocket data message."""

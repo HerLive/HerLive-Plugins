@@ -18,9 +18,9 @@ All tables enforce strict keys (`extra = "forbid"`). All wire/disk identifiers a
 | `author` | `str` | Optional, default `""` |
 | `readme` | `str \| null` | Optional relative `.md` path (top-level or under `docs/`, UTF-8, `<= 64 KB`, no symlinks) |
 | `min_core_protocol` | `int` | Optional, default `1`, must be `>= 1` |
-| `permissions` | `list[str]` | Subset of the 19 permissions below |
+| `permissions` | `list[str]` | Subset of the 22 permissions below |
 | `[settings]` | table | `mount_section` (`general \| appearance \| pointer \| desktop \| models \| plugins`, default `plugins`) + `[[settings.fields]]` |
-| `[contributes]` | table | `skins`, `surfaces`, `personalization`, `talker_presets`, `external_tools`, `hooks`, `ui_actions`, `runtime` |
+| `[contributes]` | table | `skins`, `pointer_packs`, `surfaces`, `personalization`, `talker_presets`, `external_tools`, `hooks`, `ui_actions`, `runtime` |
 
 ### `[[settings.fields]]`
 
@@ -32,19 +32,20 @@ All tables enforce strict keys (`extra = "forbid"`). All wire/disk identifiers a
 
 ---
 
-## 2. All 20 Permissions
+## 2. All 22 Permissions
 
 | Category | Exact Permission IDs |
 | --- | --- |
 | **Context Read** | `context:meta`, `context:transcript`, `context:notes`, `context:history`, `context:screen`, `context:debug_surface` |
-| **Slots** | `surface:provide`, `provider:register`, `skin:provide`, `personalization:inject`, `tool:register` |
+| **Slots** | `surface:provide`, `provider:register`, `skin:provide`, `pointer:provide`, `personalization:inject`, `tool:register` |
 | **Session & Hooks** | `session:inject_event`, `hook:lifecycle`, `hook:tool_gate`, `hook:observe` |
-| **Workspace UI** | `ui:header_action`, `ui:sidebar`, `ui:modal`, `ui:stage` |
+| **Workspace UI** | `ui:header_action`, `ui:sidebar`, `ui:modal`, `ui:stage`, `ui:activity_tray` |
 | **Network** | `network:outbound` |
 
 ### Mandatory Permission Coupling
 
 - `contributes.skins` -> requires `skin:provide`
+- `contributes.pointer_packs` -> requires `pointer:provide`
 - `contributes.surfaces` -> requires `surface:provide`
 - `contributes.personalization` -> requires `personalization:inject`
 - `contributes.talker_presets` -> requires `provider:register`
@@ -53,6 +54,7 @@ All tables enforce strict keys (`extra = "forbid"`). All wire/disk identifiers a
 - `contributes.hooks.tool_gate` -> requires `hook:tool_gate` **and** `[contributes.runtime]`
 - `contributes.hooks.observe` -> requires `hook:observe` **and** `[contributes.runtime]`
 - `contributes.ui_actions` -> requires `ui:header_action`, plus `ui:sidebar` for `mode = "sidebar"`, `ui:modal` for `mode = "modal"`, and `ui:stage` for `mode = "stage"`
+- `ui.update_activities` / `activity.action` -> requires `ui:activity_tray`
 
 ---
 
@@ -72,6 +74,24 @@ Allowed CSS variable keys (exact set of 23):
 ```
 
 CSS value safety rules: non-empty, max `128` chars, must not contain `;`, `{`, `}`, `<`, `>`, `@`, `\`, `url(`, `expression(`, or `javascript:` (case-insensitive).
+
+### `[[contributes.pointer_packs]]` (`PointerPackContribution`)
+
+Max `8` pointer packs per plugin, unique ASCII slug IDs (`^[a-z0-9][a-z0-9_-]{0,47}$`), requires `pointer:provide`.
+
+| Field | Type / Default | Constraints |
+| --- | --- | --- |
+| `id`, `label` | `str` | Unique ASCII slug `id`, non-empty `label` |
+| `archetype` | `"liquid_glass" \| "sculpted_hand" \| "custom_svg"` (`"sculpted_hand"`) | `"custom_svg"` requires `[svg]` |
+| `applies_to` | `"both" \| "desktop" \| "stage"` (`"both"`) | Surface scope |
+| `hotspot` | `[float, float]` | Optional `[x, y]` in `[0.0, 1.0]` |
+| `scale` | `float` (`1.0`) | Range `0.6..1.6` |
+| `tap_vfx` | `"none" \| "ripple" \| "star_tap" \| "pop_heart" \| "sparkle"` (`"ripple"`) | Tap visual effect |
+| `tap_choreography` | `"pulse" \| "boop_4phase"` (`"pulse"`) | Tap motion curve |
+| `palette` | table | Optional hex color overrides (`primary`, `secondary`, `shadow`, `ink`, `cuff_top`, `cuff_bottom`, `sleeve_hi`, `sleeve_mid`, `sleeve_lo`, `accent`, `blush`) |
+| `hand` | table | Optional `{sleeve_mode: "floating"\|"border_tethered", style_variant: "glove"\|"mochi", slipstream: bool, goodbye_wave: bool}` |
+| `physics` | table | Optional `{stiffness: 180..1200, damping: 10..60, mass: 0.4..2.0, squash: 0..1.8, flight_style: "direct"\|"arc"\|"swoop"\|"hop"}` |
+| `svg` | table | `{asset: "assets/*.svg", dark_asset?: "assets/*.svg", rotate_with_velocity?: bool}`; self-contained UTF-8 SVG `<= 64 KB` with `viewBox` |
 
 ---
 
@@ -160,6 +180,7 @@ Every message is a single UTF-8 JSON object terminated by `\n`. Workers MUST flu
 | `tool.execute` | `{"tool": str, "action_id": str, "generation": int, "args": {...}}` | `{"status": "verified"\|"error"\|"not_sent"\|"unknown", "delivery": "delivered"\|"not_sent", "evidence": str, "error_code"?: str}` |
 | `hook.invoke` | `{"hook": str, "payload": {...}}` | For `onBeforeToolCall`: `{"decision": "allow"\|"deny"\|"require_approval", "reason"?: str, "args"?: {...}}`; `onSessionStart`: `{"custom_instructions"?: str}`; `onBeforeCompact`: `{"pinned_facts"?: [str]}`; `onAfterToolCall`: `{"append_evidence"?: str}`; others: `{"ok": true}` |
 | `ui.action` | `{"action_id": str, "event": str, "payload": {...}}` | `PluginPanelState` object (or `{"panel": PluginPanelState}`) or `null` |
+| `activity.action` | `{"activity_id": str, "action": "approve"\|"deny"\|"reply"\|"focus", "approval_id"?: str, "text"?: str}` | `{"ok": bool, "error"?: str, "items"?: [LiveActivityItem]}` |
 | `shutdown` | `{}` | `{"ok": true}` (flush reply, cancel timers, exit `0`) |
 
 **Worker -> Host notifications & requests** (no `"id"` for notifications; include `"id"` when awaiting a reply):
@@ -167,6 +188,7 @@ Every message is a single UTF-8 JSON object terminated by `\n`. Workers MUST flu
 | Method | Params | Required Permission |
 | --- | --- | --- |
 | `ui.update_panel` | `PluginPanelState` (`action_id`, `title`, `badge`, `blocks`, `data` (optional JSON object <= 256 KB), `updated_at_ms`) | `ui:header_action` + (`ui:sidebar`, `ui:modal`, or `ui:stage`) |
+| `ui.update_activities` | `{"items": [LiveActivityItem]}` (`id`, `plugin_id`, `title`, `agent`, `subtitle`, `icon`, `icon_path`, `status`, `stage_action_id`, `entries`, `pending_approval`, `can_reply`, `updated_at_ms`) | `ui:activity_tray` |
 | `session.external_event` | `{"event_id"?: str, "event_type"?: str, "content": str (<=2000 chars), "wake_policy": "idle_only"\|"next_turn"\|"urgent"}` | `session:inject_event` |
 | `context.read` | `{"scope": "context:meta"\|..., "params"?: {...}}` | Declared `context:*` permission |
 
@@ -232,12 +254,12 @@ Every message uses `bridge: "HerLivePluginBridge"` over `window.parent.postMessa
       "sha256": null,
       "min_core_protocol": 1,
       "homepage": "https://herlive.github.io/HerLive-Plugins/#herlive.amber-atelier-skin",
-      "readme_url": "https://herlive.github.io/HerLive-Plugins/readmes/herlive.amber-atelier-skin.md",
+      "readme_url": "https://herlive.github.io/HerLive-Plugins/docs/herlive.amber-atelier-skin.md",
       "i18n": {
         "zh-CN": {
           "name": "琥珀工坊",
           "description": "以温润的纸白和深琥珀色为工作区配色，提供浅色和深色两套主题。",
-          "readme_url": "https://herlive.github.io/HerLive-Plugins/readmes/herlive.amber-atelier-skin.zh-CN.md"
+          "readme_url": "https://herlive.github.io/HerLive-Plugins/docs/herlive.amber-atelier-skin.zh-CN.md"
         }
       },
       "artwork": {
@@ -256,7 +278,7 @@ Every message uses `bridge: "HerLivePluginBridge"` over `window.parent.postMessa
 ## 10. Optional `[artwork]`, `[i18n.<locale>]` & Markdown READMEs
 
 - **`[artwork]`**: `{ cover?: "assets/*.svg|png|webp", cover_dark?: "assets/*.svg|png|webp", tone?: "#hex", tint?: "#hex" }`. SVG covers must be UTF-8, `<= 64 KB`, include `viewBox` (recommended `0 0 240 120`), and contain zero active elements (`<script>`, `<foreignObject>`, `on*=`, external URLs). Raster PNG/WebP covers are capped at `256 KB`. See [`artwork-guide.md`](artwork-guide.md).
-- **`[i18n.<locale>]`**: Optional BCP-47 locale map (up to 16 locales, e.g. `[i18n.zh-CN]`) with keys `name`, `description`, `readme`, `skins` (`{ <skin_id> = "..." }`), `surfaces` (`{ <surface_id> = "..." }`), `settings.<field_key>` (`{ label, description, placeholder, options }`), and `ui_actions.<action_id>` (`{ label, title }`). Missing fields fall back to top-level defaults.
+- **`[i18n.<locale>]`**: Optional BCP-47 locale map (up to 16 locales, e.g. `[i18n.zh-CN]`) with keys `name`, `description`, `readme`, `skins` (`{ <skin_id> = "..." }`), `pointer_packs` (`{ <pack_id> = "..." }`), `surfaces` (`{ <surface_id> = "..." }`), `settings.<field_key>` (`{ label, description, placeholder, options }`), and `ui_actions.<action_id>` (`{ label, title }`). Missing fields fall back to top-level defaults.
 - **Bilingual Markdown READMEs (`readme`, `[i18n.<locale>].readme`, `readme_url`)**: Plugins may ship a default Markdown README (`readme = "README.md"` or `"docs/README.md"`, or an implicit root `README.md`) plus per-locale overrides under `[i18n.<locale>].readme` (e.g. `"docs/README.zh-CN.md"`). Every README path must be a top-level `.md` file or a relative `.md` file under `docs/`, UTF-8 encoded, `<= 64 KB`, and symlink-free. Resolution checks locale-matched `[i18n.<locale>].readme` (exact tag, case-insensitive tag, then language prefix), then top-level `readme`, then root `README.md`.
 - **Inline README Screenshots (`assets/*.webp|png|svg`)**: README files may reference local screenshots using plugin-root-relative Markdown image links `![alt](assets/preview.webp)` (or `./assets/...`). Targets must reside under `assets/`, avoid symlinks, and pass artwork validation (`<= 256 KB` for `.webp`/`.png`, `<= 64 KB` self-contained `.svg`); the host rewrites verified references to `/plugins/<plugin_id>/assets/...` and leaves broken or unsafe links unrewritten.
 - **Remote Registry Previews (`readme_url` & `plugin_read_readme`)**: `PluginRegistryEntry` and `PluginRegistryLocaleSummary` support optional `readme_url` (`https://`, `<= 64 KB`, strict UTF-8) for pre-install documentation previews. The `plugin_read_readme` WebSocket RPC (`{plugin_id, locale?, readme_url?}`) reads the installed plugin's local README first, falls back to fetching `readme_url`, and returns `{"markdown": "", "source": "none"}` when unavailable.

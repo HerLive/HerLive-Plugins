@@ -188,19 +188,19 @@ class PersonaStudioWorker:
         self._settings_fingerprint = incoming_fp
         self._save_state_locked()
 
-    def _compiled_prompt_locked(self) -> str:
+    def _compile_profile(self, profile: dict[str, str]) -> str:
         return compile_persona_instructions(
-            self._profile["preset"],
-            user_name=self._profile["user_name"],
-            proactivity=self._profile["proactivity"],
-            verbosity=self._profile["verbosity"],
-            custom_prompt=self._profile["custom_prompt"],
+            profile["preset"],
+            user_name=profile["user_name"],
+            proactivity=profile["proactivity"],
+            verbosity=profile["verbosity"],
+            custom_prompt=profile["custom_prompt"],
             max_chars=DEFAULT_HOOK_MAX_CHARS,
         )
 
-    def _build_panel_locked(self) -> dict[str, Any]:
+    def _build_panel_locked(self, *, preview: dict[str, Any] | None = None) -> dict[str, Any]:
         preset = get_preset(self._profile["preset"])
-        compiled = self._compiled_prompt_locked()
+        compiled = self._compile_profile(self._profile)
         is_zh = self._locale.lower().startswith("zh")
         preset_label = preset.name_zh if is_zh else preset.name
         title = (
@@ -208,6 +208,19 @@ class PersonaStudioWorker:
             if is_zh
             else f"Assistant Personas · {preset_label}"
         )
+        data: dict[str, Any] = {
+            "active_preset": self._profile["preset"],
+            "user_name": self._profile["user_name"],
+            "proactivity": self._profile["proactivity"],
+            "verbosity": self._profile["verbosity"],
+            "custom_prompt": self._profile["custom_prompt"],
+            "compiled_prompt": compiled,
+            "compiled_chars": len(compiled),
+            "max_chars": MAX_L1_CUSTOM_INSTRUCTIONS_CHARS,
+            "presets": self._presets_payload,
+        }
+        if preview is not None:
+            data["preview"] = preview
 
         return {
             "plugin_id": PLUGIN_ID,
@@ -215,36 +228,8 @@ class PersonaStudioWorker:
             "title": title,
             "badge": "",
             "updated_at_ms": _now_ms(),
-            "data": {
-                "active_preset": self._profile["preset"],
-                "user_name": self._profile["user_name"],
-                "proactivity": self._profile["proactivity"],
-                "verbosity": self._profile["verbosity"],
-                "custom_prompt": self._profile["custom_prompt"],
-                "compiled_prompt": compiled,
-                "compiled_chars": len(compiled),
-                "max_chars": MAX_L1_CUSTOM_INSTRUCTIONS_CHARS,
-                "presets": self._presets_payload,
-            },
-            "blocks": [
-                {
-                    "kind": "status",
-                    "label": "Active Persona",
-                    "value": preset_label,
-                    "tone": "ok",
-                },
-                {
-                    "kind": "kv",
-                    "items": [
-                        {"key": "Proactivity", "value": self._profile["proactivity"]},
-                        {"key": "Verbosity", "value": self._profile["verbosity"]},
-                        {
-                            "key": "Prompt Budget",
-                            "value": f"{len(compiled)} / {MAX_L1_CUSTOM_INSTRUCTIONS_CHARS}",
-                        },
-                    ],
-                },
-            ],
+            "data": data,
+            "blocks": [],
         }
 
     def handle_initialize(self, params: dict[str, Any]) -> dict[str, Any]:
@@ -274,7 +259,7 @@ class PersonaStudioWorker:
         hook = str(params.get("hook") or "")
         if hook == "onSessionStart":
             with self._lock:
-                compiled = self._compiled_prompt_locked()
+                compiled = self._compile_profile(self._profile)
             return {"custom_instructions": compiled}
         return {"ok": True}
 
@@ -284,6 +269,32 @@ class PersonaStudioWorker:
         payload = raw_payload if isinstance(raw_payload, dict) else {}
 
         with self._lock:
+            if event == "preview_profile":
+                draft = normalize_profile({**self._profile, **payload})
+                compiled = self._compile_profile(draft)
+                raw_user = sanitize_text(str(payload.get("user_name") or ""), max_chars=200)
+                raw_custom = sanitize_text(str(payload.get("custom_prompt") or ""), max_chars=3_000)
+                unbounded = compile_persona_instructions(
+                    draft["preset"],
+                    user_name=draft["user_name"],
+                    proactivity=draft["proactivity"],
+                    verbosity=draft["verbosity"],
+                    custom_prompt=draft["custom_prompt"],
+                    max_chars=MAX_L1_CUSTOM_INSTRUCTIONS_CHARS,
+                )
+                clipped = (
+                    len(raw_user) > 80
+                    or len(raw_custom) > 1_500
+                    or len(unbounded) > DEFAULT_HOOK_MAX_CHARS
+                )
+                return self._build_panel_locked(
+                    preview={
+                        "compiled_prompt": compiled,
+                        "compiled_chars": len(compiled),
+                        "clipped": clipped,
+                    }
+                )
+
             changed = False
             if event == "select_preset":
                 candidate = str(
@@ -329,10 +340,7 @@ class PersonaStudioWorker:
 
             if changed:
                 self._save_state_locked()
-            panel = self._build_panel_locked()
-
-        self.notify("ui.update_panel", panel)
-        return panel
+            return self._build_panel_locked()
 
     def shutdown(self) -> dict[str, Any]:
         with self._lock:
@@ -363,27 +371,43 @@ class PersonaStudioWorker:
             raw_params = req.get("params")
             params = raw_params if isinstance(raw_params, dict) else {}
 
-            if method == "initialize":
-                result = self.handle_initialize(params)
-            elif method == "hook.invoke":
-                result = self.handle_hook(params)
-            elif method == "ui.action":
-                result = self.handle_ui_action(params)
-            elif method == "shutdown":
-                result = self.shutdown()
-                self.send({"jsonrpc": "2.0", "id": req_id, "result": result})
-                break
-            else:
-                self.send(
-                    {
-                        "jsonrpc": "2.0",
-                        "id": req_id,
-                        "error": {"code": -32601, "message": f"Unknown method: {method}"},
-                    }
-                )
+            try:
+                if method == "initialize":
+                    result: Any = self.handle_initialize(params)
+                elif method == "hook.invoke":
+                    result = self.handle_hook(params)
+                elif method == "ui.action":
+                    result = self.handle_ui_action(params)
+                elif method == "shutdown":
+                    result = self.shutdown()
+                    if req_id is not None:
+                        self.send({"jsonrpc": "2.0", "id": req_id, "result": result})
+                    break
+                else:
+                    if req_id is not None:
+                        self.send(
+                            {
+                                "jsonrpc": "2.0",
+                                "id": req_id,
+                                "error": {"code": -32601, "message": f"Unknown method: {method}"},
+                            }
+                        )
+                    continue
+            except Exception as exc:
+                sys.stderr.write(f"persona-studio: RPC {method} error: {exc}\n")
+                sys.stderr.flush()
+                if req_id is not None:
+                    self.send(
+                        {
+                            "jsonrpc": "2.0",
+                            "id": req_id,
+                            "error": {"code": -32000, "message": str(exc)},
+                        }
+                    )
                 continue
 
-            self.send({"jsonrpc": "2.0", "id": req_id, "result": result})
+            if req_id is not None:
+                self.send({"jsonrpc": "2.0", "id": req_id, "result": result})
         return 0
 
 

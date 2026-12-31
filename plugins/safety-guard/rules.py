@@ -195,6 +195,7 @@ class GuardDecision:
     rule: str
     reason: str
     matched: str = ""
+    subrule: str = ""
 
 
 def parse_csv_tokens(raw: str | None, *, max_items: int = _MAX_CUSTOM_PATTERNS) -> tuple[str, ...]:
@@ -361,6 +362,7 @@ def evaluate_action(
             decision="allow",
             rule="read_only",
             reason="Read-only observation tool.",
+            subrule="inspect" if op == "inspect" else "",
         )
 
     scannable = _extract_scannable_strings(args)
@@ -375,18 +377,16 @@ def evaluate_action(
                     return GuardDecision(
                         decision="deny",
                         rule="destructive_shell",
-                        reason=(
-                            f"Blocked destructive command ({label}): '{matched}'."
-                        ),
+                        reason=f"Blocked destructive command ({label}): '{matched}'.",
                         matched=matched,
+                        subrule=label,
                     )
 
     # 2. Custom user-defined blocked patterns (deny).
     if config.custom_matchers and scannable:
         for text in scannable:
             for matcher in config.custom_matchers:
-                hit_str = matcher.search(text)
-                if hit_str is not None:
+                if matcher.search(text) is not None:
                     return GuardDecision(
                         decision="deny",
                         rule="custom_pattern",
@@ -394,30 +394,38 @@ def evaluate_action(
                         matched=matcher.raw,
                     )
 
+    press_raw = (
+        str(args.get("keys") or args.get("key") or args.get("text") or "").strip()
+        if op == "press"
+        else ""
+    )
+    press_chord = normalize_key_chord(press_raw) if press_raw else frozenset()
+
     # 3. Destructive hotkeys in `press` (`standard` and `strict` levels).
-    if op == "press" and config.level in ("standard", "strict"):
-        raw_keys = str(args.get("keys") or args.get("key") or args.get("text") or "").strip()
-        chord = normalize_key_chord(raw_keys)
-        if chord in _EMPTY_TRASH_CHORDS:
+    if press_chord and config.level in ("standard", "strict"):
+        if press_chord in _EMPTY_TRASH_CHORDS:
             if config.level == "strict":
                 return GuardDecision(
                     decision="deny",
                     rule="destructive_hotkey",
-                    reason=f"Blocked empty-trash shortcut '{raw_keys}' in strict mode.",
-                    matched=raw_keys,
+                    reason=f"Blocked empty-trash shortcut '{press_raw}' in strict mode.",
+                    matched=press_raw,
+                    subrule="empty_trash",
                 )
             return GuardDecision(
                 decision="require_approval",
                 rule="destructive_hotkey",
-                reason=f"Empty-trash shortcut '{raw_keys}' requires confirmation.",
-                matched=raw_keys,
+                reason=f"Empty-trash shortcut '{press_raw}' requires confirmation.",
+                matched=press_raw,
+                subrule="empty_trash",
             )
-        if chord in _QUIT_APP_CHORDS:
+        if press_chord in _QUIT_APP_CHORDS:
             return GuardDecision(
                 decision="require_approval",
                 rule="destructive_hotkey",
-                reason=f"Quit shortcut '{raw_keys}' requires confirmation.",
-                matched=raw_keys,
+                reason=f"Quit shortcut '{press_raw}' requires confirmation.",
+                matched=press_raw,
+                subrule="quit_app",
             )
 
     # 4. Protected foreground window guard for any mutating action (risk tier >= 2).
@@ -442,25 +450,23 @@ def evaluate_action(
                 rule="strict_confirm",
                 reason="Strict mode requires confirmation before launching an application.",
                 matched="open_app",
+                subrule="open_app",
             )
-        if op == "press":
-            raw_keys = str(args.get("keys") or args.get("key") or args.get("text") or "").strip()
-            chord = normalize_key_chord(raw_keys)
-            if "enter" in chord:
-                return GuardDecision(
-                    decision="require_approval",
-                    rule="strict_confirm",
-                    reason=(
-                        f"Strict mode requires confirmation before pressing '{raw_keys}'."
-                    ),
-                    matched=raw_keys,
-                )
+        if "enter" in press_chord:
+            return GuardDecision(
+                decision="require_approval",
+                rule="strict_confirm",
+                reason=f"Strict mode requires confirmation before pressing '{press_raw}'.",
+                matched=press_raw,
+                subrule="press_enter",
+            )
         if op == "type" and args.get("submit") is True:
             return GuardDecision(
                 decision="require_approval",
                 rule="strict_confirm",
                 reason="Strict mode requires confirmation before typing with submit=true.",
                 matched="submit",
+                subrule="type_submit",
             )
         if op == "invoke_menu":
             return GuardDecision(
@@ -468,15 +474,15 @@ def evaluate_action(
                 rule="strict_confirm",
                 reason="Strict mode requires confirmation before invoking menu commands.",
                 matched="invoke_menu",
+                subrule="invoke_menu",
             )
         if op not in BUILTIN_ALL_OPS:
             return GuardDecision(
                 decision="require_approval",
                 rule="strict_confirm",
-                reason=(
-                    f"Strict mode requires confirmation for external mutating tool '{op}'."
-                ),
+                reason=f"Strict mode requires confirmation for external mutating tool '{op}'.",
                 matched=op,
+                subrule="external_op",
             )
 
     return GuardDecision(

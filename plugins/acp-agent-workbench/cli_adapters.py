@@ -8,20 +8,22 @@ user-configured custom ACP servers (`custom_acp`). Stdlib only.
 from __future__ import annotations
 
 import asyncio
-import json
 import os
 import re
 import shlex
 import shutil
 from collections import deque
-from collections.abc import Awaitable, Callable
 from pathlib import Path
-from typing import Any, Optional, Union
+from typing import Any, Union
 
-from acp_client import (
-    extract_text_content,
-    normalize_tool_status,
-    summarize_args,
+from acp_client import extract_text_content, normalize_tool_status, summarize_args
+from proc_io import (
+    MAX_STDERR_LINES,
+    EventCallback,
+    drain_stderr,
+    emit_event,
+    iter_ndjson_lines,
+    spawn_subprocess,
     terminate_process_tree,
 )
 
@@ -38,42 +40,23 @@ HARNESS_SPECS: dict[str, dict[str, str]] = {
         "protocol": "stream-json",
         "binary": "claude",
     },
-    "codex": {
-        "id": "codex",
-        "label": "Codex CLI",
-        "protocol": "jsonl",
-        "binary": "codex",
-    },
+    "codex": {"id": "codex", "label": "Codex CLI", "protocol": "jsonl", "binary": "codex"},
     "gemini": {
         "id": "gemini",
         "label": "Gemini CLI",
         "protocol": "stream-json",
         "binary": "gemini",
     },
-    "opencode": {
-        "id": "opencode",
-        "label": "OpenCode",
-        "protocol": "acp",
-        "binary": "opencode",
-    },
-    "custom_acp": {
-        "id": "custom_acp",
-        "label": "Custom ACP",
-        "protocol": "acp",
-        "binary": "",
-    },
+    "opencode": {"id": "opencode", "label": "OpenCode", "protocol": "acp", "binary": "opencode"},
+    "custom_acp": {"id": "custom_acp", "label": "Custom ACP", "protocol": "acp", "binary": ""},
 }
-
-_STREAM_LIMIT_BYTES = 4 * 1024 * 1024
-_MAX_STDERR_LINES = 24
 
 
 def effective_custom_acp_command(custom_acp_command: str = "") -> str:
     """Return the configured custom ACP command or `HERLIVE_ACP_MOCK_CMD` env fallback."""
-    clean = str(custom_acp_command or "").strip()
-    if clean:
-        return clean
-    return str(os.environ.get("HERLIVE_ACP_MOCK_CMD") or "").strip()
+    return str(custom_acp_command or "").strip() or str(
+        os.environ.get("HERLIVE_ACP_MOCK_CMD") or ""
+    ).strip()
 
 
 def _resolve_executable(token: str, *, path: str | None = None) -> str | None:
@@ -83,10 +66,21 @@ def _resolve_executable(token: str, *, path: str | None = None) -> str | None:
     expanded = os.path.expanduser(clean)
     if os.path.sep in expanded or (os.path.altsep and os.path.altsep in expanded):
         candidate = Path(expanded)
-        if candidate.is_file() and os.access(candidate, os.X_OK):
-            return str(candidate)
-        return None
+        return str(candidate) if (candidate.is_file() and os.access(candidate, os.X_OK)) else None
     return shutil.which(clean, path=path)
+
+
+def _harness_entry(
+    spec: dict[str, str], *, available: bool, command: str, detail: str
+) -> dict[str, Any]:
+    return {
+        "id": spec["id"],
+        "label": spec["label"],
+        "protocol": spec["protocol"],
+        "available": available,
+        "command": command,
+        "detail": detail,
+    }
 
 
 def detect_harnesses(
@@ -103,54 +97,46 @@ def detect_harnesses(
         if harness_id == "custom_acp":
             if not custom_cmd:
                 results.append(
-                    {
-                        "id": "custom_acp",
-                        "label": spec["label"],
-                        "protocol": spec["protocol"],
-                        "available": False,
-                        "command": "",
-                        "detail": "Set custom_acp_command in plugin settings",
-                    }
+                    _harness_entry(
+                        spec,
+                        available=False,
+                        command="",
+                        detail="Set custom_acp_command in plugin settings",
+                    )
                 )
                 continue
             try:
                 argv = shlex.split(custom_cmd)
             except ValueError as exc:
                 results.append(
-                    {
-                        "id": "custom_acp",
-                        "label": spec["label"],
-                        "protocol": spec["protocol"],
-                        "available": False,
-                        "command": custom_cmd,
-                        "detail": f"Invalid command syntax: {exc}",
-                    }
+                    _harness_entry(
+                        spec,
+                        available=False,
+                        command=custom_cmd,
+                        detail=f"Invalid command syntax: {exc}",
+                    )
                 )
                 continue
             resolved = _resolve_executable(argv[0], path=path) if argv else None
             results.append(
-                {
-                    "id": "custom_acp",
-                    "label": spec["label"],
-                    "protocol": spec["protocol"],
-                    "available": bool(resolved),
-                    "command": custom_cmd,
-                    "detail": resolved or f"Executable not found: {argv[0] if argv else ''}",
-                }
+                _harness_entry(
+                    spec,
+                    available=bool(resolved),
+                    command=custom_cmd,
+                    detail=resolved or f"Executable not found: {argv[0] if argv else ''}",
+                )
             )
             continue
 
         binary = spec["binary"]
         resolved = _resolve_executable(binary, path=path)
         results.append(
-            {
-                "id": harness_id,
-                "label": spec["label"],
-                "protocol": spec["protocol"],
-                "available": bool(resolved),
-                "command": "opencode acp" if harness_id == "opencode" else binary,
-                "detail": resolved or f"{binary} not found in PATH",
-            }
+            _harness_entry(
+                spec,
+                available=bool(resolved),
+                command="opencode acp" if harness_id == "opencode" else binary,
+                detail=resolved or f"{binary} not found in PATH",
+            )
         )
     return results
 
@@ -167,13 +153,10 @@ def resolve_harness(
     harnesses: list[dict[str, Any]],
 ) -> tuple[str, str]:
     """Resolve an explicit or `auto` harness request to `(harness_id, protocol)`."""
-    req = str(requested or "").strip().lower()
-    if req and req != "auto" and req in HARNESS_SPECS:
-        return req, harness_protocol(req)
-
-    default_clean = str(default_harness or "auto").strip().lower()
-    if default_clean and default_clean != "auto" and default_clean in HARNESS_SPECS:
-        return default_clean, harness_protocol(default_clean)
+    for raw in (requested, default_harness):
+        clean = str(raw or "").strip().lower()
+        if clean and clean != "auto" and clean in HARNESS_SPECS:
+            return clean, harness_protocol(clean)
 
     avail_map = {item["id"]: bool(item.get("available")) for item in harnesses}
     for candidate in AUTO_HARNESS_PRIORITY:
@@ -190,17 +173,7 @@ def normalize_session_id(raw: Any) -> str:
     clean = raw.strip()
     if not clean or clean.startswith("-") or clean in (".", ".."):
         return ""
-    if not _SAFE_SESSION_ID_RE.match(clean):
-        return ""
-    return clean
-
-
-def _extract_session_id(obj: dict[str, Any], *keys: str) -> str:
-    for key in keys:
-        sid = normalize_session_id(obj.get(key))
-        if sid:
-            return sid
-    return ""
+    return clean if _SAFE_SESSION_ID_RE.match(clean) else ""
 
 
 def build_harness_argv(
@@ -212,13 +185,10 @@ def build_harness_argv(
     path: str | None = None,
 ) -> list[str]:
     """Build subprocess argv for an ACP or CLI coding-agent harness."""
-    resume_id = (resume_session_id or "").strip()
-    if resume_id and (
-        resume_id.startswith("-")
-        or resume_id in (".", "..")
-        or not _SAFE_SESSION_ID_RE.match(resume_id)
-    ):
-        raise ValueError(f"Invalid or unsafe resume_session_id: {resume_id!r}")
+    raw_resume = (resume_session_id or "").strip()
+    resume_id = normalize_session_id(raw_resume)
+    if raw_resume and not resume_id:
+        raise ValueError(f"Invalid or unsafe resume_session_id: {raw_resume!r}")
 
     if harness_id == "custom_acp":
         cmd = effective_custom_acp_command(custom_acp_command)
@@ -245,20 +215,9 @@ def build_harness_argv(
     if harness_id == "opencode":
         return [resolved, "acp"]
     if harness_id == "claude":
-        if resume_id:
-            return [
-                resolved,
-                "--resume",
-                resume_id,
-                "-p",
-                prompt,
-                "--output-format",
-                "stream-json",
-                "--verbose",
-                "--include-partial-messages",
-            ]
+        prefix = [resolved, "--resume", resume_id] if resume_id else [resolved]
         return [
-            resolved,
+            *prefix,
             "-p",
             prompt,
             "--output-format",
@@ -285,41 +244,117 @@ def build_harness_argv(
 
 def _infer_tool_kind(tool_name: str) -> str:
     lower = tool_name.lower()
-    if any(tok in lower for tok in ("bash", "shell", "exec", "command", "run", "terminal")):
-        return "execute"
-    if any(tok in lower for tok in ("edit", "write", "patch", "replace", "multi")):
-        return "edit"
-    if any(tok in lower for tok in ("delete", "remove", "rm")):
-        return "delete"
-    if any(tok in lower for tok in ("grep", "glob", "search", "find", "list")):
-        return "search"
-    if any(tok in lower for tok in ("read", "cat", "view", "open", "inspect")):
-        return "read"
-    if any(tok in lower for tok in ("fetch", "web", "http", "url")):
-        return "fetch"
+    for kind, tokens in (
+        ("execute", ("bash", "shell", "exec", "command", "run", "terminal")),
+        ("edit", ("edit", "write", "patch", "replace", "multi")),
+        ("delete", ("delete", "remove", "rm")),
+        ("search", ("grep", "glob", "search", "find", "list")),
+        ("read", ("read", "cat", "view", "open", "inspect")),
+        ("fetch", ("fetch", "web", "http", "url")),
+    ):
+        if any(tok in lower for tok in tokens):
+            return kind
     return "other"
 
 
-class ClaudeStreamParser:
-    """Stateful NDJSON parser for Claude Code `stream-json --verbose --include-partial-messages`."""
+class _StreamParser:
+    """Shared state and event builders for NDJSON coding-agent CLI stream parsers."""
+
+    _id_prefix: str = "cli-tc"
 
     def __init__(self) -> None:
-        self._saw_text_delta = False
-        self._saw_thought_delta = False
         self._seq = 0
         self._emitted_session_id = ""
 
     def _next_id(self) -> str:
         self._seq += 1
-        return f"claude-tc-{self._seq}"
+        return f"{self._id_prefix}-{self._seq}"
+
+    def _session_events(self, obj: dict[str, Any], *keys: str) -> list[dict[str, Any]]:
+        for key in keys:
+            sid = normalize_session_id(obj.get(key))
+            if sid:
+                if sid != self._emitted_session_id:
+                    self._emitted_session_id = sid
+                    return [{"kind": "session_id", "session_id": sid}]
+                break
+        return []
+
+    def _tool_call(
+        self,
+        *,
+        call_id: Any = "",
+        title: str,
+        kind: str | None = None,
+        status: str = "in_progress",
+        raw_input: Any = None,
+        args_summary: str | None = None,
+        output: str = "",
+        diff: str = "",
+        event_kind: str = "tool_call",
+    ) -> dict[str, Any]:
+        return {
+            "kind": event_kind,
+            "tool_call": {
+                "id": str(call_id or self._next_id()),
+                "title": title,
+                "kind": kind if kind is not None else _infer_tool_kind(title),
+                "status": status,
+                "args_summary": (
+                    args_summary if args_summary is not None else summarize_args(raw_input)
+                ),
+                "output": output,
+                "diff": diff,
+            },
+        }
+
+    def _tool_result(self, *, call_id: Any, is_err: bool, output: str) -> dict[str, Any]:
+        return {
+            "kind": "tool_call_update",
+            "tool_call": {
+                "id": str(call_id or ""),
+                "status": "failed" if is_err else "completed",
+                "output": output,
+            },
+        }
+
+    def _error_event(self, obj: dict[str, Any], default: str) -> dict[str, Any]:
+        err = obj.get("error")
+        msg = (
+            str(err.get("message") or err)
+            if isinstance(err, dict)
+            else str(obj.get("message") or err or default)
+        )
+        return {"kind": "error", "message": msg}
+
+
+class ClaudeStreamParser(_StreamParser):
+    """Stateful NDJSON parser for Claude Code `stream-json --verbose --include-partial-messages`."""
+
+    _id_prefix = "claude-tc"
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._saw_text_delta = False
+        self._saw_thought_delta = False
+
+    def _claude_tool_use(self, block: dict[str, Any]) -> dict[str, Any]:
+        name = str(block.get("name") or "Tool")
+        return self._tool_call(
+            call_id=block.get("id"),
+            title=name,
+            raw_input=block.get("input"),
+        )
+
+    def _claude_tool_result(self, block: dict[str, Any]) -> dict[str, Any]:
+        return self._tool_result(
+            call_id=block.get("tool_use_id") or block.get("id"),
+            is_err=bool(block.get("is_error", False)),
+            output=extract_text_content(block.get("content")),
+        )
 
     def feed(self, obj: dict[str, Any]) -> list[dict[str, Any]]:
-        events: list[dict[str, Any]] = []
-        sid = _extract_session_id(obj, "session_id")
-        if sid and sid != self._emitted_session_id:
-            self._emitted_session_id = sid
-            events.append({"kind": "session_id", "session_id": sid})
-
+        events = self._session_events(obj, "session_id")
         etype = str(obj.get("type") or "")
 
         if etype == "stream_event" and isinstance(obj.get("event"), dict):
@@ -349,53 +384,15 @@ class ClaudeStreamParser:
         if etype == "content_block_start":
             block = obj.get("content_block")
             if isinstance(block, dict) and block.get("type") == "tool_use":
-                name = str(block.get("name") or "Tool")
-                events.append(
-                    {
-                        "kind": "tool_call",
-                        "tool_call": {
-                            "id": str(block.get("id") or self._next_id()),
-                            "title": name,
-                            "kind": _infer_tool_kind(name),
-                            "status": "in_progress",
-                            "args_summary": summarize_args(block.get("input")),
-                            "output": "",
-                            "diff": "",
-                        },
-                    }
-                )
+                events.append(self._claude_tool_use(block))
             return events
 
         if etype == "tool_use":
-            name = str(obj.get("name") or "Tool")
-            events.append(
-                {
-                    "kind": "tool_call",
-                    "tool_call": {
-                        "id": str(obj.get("id") or self._next_id()),
-                        "title": name,
-                        "kind": _infer_tool_kind(name),
-                        "status": "in_progress",
-                        "args_summary": summarize_args(obj.get("input")),
-                        "output": "",
-                        "diff": "",
-                    },
-                }
-            )
+            events.append(self._claude_tool_use(obj))
             return events
 
         if etype == "tool_result":
-            is_err = bool(obj.get("is_error", False))
-            events.append(
-                {
-                    "kind": "tool_call_update",
-                    "tool_call": {
-                        "id": str(obj.get("tool_use_id") or obj.get("id") or ""),
-                        "status": "failed" if is_err else "completed",
-                        "output": extract_text_content(obj.get("content")),
-                    },
-                }
-            )
+            events.append(self._claude_tool_result(obj))
             return events
 
         if etype == "assistant":
@@ -425,21 +422,7 @@ class ClaudeStreamParser:
                             if text:
                                 events.append({"kind": "message_chunk", "text": text})
                     elif btype == "tool_use":
-                        name = str(block.get("name") or "Tool")
-                        events.append(
-                            {
-                                "kind": "tool_call",
-                                "tool_call": {
-                                    "id": str(block.get("id") or self._next_id()),
-                                    "title": name,
-                                    "kind": _infer_tool_kind(name),
-                                    "status": "in_progress",
-                                    "args_summary": summarize_args(block.get("input")),
-                                    "output": "",
-                                    "diff": "",
-                                },
-                            }
-                        )
+                        events.append(self._claude_tool_use(block))
             # Reset only the streamed delta flags whose finalized blocks arrived so per-block
             # assistant snapshots under `--include-partial-messages` never duplicate text.
             if had_text:
@@ -454,17 +437,7 @@ class ClaudeStreamParser:
             if isinstance(blocks, list):
                 for block in blocks:
                     if isinstance(block, dict) and block.get("type") == "tool_result":
-                        is_err = bool(block.get("is_error", False))
-                        events.append(
-                            {
-                                "kind": "tool_call_update",
-                                "tool_call": {
-                                    "id": str(block.get("tool_use_id") or block.get("id") or ""),
-                                    "status": "failed" if is_err else "completed",
-                                    "output": extract_text_content(block.get("content")),
-                                },
-                            }
-                        )
+                        events.append(self._claude_tool_result(block))
             self._saw_text_delta = False
             self._saw_thought_delta = False
             return events
@@ -476,40 +449,30 @@ class ClaudeStreamParser:
             return events
 
         if etype == "error":
-            err = obj.get("error")
-            msg = (
-                str(err.get("message") or err)
-                if isinstance(err, dict)
-                else str(obj.get("message") or err or "Claude CLI error")
-            )
-            events.append({"kind": "error", "message": msg})
+            events.append(self._error_event(obj, "Claude CLI error"))
         return events
 
 
-class CodexStreamParser:
+class CodexStreamParser(_StreamParser):
     """Stateful JSONL parser for `codex exec --json --skip-git-repo-check <prompt>`."""
 
-    def __init__(self) -> None:
-        self._seq = 0
-        self._seen_text_by_item: dict[str, str] = {}
-        self._emitted_session_id = ""
+    _id_prefix = "codex-item"
 
-    def _next_id(self) -> str:
-        self._seq += 1
-        return f"codex-item-{self._seq}"
+    def __init__(self) -> None:
+        super().__init__()
+        self._seen_text_by_item: dict[str, str] = {}
 
     def _delta_for_item(self, item_id: str, full_text: str) -> str:
         prev = self._seen_text_by_item.get(item_id, "")
         if not full_text or full_text == prev:
             return ""
         self._seen_text_by_item[item_id] = full_text
-        if prev and full_text.startswith(prev):
-            return full_text[len(prev) :]
-        return full_text
+        return full_text[len(prev) :] if (prev and full_text.startswith(prev)) else full_text
 
     def _parse_item(self, phase: str, item: dict[str, Any]) -> list[dict[str, Any]]:
         itype = str(item.get("type") or "")
         item_id = str(item.get("id") or self._next_id())
+        event_kind = "tool_call" if phase == "started" else "tool_call_update"
 
         if itype == "reasoning":
             text = extract_text_content(item.get("text") or item.get("summary"))
@@ -531,7 +494,6 @@ class CodexStreamParser:
             if status == "completed" and isinstance(exit_code, int) and exit_code != 0:
                 status = "failed"
             output = str(item.get("aggregated_output") or item.get("output") or "")
-            event_kind = "tool_call" if phase == "started" else "tool_call_update"
             payload: dict[str, Any] = {
                 "id": item_id,
                 "title": cmd[:140],
@@ -553,45 +515,38 @@ class CodexStreamParser:
             for ch in changes:
                 if not isinstance(ch, dict):
                     continue
-                path = str(ch.get("path") or "")
-                ckind = str(ch.get("kind") or "update")
-                if path:
-                    paths.append(f"{ckind} {path}")
+                if path := str(ch.get("path") or ""):
+                    paths.append(f"{str(ch.get('kind') or 'update')} {path}")
                 if isinstance(ch.get("diff"), str) and ch["diff"].strip():
                     diff_chunks.append(ch["diff"])
             title = f"Edit {', '.join(paths[:3])}" if paths else "File change"
             raw_status = item.get("status") or (
                 "in_progress" if phase == "started" else "completed"
             )
-            status = normalize_tool_status(raw_status, default="completed")
-            event_kind = "tool_call" if phase == "started" else "tool_call_update"
-            payload = {
-                "id": item_id,
-                "title": title[:140],
-                "kind": "edit",
-                "status": status,
-                "args_summary": "; ".join(paths)[:400],
-                "output": "\n".join(paths),
-                "diff": "\n".join(diff_chunks),
-            }
-            return [{"kind": event_kind, "tool_call": payload}]
+            return [
+                self._tool_call(
+                    call_id=item_id,
+                    title=title[:140],
+                    kind="edit",
+                    status=normalize_tool_status(raw_status, default="completed"),
+                    args_summary="; ".join(paths)[:400],
+                    output="\n".join(paths),
+                    diff="\n".join(diff_chunks),
+                    event_kind=event_kind,
+                )
+            ]
 
         if itype == "todo_list" and isinstance(item.get("items"), list):
-            entries: list[dict[str, str]] = []
-            for entry in item["items"]:
-                if not isinstance(entry, dict):
-                    continue
-                text = str(entry.get("text") or entry.get("content") or "").strip()
-                if not text:
-                    continue
-                done = bool(entry.get("completed", False))
-                entries.append(
-                    {
-                        "content": text,
-                        "status": "completed" if done else "pending",
-                        "priority": "medium",
-                    }
-                )
+            entries = [
+                {
+                    "content": text,
+                    "status": "completed" if entry.get("completed") else "pending",
+                    "priority": "medium",
+                }
+                for entry in item["items"]
+                if isinstance(entry, dict)
+                and (text := str(entry.get("text") or entry.get("content") or "").strip())
+            ]
             return [{"kind": "plan", "entries": entries}]
 
         if itype in ("mcp_tool_call", "tool_call", "web_search"):
@@ -599,38 +554,26 @@ class CodexStreamParser:
             raw_status = item.get("status") or (
                 "in_progress" if phase == "started" else "completed"
             )
-            event_kind = "tool_call" if phase == "started" else "tool_call_update"
             return [
-                {
-                    "kind": event_kind,
-                    "tool_call": {
-                        "id": item_id,
-                        "title": name[:140],
-                        "kind": _infer_tool_kind(name),
-                        "status": normalize_tool_status(raw_status, default="in_progress"),
-                        "args_summary": summarize_args(item.get("arguments") or item.get("query")),
-                        "output": extract_text_content(item.get("result") or item.get("output")),
-                        "diff": "",
-                    },
-                }
+                self._tool_call(
+                    call_id=item_id,
+                    title=name[:140],
+                    status=normalize_tool_status(raw_status, default="in_progress"),
+                    raw_input=item.get("arguments") or item.get("query"),
+                    output=extract_text_content(item.get("result") or item.get("output")),
+                    event_kind=event_kind,
+                )
             ]
 
         return []
 
     def feed(self, obj: dict[str, Any]) -> list[dict[str, Any]]:
-        events: list[dict[str, Any]] = []
-        sid = _extract_session_id(obj, "thread_id", "session_id", "conversation_id")
-        if sid and sid != self._emitted_session_id:
-            self._emitted_session_id = sid
-            events.append({"kind": "session_id", "session_id": sid})
-
+        events = self._session_events(obj, "thread_id", "session_id", "conversation_id")
         etype = str(obj.get("type") or "")
 
         if etype in ("item.started", "item.updated", "item.completed"):
-            item = obj.get("item")
-            if isinstance(item, dict):
-                phase = etype.split(".", 1)[1]
-                events.extend(self._parse_item(phase, item))
+            if isinstance(item := obj.get("item"), dict):
+                events.extend(self._parse_item(etype.split(".", 1)[1], item))
             return events
 
         if etype in ("agent_message", "reasoning", "command_execution", "file_change"):
@@ -640,94 +583,57 @@ class CodexStreamParser:
 
         if etype == "turn.completed":
             events.append({"kind": "result", "text": "", "is_error": False})
-            return events
-
-        if etype in ("turn.failed", "error"):
-            err = obj.get("error")
-            msg = (
-                str(err.get("message") or err)
-                if isinstance(err, dict)
-                else str(obj.get("message") or err or "Codex execution failed")
-            )
-            events.append({"kind": "error", "message": msg})
-            return events
-
+        elif etype in ("turn.failed", "error"):
+            events.append(self._error_event(obj, "Codex execution failed"))
         return events
 
 
-class GeminiStreamParser:
+class GeminiStreamParser(_StreamParser):
     """Stateful stream-json parser for `gemini --output-format stream-json -p <prompt>`."""
 
-    def __init__(self) -> None:
-        self._seq = 0
-        self._emitted_session_id = ""
-
-    def _next_id(self) -> str:
-        self._seq += 1
-        return f"gemini-tc-{self._seq}"
+    _id_prefix = "gemini-tc"
 
     def feed(self, obj: dict[str, Any]) -> list[dict[str, Any]]:
-        events: list[dict[str, Any]] = []
-        sid = _extract_session_id(obj, "session_id")
-        if sid and sid != self._emitted_session_id:
-            self._emitted_session_id = sid
-            events.append({"kind": "session_id", "session_id": sid})
-
+        events = self._session_events(obj, "session_id")
         etype = str(obj.get("type") or "")
 
         if etype == "message":
-            role = str(obj.get("role") or "assistant").lower()
-            if role == "user":
-                return events
-            text = extract_text_content(obj.get("content") or obj.get("text"))
-            if text:
-                events.append({"kind": "message_chunk", "text": text})
+            if str(obj.get("role") or "assistant").lower() != "user":
+                if text := extract_text_content(obj.get("content") or obj.get("text")):
+                    events.append({"kind": "message_chunk", "text": text})
             return events
 
         if etype in ("thought", "thinking"):
-            text = extract_text_content(obj.get("content") or obj.get("text"))
-            if text:
+            if text := extract_text_content(obj.get("content") or obj.get("text")):
                 events.append({"kind": "thought_chunk", "text": text})
             return events
 
         if etype == "tool_use":
             name = str(obj.get("tool_name") or obj.get("name") or "Tool")
-            call_id = str(obj.get("tool_id") or obj.get("id") or self._next_id())
             raw_args = obj.get("parameters")
             if raw_args is None:
                 raw_args = obj.get("args") or obj.get("input")
             events.append(
-                {
-                    "kind": "tool_call",
-                    "tool_call": {
-                        "id": call_id,
-                        "title": name,
-                        "kind": _infer_tool_kind(name),
-                        "status": "in_progress",
-                        "args_summary": summarize_args(raw_args),
-                        "output": "",
-                        "diff": "",
-                    },
-                }
+                self._tool_call(
+                    call_id=obj.get("tool_id") or obj.get("id"),
+                    title=name,
+                    raw_input=raw_args,
+                )
             )
             return events
 
         if etype == "tool_result":
-            call_id = str(obj.get("tool_id") or obj.get("id") or "")
             raw_status = str(obj.get("status") or "success").lower()
             is_err = raw_status in ("error", "failed") or bool(obj.get("error"))
             output = extract_text_content(
                 obj.get("output") or obj.get("content") or obj.get("result") or obj.get("error")
             )
             events.append(
-                {
-                    "kind": "tool_call_update",
-                    "tool_call": {
-                        "id": call_id,
-                        "status": "failed" if is_err else "completed",
-                        "output": output,
-                    },
-                }
+                self._tool_result(
+                    call_id=obj.get("tool_id") or obj.get("id"),
+                    is_err=is_err,
+                    output=output,
+                )
             )
             return events
 
@@ -738,33 +644,25 @@ class GeminiStreamParser:
                 obj.get("response") or obj.get("result") or obj.get("text") or obj.get("error")
             )
             events.append({"kind": "result", "text": text, "is_error": is_err})
-            return events
-
-        if etype == "error":
-            err = obj.get("error")
-            msg = (
-                str(err.get("message") or err)
-                if isinstance(err, dict)
-                else str(obj.get("message") or err or "Gemini CLI error")
-            )
-            events.append({"kind": "error", "message": msg})
-            return events
-
+        elif etype == "error":
+            events.append(self._error_event(obj, "Gemini CLI error"))
         return events
 
 
-# Module-level type aliases evaluate at runtime; use Union/Optional for macOS python3 (3.9).
+# Module-level type alias evaluates at runtime; keep Union for macOS system python3 (3.9).
 StreamParser = Union[ClaudeStreamParser, CodexStreamParser, GeminiStreamParser]  # noqa: UP007
 
 
 def create_stream_parser(harness_id: str) -> StreamParser:
-    if harness_id == "claude":
-        return ClaudeStreamParser()
-    if harness_id == "codex":
-        return CodexStreamParser()
-    if harness_id == "gemini":
-        return GeminiStreamParser()
-    raise ValueError(f"No CLI NDJSON stream parser for harness: {harness_id!r}")
+    parsers: dict[str, type[StreamParser]] = {
+        "claude": ClaudeStreamParser,
+        "codex": CodexStreamParser,
+        "gemini": GeminiStreamParser,
+    }
+    cls = parsers.get(harness_id)
+    if cls is None:
+        raise ValueError(f"No CLI NDJSON stream parser for harness: {harness_id!r}")
+    return cls()
 
 
 def parse_claude_event(obj: dict[str, Any]) -> list[dict[str, Any]]:
@@ -779,9 +677,6 @@ def parse_gemini_event(obj: dict[str, Any]) -> list[dict[str, Any]]:
     return GeminiStreamParser().feed(obj)
 
 
-EventCallback = Callable[[dict[str, Any]], Optional[Awaitable[None]]]  # noqa: UP045
-
-
 class CliStreamRunner:
     """Subprocess streaming runner for NDJSON coding-agent CLIs with clean reaping."""
 
@@ -794,14 +689,13 @@ class CliStreamRunner:
         env: dict[str, str] | None = None,
         on_event: EventCallback | None = None,
     ) -> None:
-        self._harness_id = harness_id
         self._argv = list(argv)
         self._cwd = cwd
         self._env = env
         self._on_event = on_event
         self._parser = create_stream_parser(harness_id)
         self._proc: asyncio.subprocess.Process | None = None
-        self._stderr_lines: deque[str] = deque(maxlen=_MAX_STDERR_LINES)
+        self._stderr_lines: deque[str] = deque(maxlen=MAX_STDERR_LINES)
         self._cancelled = False
 
     @property
@@ -812,60 +706,24 @@ class CliStreamRunner:
     def stderr_tail(self) -> str:
         return "\n".join(self._stderr_lines)
 
-    async def _emit(self, event: dict[str, Any]) -> None:
-        if self._on_event is None:
-            return
-        res = self._on_event(event)
-        if asyncio.iscoroutine(res) or isinstance(res, Awaitable):
-            await res
-
-    async def _drain_stderr(self, proc: asyncio.subprocess.Process) -> None:
-        assert proc.stderr is not None
-        try:
-            while raw_line := await proc.stderr.readline():
-                line = raw_line.decode("utf-8", errors="replace").strip()
-                if line:
-                    self._stderr_lines.append(line[:400])
-        except asyncio.CancelledError:
-            raise
-        except (OSError, ValueError):
-            return
-
     async def run(self) -> int:
-        self._proc = await asyncio.create_subprocess_exec(
-            *self._argv,
-            cwd=self._cwd,
-            env=self._env,
-            stdin=asyncio.subprocess.DEVNULL,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE,
-            limit=_STREAM_LIMIT_BYTES,
-            start_new_session=(os.name == "posix"),
+        self._proc = await spawn_subprocess(
+            self._argv, cwd=self._cwd, env=self._env, stdin=asyncio.subprocess.DEVNULL
         )
-        assert self._proc.stdout is not None
-        stderr_task = asyncio.create_task(self._drain_stderr(self._proc))
+        assert self._proc.stdout is not None and self._proc.stderr is not None
+        stderr_task = asyncio.create_task(drain_stderr(self._proc.stderr, self._stderr_lines))
         saw_json = False
         try:
-            while True:
-                try:
-                    raw_line = await self._proc.stdout.readline()
-                except ValueError:
-                    continue
-                if not raw_line:
-                    break
-                text = raw_line.decode("utf-8", errors="replace").strip()
-                if not text:
-                    continue
-                try:
-                    decoded = json.loads(text)
-                except ValueError:
+            async for decoded, text in iter_ndjson_lines(self._proc.stdout):
+                if decoded is None:
                     if not saw_json:
-                        await self._emit({"kind": "message_chunk", "text": f"{text}\n"})
+                        await emit_event(
+                            self._on_event, {"kind": "message_chunk", "text": f"{text}\n"}
+                        )
                     continue
-                if isinstance(decoded, dict):
-                    saw_json = True
-                    for evt in self._parser.feed(decoded):
-                        await self._emit(evt)
+                saw_json = True
+                for evt in self._parser.feed(decoded):
+                    await emit_event(self._on_event, evt)
             return await self._proc.wait()
         except asyncio.CancelledError:
             self._cancelled = True

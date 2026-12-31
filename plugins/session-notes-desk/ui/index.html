@@ -1177,8 +1177,8 @@
         zh = nextZh;
         root.lang = zh ? "zh-CN" : "en";
         root.dataset.theme = snapshot.theme;
-        root.dataset.reduced = !!snapshot.reducedMotion;
-        root.dataset.contrast = !!snapshot.highContrast;
+        root.dataset.reduced = String(Boolean(snapshot.reducedMotion));
+        root.dataset.contrast = String(Boolean(snapshot.highContrast));
         for (const name of tokens) root.style.setProperty(name, snapshot.tokens?.[name] || "");
         document.title = t("desk");
         for (const node of all("[data-text]")) node.textContent = t(node.dataset.text);
@@ -1280,7 +1280,6 @@
             panel(m.panel);
             break;
           case "chrome.action":
-            if (m.action_id === "new_note") create();
             if (m.action_id === "pull_transcript") pull();
             if (m.action_id === "export_md") exportNote(false);
             break;
@@ -1542,7 +1541,9 @@
       $("delete").onclick = async () => {
         $("confirm").close();
         const id = deleting;
-        if (await save(id)) invoke("delete_note", { note_id: id });
+        if (id === active) clearTimeout(saveTimer);
+        drafts.delete(id);
+        await invoke("delete_note", { note_id: id });
       };
       // Only the renderer supplies element names. Note text and code always
       // become text nodes, including raw HTML and untrusted transcript excerpts.
