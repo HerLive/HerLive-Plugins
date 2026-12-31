@@ -1,0 +1,1780 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Session Notes &amp; Actions</title>
+    <style>
+      :root {
+        --scene: #edf0f2;
+        --stage-base: #ffffff;
+        --ink: #222b35;
+        --secondary: #606d7a;
+        --faint: #7d8996;
+        --surface: rgb(255 255 255 / 28%);
+        --surface-inset: rgb(255 255 255 / 72%);
+        --settings-surface: #ffffff;
+        --line: rgb(62 76 94 / 12%);
+        --call-fill: #273443;
+        --call-ink: #ffffff;
+        --hangup-ink: #975255;
+        --hangup-fill: #eedddc;
+        --control-hover: rgb(34 43 53 / 5%);
+        --control-pressed: rgb(34 43 53 / 9%);
+        --font-ui:
+          -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", "PingFang SC",
+          "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+        --radius-panel: 12px;
+        --radius-control: 8px;
+        --jade: var(--call-fill);
+        --wash: color-mix(in srgb, var(--call-fill) 10%, transparent);
+        --serif: var(--font-ui);
+        --paper: color-mix(in srgb, var(--stage-base) 78%, var(--scene));
+      }
+      :root[data-theme="dark"] {
+        color-scheme: dark;
+        --scene: #10131b;
+        --stage-base: #151820;
+        --ink: #e6ebf0;
+        --secondary: #a0abb8;
+        --faint: #83909e;
+        --surface: rgb(201 218 237 / 6%);
+        --surface-inset: rgb(255 255 255 / 6%);
+        --settings-surface: #1c1d21;
+        --line: rgb(191 214 244 / 12%);
+        --call-fill: #d8e1ea;
+        --call-ink: #1a2533;
+        --hangup-ink: #e0afb1;
+        --hangup-fill: #4a3035;
+        --control-hover: rgb(230 235 240 / 6%);
+        --control-pressed: rgb(230 235 240 / 10%);
+        --jade: var(--call-fill);
+      }
+      * {
+        box-sizing: border-box;
+        min-width: 0;
+        scrollbar-width: thin;
+        scrollbar-color: var(--line) transparent;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      body {
+        margin: 0;
+        color: var(--ink);
+        background: var(--stage-base);
+        font: 13px/1.5 var(--font-ui);
+        overflow-wrap: anywhere;
+        -webkit-font-smoothing: antialiased;
+      }
+      button,
+      input,
+      select,
+      textarea,
+      a {
+        font: inherit;
+        color: inherit;
+        background: transparent;
+        border: 0;
+        padding: 0;
+        border-radius: var(--radius-control);
+      }
+      input,
+      textarea {
+        width: 100%;
+        caret-color: var(--jade);
+      }
+      input::placeholder,
+      textarea::placeholder {
+        color: var(--faint);
+      }
+      [data-contrast="true"] input::placeholder,
+      [data-contrast="true"] textarea::placeholder {
+        color: var(--ink);
+      }
+      button,
+      select,
+      a {
+        cursor: pointer;
+      }
+      button,
+      a,
+      .row {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+      }
+      button,
+      a {
+        justify-content: center;
+        padding: 6px 9px;
+        line-height: 1.4;
+        text-decoration: none;
+        font-weight: 500;
+        transition:
+          background 150ms,
+          color 150ms;
+      }
+      button:hover,
+      a:hover,
+      select:hover {
+        background: var(--control-hover);
+        color: var(--ink);
+      }
+      button:active,
+      a:active {
+        background: var(--control-pressed);
+      }
+      :disabled {
+        opacity: 0.48;
+        cursor: default;
+      }
+      :focus-visible {
+        outline: 2px solid var(--jade);
+        outline-offset: 1px;
+      }
+      option {
+        background: var(--settings-surface);
+        color: var(--ink);
+      }
+      select {
+        max-width: 100%;
+        text-overflow: ellipsis;
+        padding: 5px;
+        font-size: 12px;
+      }
+      svg {
+        width: 16px;
+        height: 16px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.7;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        flex: none;
+      }
+      .icon {
+        padding: 6px;
+        flex: none;
+      }
+      .primary,
+      .primary:hover {
+        background: var(--call-fill);
+        color: var(--call-ink);
+      }
+      .primary:hover {
+        filter: brightness(1.1);
+      }
+      .danger:hover,
+      .danger.solid {
+        color: var(--hangup-ink);
+        background: var(--hangup-fill);
+      }
+      .accent,
+      [aria-pressed="true"] {
+        color: var(--jade);
+        background: var(--wash);
+      }
+      .spread {
+        justify-content: space-between;
+      }
+      .grow {
+        flex: 1;
+      }
+      .wrap {
+        flex-wrap: wrap;
+      }
+      .stack {
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+      }
+      .scroll {
+        overflow: auto;
+        overscroll-behavior: contain;
+      }
+      .muted,
+      small {
+        color: var(--secondary);
+        font-size: 12px;
+      }
+      .truncate {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .field {
+        padding: 8px 10px;
+        border: 1px solid var(--line);
+        border-radius: var(--radius-control);
+        background: var(--surface-inset);
+      }
+      .field:focus-within {
+        border-color: var(--jade);
+      }
+      .field input:focus,
+      #body:focus,
+      #title:focus,
+      #tags:focus {
+        outline: none;
+      }
+      #desk {
+        display: grid;
+        grid-template-columns: 220px minmax(0, 1fr) clamp(290px, 26vw, 320px);
+        height: 100dvh;
+        grid-template-rows: minmax(0, 1fr);
+      }
+      #nav {
+        display: none;
+      }
+      #library {
+        background:
+          linear-gradient(155deg, var(--wash), transparent 230px),
+          color-mix(in srgb, var(--scene) 57%, var(--stage-base));
+        border-right: 1px solid var(--line);
+        padding: 20px 13px 10px;
+        gap: 12px;
+      }
+      h1,
+      h2,
+      p {
+        margin: 0;
+      }
+      #library h2 {
+        font-size: 16px;
+        letter-spacing: -0.35px;
+        padding-left: 5px;
+        font-weight: 620;
+      }
+      #library h2 svg {
+        color: var(--jade);
+        width: 20px;
+        height: 20px;
+      }
+      #create {
+        padding: 4px;
+        border: 1px solid var(--line);
+        border-radius: var(--radius-control);
+        background: var(--surface-inset);
+      }
+      #create select {
+        font-weight: 500;
+      }
+      #notes {
+        margin: 0 -5px;
+        padding: 0 5px;
+      }
+      .group {
+        margin: 15px 8px 7px;
+        color: var(--secondary);
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        font-weight: 600;
+      }
+      .note {
+        width: 100%;
+        padding: 11px;
+        display: block;
+        text-align: left;
+        margin-bottom: 3px;
+        border: 1px solid transparent;
+      }
+      .note strong {
+        font-weight: 550;
+        font-size: 13px;
+      }
+      .note[aria-current="true"] {
+        background: var(--surface-inset);
+        color: var(--ink);
+        border-color: var(--line);
+        box-shadow: 0 2px 6px rgb(34 43 53 / 6%);
+      }
+      .note small {
+        display: block;
+        margin-top: 5px;
+        font-size: 11px;
+        font-weight: 400;
+      }
+      .count {
+        background: var(--wash);
+        color: var(--jade);
+        min-width: 19px;
+        padding: 1px 5px;
+        border-radius: 10px;
+        font-size: 11px;
+        text-align: center;
+      }
+      #canvas {
+        container-type: inline-size;
+      }
+      #document {
+        margin: 0 auto;
+        width: 100%;
+        max-width: 840px;
+        padding: 19px clamp(18px, 6cqw, 56px) 14px;
+        min-height: 360px;
+        flex: 1;
+      }
+      #title {
+        font: 600 clamp(22px, 4.2cqw, 30px)/1.25 var(--font-ui);
+        letter-spacing: -0.02em;
+        resize: none;
+        margin: 18px 0 10px;
+        max-height: 3.65em;
+        border-radius: 0;
+      }
+      #title:lang(zh-CN) {
+        letter-spacing: 0.02em;
+      }
+      #tagBar {
+        margin-bottom: 19px;
+        color: var(--secondary);
+        font-size: 12px;
+      }
+      #tagBar:focus-within {
+        color: var(--jade);
+      }
+      #tools {
+        border-block: 1px solid var(--line);
+        padding: 6px 0;
+        gap: 3px;
+      }
+      #format {
+        gap: 0;
+      }
+      #format button {
+        padding: 5px;
+      }
+      .segment {
+        gap: 2px;
+        padding: 3px;
+        border-radius: var(--radius-control);
+        background: var(--control-hover);
+        color: var(--secondary);
+        font-size: 12px;
+      }
+      .segment button {
+        padding: 4px 9px;
+      }
+      .segment [aria-pressed="true"] {
+        background: var(--settings-surface);
+        color: var(--ink);
+        box-shadow: 0 1px 3px rgb(34 43 53 / 10%);
+      }
+      #body,
+      #preview {
+        border-radius: 0;
+        padding: 19px 1px;
+        flex: 1;
+        min-height: 118px;
+        resize: none;
+        font-size: 15px;
+        line-height: 1.8;
+        tab-size: 2;
+      }
+      #body {
+        font:
+          14px/1.85 ui-monospace,
+          "SF Mono",
+          Menlo,
+          monospace;
+      }
+      #preview :is(h1, h2, h3, h4, h5, h6) {
+        line-height: 1.3;
+        margin: 1.1em 0 0.5em;
+        font-family: var(--serif);
+      }
+      #preview > :first-child {
+        margin-top: 0;
+      }
+      #preview p {
+        margin-bottom: 0.9em;
+        white-space: pre-wrap;
+      }
+      #preview :is(ul, ol) {
+        padding-left: 22px;
+      }
+      #preview blockquote {
+        margin: 10px 0;
+        padding: 3px 16px;
+        color: var(--secondary);
+        border-left: 3px solid var(--jade);
+      }
+      #preview code,
+      #preview pre {
+        font:
+          13px/1.6 ui-monospace,
+          monospace;
+        background: var(--control-hover);
+        padding: 2px 4px;
+        border-radius: 5px;
+      }
+      #preview pre {
+        padding: 14px;
+        overflow: auto;
+      }
+      #preview hr {
+        border: 0;
+        border-top: 1px solid var(--line);
+      }
+      #preview input {
+        width: auto;
+        accent-color: var(--jade);
+      }
+      #document footer {
+        padding-top: 12px;
+        border-top: 1px solid var(--line);
+        font-size: 12px;
+      }
+      #document footer button {
+        min-height: 34px;
+      }
+      @container (max-width:380px) {
+        #document footer button {
+          font-size: 11px;
+          gap: 5px;
+          padding: 6px;
+        }
+        #tools button {
+          padding: 4px;
+        }
+        #format svg {
+          width: 14px;
+        }
+      }
+      #drawer {
+        border-left: 1px solid var(--line);
+        background: linear-gradient(var(--surface), var(--surface)), var(--paper);
+      }
+      #drawer > section {
+        padding: 0 16px 14px;
+        flex: 1;
+      }
+      #tabs {
+        gap: 12px;
+        padding: 8px 16px 0;
+        border-bottom: 1px solid var(--line);
+        margin-bottom: 16px;
+      }
+      #tabs button {
+        padding: 12px 0;
+        border-radius: 0;
+        flex: 1;
+        border-bottom: 2px solid transparent;
+        font-size: 12px;
+      }
+      #tabs [aria-pressed="true"] {
+        border-color: var(--jade);
+        color: var(--jade);
+        background: none;
+      }
+      #progress {
+        height: 4px;
+        margin: 10px 0 18px;
+        background: var(--control-pressed);
+        border-radius: 5px;
+      }
+      #progress div {
+        height: 100%;
+        border-radius: inherit;
+        background: var(--jade);
+        transition: width 0.22s ease;
+      }
+      #quick {
+        background: var(--surface-inset);
+        border: 1px solid var(--line);
+        padding: 9px;
+        border-radius: var(--radius-panel);
+        box-shadow: 0 2px 5px #1a372c06;
+      }
+      #quick:focus-within {
+        border-color: color-mix(in srgb, var(--jade) 65%, transparent);
+      }
+      #taskTitle {
+        padding: 3px 4px 8px;
+        outline: none;
+      }
+      #details {
+        padding: 8px 0;
+        display: grid;
+        gap: 6px;
+        grid-template-columns: 1fr 1.25fr;
+      }
+      #details input {
+        padding: 4px;
+        font-size: 12px;
+      }
+      #filters {
+        margin: 14px 0 2px;
+        background: transparent;
+        padding: 0;
+      }
+      #filters [aria-pressed="true"] {
+        color: var(--jade);
+        background: var(--wash);
+        box-shadow: none;
+      }
+      .task {
+        padding: 13px 0;
+        border-bottom: 1px solid var(--line);
+        align-items: start;
+        gap: 8px;
+      }
+      .taskName {
+        text-align: left;
+        display: block;
+        padding: 0;
+        font-weight: 500;
+        line-height: 1.55;
+        transition: color 0.2s;
+      }
+      .taskName:hover {
+        background: transparent;
+        color: var(--jade);
+      }
+      .task small {
+        font-size: 11px;
+        margin-top: 4px;
+        line-height: 1.45;
+      }
+      .task .icon {
+        color: var(--secondary);
+        padding: 3px;
+      }
+      .task .danger:hover {
+        color: var(--hangup-ink);
+      }
+      .check {
+        border-radius: 50%;
+        width: 17px;
+        height: 17px;
+        border: 1.45px solid var(--faint);
+        padding: 0;
+        margin-top: 2px;
+        flex: none;
+      }
+      .check svg {
+        width: 13px;
+        opacity: 0;
+        stroke-width: 2.7;
+        transition: opacity 0.16s;
+      }
+      .check[aria-checked="true"] {
+        background: var(--jade);
+        color: var(--call-ink);
+        border-color: var(--jade);
+      }
+      .check[aria-checked="true"] svg {
+        opacity: 1;
+      }
+      .check[aria-checked="true"] + div .taskName {
+        color: var(--secondary);
+        text-decoration: line-through;
+      }
+      .dot {
+        display: inline-block;
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--faint);
+        flex: none;
+      }
+      .low,
+      .live {
+        background: #76a591;
+      }
+      .live {
+        box-shadow: 0 0 0 4px var(--wash);
+      }
+      .medium {
+        background: #c79d58;
+      }
+      .high {
+        background: #c37a63;
+      }
+      #itemsFooter {
+        margin-top: 16px;
+        gap: 12px;
+      }
+      #pull {
+        margin: 14px 0;
+        width: 100%;
+        padding: 9px;
+      }
+      .turn {
+        border-top: 1px solid var(--line);
+        padding: 15px 0;
+      }
+      .turn p {
+        white-space: pre-wrap;
+        margin: 8px 0;
+        line-height: 1.65;
+      }
+      .turn button {
+        font-size: 12px;
+        padding: 4px 7px;
+      }
+      .empty {
+        padding: 34px 12px;
+        text-align: center;
+        color: var(--secondary);
+        line-height: 1.7;
+      }
+      .empty svg {
+        width: 32px;
+        height: 32px;
+        stroke-width: 1.2;
+        color: var(--jade);
+        margin-bottom: 8px;
+      }
+      #empty {
+        margin: auto;
+        padding: 24px;
+        max-width: 410px;
+      }
+      #empty svg {
+        width: 66px;
+        height: 66px;
+        stroke-width: 1;
+        margin-bottom: 16px;
+      }
+      #empty h2 {
+        font: 600 27px/1.25 var(--serif);
+        color: var(--ink);
+      }
+      #empty p {
+        margin: 10px auto 21px;
+      }
+      #empty button {
+        margin: auto;
+        padding: 9px 16px;
+      }
+      dialog {
+        background: var(--settings-surface);
+        color: var(--ink);
+        border: 1px solid var(--line);
+        border-radius: var(--radius-panel);
+        width: min(92vw, 510px);
+        padding: 20px;
+        box-shadow: 0 20px 70px rgb(16 19 27 / 18%);
+      }
+      dialog::backdrop {
+        background: rgb(16 19 27 / 24%);
+        backdrop-filter: blur(4px);
+      }
+      dialog h2 {
+        font-size: 17px;
+      }
+      dialog p,
+      dialog textarea {
+        margin: 16px 0;
+      }
+      dialog textarea {
+        height: 42dvh;
+        resize: none;
+        font:
+          13px/1.6 ui-monospace,
+          monospace;
+      }
+      #toast {
+        position: fixed;
+        z-index: 2;
+        inset: auto 50% 70px auto;
+        transform: translateX(50%);
+        width: max-content;
+        max-width: 90vw;
+        padding: 9px 15px;
+        background: var(--call-fill);
+        color: var(--call-ink);
+        border-radius: var(--radius-control);
+        box-shadow: 0 5px 20px #19231f18;
+        pointer-events: none;
+      }
+      @media (max-width: 859.98px) {
+        body {
+          display: flex;
+          flex-direction: column;
+          height: 100dvh;
+        }
+        #nav {
+          display: flex;
+          justify-content: center;
+          gap: 6px;
+          padding: 7px;
+          border-bottom: 1px solid var(--line);
+          font-size: 12px;
+        }
+        #desk {
+          display: flex;
+          flex: 1;
+          min-height: 0;
+          height: auto;
+        }
+        #desk > *,
+        #tabs {
+          display: none;
+        }
+        #desk[data-page="library"] > #library,
+        #desk[data-page="canvas"] > #canvas,
+        #desk[data-page="drawer"] > #drawer {
+          display: flex;
+          width: 100%;
+          border: 0;
+        }
+        #drawer {
+          padding-top: 16px;
+        }
+        #drawer > section {
+          padding-inline: max(16px, calc(50% - 300px));
+        }
+      }
+      @media (max-width: 420px) {
+        #nav {
+          gap: 1px;
+        }
+        #nav button {
+          flex: 1;
+          flex-direction: column;
+          font-size: 11px;
+          gap: 3px;
+          padding: 5px 0;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        * {
+          transition: none !important;
+        }
+      }
+      [data-reduced="true"] * {
+        transition: none !important;
+      }
+      [data-contrast="true"] {
+        --jade: var(--ink);
+      }
+      [data-contrast="true"] :is(.muted, small) {
+        color: var(--ink);
+      }
+    </style>
+  </head>
+  <body>
+    <nav id="nav" class="row muted">
+      <button data-page="library" data-icon="book" data-text="library"></button>
+      <button data-page="canvas" data-icon="page" data-text="note"></button>
+      <button data-tab="items" data-icon="circle" data-text="actions"></button>
+      <button data-tab="feed" data-icon="wave" data-text="feed"></button>
+    </nav>
+    <main id="desk" data-page="canvas">
+      <aside id="library" class="stack scroll">
+        <div class="row spread">
+          <h2 class="row" data-icon="book" data-text="library"></h2>
+          <button class="icon muted" id="refresh" data-icon="refresh" data-label="refresh"></button>
+        </div>
+        <label class="field row muted"
+          ><span class="row" data-icon="search"></span
+          ><input id="search" type="search" data-placeholder="search"
+        /></label>
+        <div class="row" id="create">
+          <select id="template" class="grow" data-label="template">
+            <option value="meeting_minutes" data-text="meeting_minutes"></option>
+            <option value="research_log" data-text="research_log"></option>
+            <option value="standup_brief" data-text="standup_brief"></option>
+            <option value="blank" data-text="blank"></option>
+          </select>
+          <button id="new" class="icon primary" data-icon="plus" data-label="new_note"></button>
+        </div>
+        <div id="notes"></div>
+      </aside>
+      <section id="canvas" class="stack scroll">
+        <div id="empty" class="empty" hidden>
+          <span data-icon="book"></span>
+          <h2 data-text="welcome"></h2>
+          <p data-text="intro"></p>
+          <button class="primary" id="start" data-text="new_note"></button>
+        </div>
+        <div id="document" class="stack" hidden>
+          <div class="row muted">
+            <span class="row grow truncate" data-icon="calendar"
+              ><time id="date" class="truncate"></time
+            ></span>
+            <span class="truncate" id="status" role="status"></span>
+            <button class="icon" id="pin" data-icon="pin" data-label="pin"></button>
+            <button class="icon danger" id="remove" data-icon="trash" data-label="deleteNote"></button>
+          </div>
+          <textarea id="title" maxlength="160" rows="1" data-placeholder="untitled"></textarea>
+          <label id="tagBar" class="row"
+            ><span class="row" data-icon="tag"></span><input id="tags" data-placeholder="tags"
+          /></label>
+          <div id="tools" class="row spread wrap muted">
+            <div class="row" id="format">
+              <button class="icon" data-icon="heading" data-label="heading"></button>
+              <button class="icon" data-icon="bold" data-label="bold"></button>
+              <button class="icon" data-icon="italic" data-label="italic"></button>
+              <button class="icon" data-icon="list" data-label="list"></button>
+              <button class="icon" data-icon="quote" data-label="quote"></button>
+              <button class="icon" data-icon="code" data-label="code"></button>
+            </div>
+            <div class="segment row">
+              <button id="edit" data-text="edit"></button>
+              <button id="read" data-text="preview"></button>
+            </div>
+          </div>
+          <textarea id="body" maxlength="24000" data-placeholder="write" spellcheck="true"></textarea>
+          <article id="preview" class="scroll" hidden></article>
+          <footer class="row wrap spread">
+            <button class="primary" id="send" data-icon="send" data-text="send"></button>
+            <button class="muted" id="copy" data-icon="copy" data-text="copy"></button>
+          </footer>
+        </div>
+      </section>
+      <aside class="stack" id="drawer">
+        <div id="tabs" class="row muted">
+          <button data-tab="items" data-icon="circle" data-text="actions"></button>
+          <button data-tab="feed" data-icon="wave" data-text="feed"></button>
+        </div>
+        <section id="items" class="scroll">
+          <div class="row spread muted">
+            <select id="scope" data-label="scope">
+              <option value="current" data-text="current"></option>
+              <option value="all" data-text="allNotes"></option>
+            </select>
+            <small id="total"></small>
+          </div>
+          <div id="progress"><div></div></div>
+          <div id="quick" role="group">
+            <input id="taskTitle" maxlength="240" data-placeholder="taskTitle" required autocomplete="off" />
+            <div id="details" hidden>
+              <input class="field" id="owner" maxlength="64" data-placeholder="owner" /><input
+                class="field"
+                id="due"
+                type="text"
+                maxlength="48"
+                data-placeholder="due"
+              />
+            </div>
+            <div class="row muted">
+              <span id="dot" class="dot medium"></span>
+              <select id="priority" data-label="priority">
+                <option value="low" data-text="low"></option>
+                <option value="medium" selected data-text="medium"></option>
+                <option value="high" data-text="high"></option>
+              </select>
+              <button type="button" id="more" data-label="details" data-icon="person" class="icon"></button>
+              <span class="grow"></span>
+              <button
+                type="button"
+                id="cancelEdit"
+                class="icon"
+                data-icon="close"
+                data-label="cancel"
+                hidden
+              ></button>
+              <button class="icon primary" id="submit" data-icon="plus" data-label="add"></button>
+            </div>
+          </div>
+          <div id="filters" class="segment row">
+            <button data-filter="all" data-text="all"></button>
+            <button data-filter="open" data-text="open"></button>
+            <button data-filter="done" data-text="done"></button>
+          </div>
+          <div id="tasks"></div>
+          <div id="itemsFooter" class="stack muted">
+            <button class="accent" id="share" data-icon="send" data-text="share"></button>
+            <button class="danger" id="clear" data-text="clear"></button>
+          </div>
+        </section>
+        <section id="feed" class="scroll" hidden>
+          <div class="row muted"><span class="dot" id="live"></span><span id="callStatus"></span></div>
+          <button class="primary" id="pull" data-icon="refresh" data-text="pull"></button>
+          <div id="turns"></div>
+        </section>
+      </aside>
+    </main>
+    <dialog id="confirm">
+      <h2 data-text="deleteNote"></h2>
+      <p id="confirmText"></p>
+      <div class="row">
+        <span class="grow"></span><button id="keep" data-text="cancel"></button
+        ><button class="danger solid" id="delete" data-text="deleteNote"></button>
+      </div>
+    </dialog>
+    <dialog id="sheet">
+      <div class="row spread">
+        <h2 class="truncate" id="filename"></h2>
+        <button id="close" class="icon" data-label="close" data-icon="close"></button>
+      </div>
+      <textarea readonly id="markdown" class="field" data-label="copy"></textarea>
+      <div class="row spread wrap">
+        <a class="accent" id="download" data-icon="download" data-text="download"></a
+        ><button class="primary" id="copyExport" data-icon="copy" data-text="copy"></button>
+      </div>
+      <p class="muted" id="copyStatus" role="status"></p>
+    </dialog>
+    <div id="toast" role="status" hidden></div>
+    <script>
+      "use strict";
+      const $ = (id) => document.getElementById(id);
+      const all = (selector) => document.querySelectorAll(selector);
+      const words = {
+        desk: ["Session Notes & Actions", "会话纪要与待办"],
+        library: ["Notes", "笔记库"],
+        note: ["Note", "笔记"],
+        actions: ["Action items", "待办事项"],
+        feed: ["Live call feed", "通话记录"],
+        new_note: ["New note", "新建笔记"],
+        pull_transcript: ["Pull transcript", "提取转写"],
+        export_md: ["Export MD", "导出 MD"],
+        refresh: ["Refresh notes", "刷新笔记"],
+        search: ["Search notes or tags", "搜索笔记或标签"],
+        template: ["New note template", "新建笔记模板"],
+        meeting_minutes: ["Meeting minutes", "会议纪要"],
+        research_log: ["Research log", "研究日志"],
+        standup_brief: ["Standup brief", "站会简报"],
+        blank: ["Blank note", "空白笔记"],
+        pinned: ["Pinned", "置顶"],
+        recent: ["Recent", "最近"],
+        none: ["No notes yet", "暂无笔记"],
+        noResults: ["No matching notes", "没有匹配的笔记"],
+        welcome: ["Start a session note", "开始记录会话"],
+        intro: [
+          "Choose a template in Notes or start here to capture decisions and follow-ups.",
+          "从笔记库选择模板，或直接开始记录决策和后续待办。",
+        ],
+        pin: ["Pin note", "置顶笔记"],
+        unpin: ["Unpin note", "取消置顶"],
+        deleteNote: ["Delete note", "删除笔记"],
+        cancel: ["Cancel", "取消"],
+        close: ["Close", "关闭"],
+        untitled: ["Untitled", "无标题"],
+        tags: ["Add tags, separated by commas", "添加标签，用逗号分隔"],
+        write: ["Write in Markdown…", "用 Markdown 记录…"],
+        edit: ["Edit", "编辑"],
+        preview: ["Preview", "预览"],
+        heading: ["Heading", "标题"],
+        bold: ["Bold", "加粗"],
+        italic: ["Italic", "斜体"],
+        list: ["Bulleted list", "无序列表"],
+        quote: ["Quote", "引用"],
+        code: ["Code", "代码"],
+        send: ["Send summary to call", "发送摘要到通话"],
+        copy: ["Copy Markdown", "复制 Markdown"],
+        download: ["Download .md", "下载 .md"],
+        scope: ["Action scope", "待办范围"],
+        current: ["This note", "当前笔记"],
+        allNotes: ["All notes", "全部笔记"],
+        taskTitle: ["Add an action…", "添加待办…"],
+        details: ["Owner and due date", "负责人和截止日期"],
+        owner: ["Owner", "负责人"],
+        due: ["Due date", "截止日期"],
+        priority: ["Priority", "优先级"],
+        low: ["Low", "低"],
+        medium: ["Medium", "中"],
+        high: ["High", "高"],
+        add: ["Add action", "添加待办"],
+        update: ["Update action", "更新待办"],
+        deleteAction: ["Delete action", "删除待办"],
+        all: ["All", "全部"],
+        open: ["Open", "未完成"],
+        done: ["Done", "已完成"],
+        clear: ["Clear completed", "清除已完成"],
+        share: ["Send open actions to call", "发送未完成待办到通话"],
+        noTasks: [
+          "Add your first action above or capture one from the live call feed.",
+          "在上方添加第一项待办，或从通话记录中提取。",
+        ],
+        noMatches: ["No actions in this view", "此视图下没有待办"],
+        needNote: ["Create a note to capture actions.", "创建笔记后即可记录待办。"],
+        live: ["Call in progress", "正在通话"],
+        offline: ["No active call", "当前无通话"],
+        pull: ["Pull live transcript", "提取实时转写"],
+        emptyFeed: [
+          "Pull the transcript to see call turns and host notes here.",
+          "提取转写后，可在这里查看通话内容与会话笔记。",
+        ],
+        user: ["You", "你"],
+        assistant: ["Assistant", "助手"],
+        host: ["Host note", "会话笔记"],
+        capture: ["Note", "笔记"],
+        task: ["Action", "待办"],
+        saving: ["Saving…", "正在保存…"],
+        saved: ["Saved", "已保存"],
+        unsaved: ["Unsaved", "未保存"],
+        failed: ["Couldn’t complete the request", "操作未完成"],
+        retry: ["Save failed. Edit or press ⌘/Ctrl+S to retry.", "保存失败。继续编辑或按 ⌘/Ctrl+S 重试。"],
+        copied: ["Markdown copied", "已复制 Markdown"],
+        ready: [
+          "If the host blocks downloads, copy the Markdown instead.",
+          "如宿主限制下载，可复制 Markdown 原文。",
+        ],
+        manual: ["Press ⌘/Ctrl+C to copy the selected text.", "按 ⌘/Ctrl+C 复制所选内容。"],
+        sent: ["Sent to call", "已发送到通话"],
+        appended: ["Added to note", "已添加到笔记"],
+        added: ["Action added", "已添加待办"],
+        updated: ["Action updated", "已更新待办"],
+      };
+      let zh = false;
+      const t = (key) => words[key][zh ? 1 : 0];
+      const paths = {
+        book: "M12 6Q8 3 2 5v15q6-2 10 1 4-3 10-1V5q-6-2-10 1v15M6 9l2 .2M6 13l2 .2M16 9.2l2-.2",
+        page: "M6 3h8l5 5v13H5V3zM14 3v6h5M9 13h6m-6 4h4",
+        circle: "M21 12a9 9 0 1 1-9-9q2 0 4 1M8 11l4 4 9-10",
+        wave: "M3 10v4m4-8v12m5-15v18m5-14v10m4-7v4",
+        refresh: "M20 10a8 8 0 1 0 0 5m0-11v6h-6",
+        search: "M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0M16 16l5 5",
+        plus: "M5 12h14M12 5v14",
+        calendar: "M4 6h16v15H4zM8 3v5m8-5v5M4 11h16",
+        pin: "M10 3h10l-2 3-1 5 3 4H4l3-4-1-5-2-3zM12 15v6",
+        trash: "M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15m-8 4v7m4-7v7",
+        tag: "M3 3h9l9 9-9 9-9-9zM8 8h.3",
+        heading: "M5 5v14M19 5v14M5 12h14",
+        bold: "M7 4h6a4 4 0 0 1 0 8H7h7a4 4 0 0 1 0 8H7z",
+        italic: "M10 4h9M5 20h9M15 4 9 20",
+        list: "M4 6h1m4 0h11M4 12h1m4 0h11M4 18h1m4 0h11",
+        quote: "M4 12h6v6H4v-6q0-5 5-6m5 6h6v6h-6v-6q0-5 5-6",
+        code: "M7 7l-5 5 5 5M17 7l5 5-5 5M14 4l-4 16",
+        send: "M3 10 21 3l-7 18-3-8zM11 13 21 3",
+        copy: "M9 9h11v12H9zM5 16H4V3h11v2",
+        person: "M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 6 0 0 1 16 0",
+        close: "M6 6l12 12M6 18 18 6",
+        check: "M5 12l5 5L20 6",
+        download: "M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5",
+      };
+      function icon(name) {
+        const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        const path = document.createElementNS(svg.namespaceURI, "path");
+        svg.setAttribute("viewBox", "0 0 24 24");
+        svg.setAttribute("aria-hidden", "true");
+        path.setAttribute("d", paths[name]);
+        svg.append(path);
+        return svg;
+      }
+      function el(tag, cls = "", text = "") {
+        const node = document.createElement(tag);
+        node.className = cls;
+        node.textContent = text;
+        return node;
+      }
+      function label(node, text) {
+        node.title = text;
+        node.setAttribute("aria-label", text);
+      }
+      function button(cls, glyph, text, click) {
+        const node = el("button", cls);
+        node.append(icon(glyph));
+        label(node, text);
+        node.onclick = click;
+        return node;
+      }
+      function placeholder(target, glyph, key) {
+        const box = el("div", "empty");
+        box.append(icon(glyph), el("p", "", t(key)));
+        target.append(box);
+      }
+      const root = document.documentElement;
+      const tokens =
+        "--scene --stage-base --ink --secondary --call-fill --call-ink --hangup-ink --hangup-fill --control-hover --control-pressed --surface --surface-inset --settings-surface --line --faint --radius-panel --radius-control --font-ui".split(
+          " ",
+        );
+      function theme(snapshot) {
+        const nextZh = !!snapshot.locale?.startsWith("zh");
+        if (zh !== nextZh) $("toast").hidden = true;
+        zh = nextZh;
+        root.lang = zh ? "zh-CN" : "en";
+        root.dataset.theme = snapshot.theme;
+        root.dataset.reduced = !!snapshot.reducedMotion;
+        root.dataset.contrast = !!snapshot.highContrast;
+        for (const name of tokens) root.style.setProperty(name, snapshot.tokens?.[name] || "");
+        document.title = t("desk");
+        for (const node of all("[data-text]")) node.textContent = t(node.dataset.text);
+        for (const node of all("[data-icon]")) {
+          node.querySelector("svg")?.remove();
+          node.prepend(icon(node.dataset.icon));
+        }
+        for (const node of all("[data-label]")) label(node, t(node.dataset.label));
+        for (const node of all("[data-placeholder]")) {
+          node.placeholder = t(node.dataset.placeholder);
+          node.setAttribute("aria-label", node.placeholder);
+        }
+        if ($("sheet").open) $("copyStatus").textContent = t("ready");
+        if ($("confirm").open) confirmMessage();
+        draw();
+      }
+      const bridge = "HerLivePluginBridge";
+      let data = { notes: [], actions: [], transcript_feed: [], host_notes: [], session_meta: {} };
+      let latestPanelMs = 0;
+      let active = null,
+        loaded = false,
+        sequence = 0,
+        currentTab = "items",
+        filter = "all",
+        preview = false;
+      let editing = null,
+        deleting = null,
+        toastTimer,
+        saveTimer,
+        previousChrome;
+      const drafts = new Map();
+      const pending = new Map();
+      const post = (message) => window.parent.postMessage({ bridge, ...message }, "*");
+      const pressed = (node, on) => node.setAttribute("aria-pressed", on);
+      const current = () => data.notes.find((n) => n.id === active);
+      const actionsFor = (id) => data.actions.filter((a) => a.note_id === id);
+      const prettyDate = (ms, options) => (ms ? new Date(ms).toLocaleString(root.lang, options) : "");
+      function toast(message) {
+        clearTimeout(toastTimer);
+        $("toast").textContent = message;
+        $("toast").hidden = false;
+        toastTimer = setTimeout(() => ($("toast").hidden = true), 3000);
+      }
+      function chromeUpdate() {
+        const count = actionsFor(active).filter((a) => !a.done).length;
+        const chrome = {
+          title: ($("title").value.trim() || t("desk")).slice(0, 80),
+          subtitle: zh ? count + " 项待办" : count + (count === 1 ? " open action" : " open actions"),
+          badge: count ? String(count) : "",
+          actions: [
+            { id: "new_note", label: t("new_note"), icon: "plus" },
+            { id: "pull_transcript", label: t("pull_transcript") },
+            { id: "export_md", label: t("export_md"), icon: "download", disabled: !active },
+          ],
+        };
+        const key = JSON.stringify(chrome);
+        if (key !== previousChrome) post({ type: "chrome.update", ...chrome });
+        previousChrome = key;
+      }
+      function invoke(event, payload = {}) {
+        const id = "desk-" + ++sequence;
+        return new Promise((resolve) => {
+          pending.set(id, { event, payload, resolve, base: current()?.body.trimEnd() });
+          post({ type: "plugin.invoke", id, event, payload });
+        });
+      }
+      function panel(message) {
+        // Worker notifications and correlated replies can arrive out of order.
+        const snapshot = message?.data;
+        if (!Array.isArray(snapshot?.notes) || message.updated_at_ms < latestPanelMs) return;
+        latestPanelMs = message.updated_at_ms ?? latestPanelMs;
+        const old = active;
+        const notice = data.notice;
+        data = snapshot;
+        loaded = true;
+        active = current() && drafts.has(active) ? active : data.active_note_id;
+        if (!current()) active = data.notes[0]?.id ?? null;
+        if (old !== active) {
+          preview = false;
+          resetQuick();
+          $("body").scrollTop = 0;
+          $("preview").scrollTop = 0;
+        }
+        draw();
+        if (data.notice && notice !== data.notice) toast(data.notice);
+      }
+      window.addEventListener("message", (e) => {
+        const m = e.data;
+        if (e.source !== window.parent || m?.bridge !== bridge) return;
+        switch (m.type) {
+          case "ready":
+            if (!m.theme) return;
+            theme(m.theme);
+            invoke("open");
+            break;
+          case "theme":
+            theme(m.theme);
+            break;
+          case "panel":
+            panel(m.panel);
+            break;
+          case "chrome.action":
+            if (m.action_id === "new_note") create();
+            if (m.action_id === "pull_transcript") pull();
+            if (m.action_id === "export_md") exportNote(false);
+            break;
+          case "response": {
+            const req = pending.get(m.id);
+            if (!req) return;
+            pending.delete(m.id);
+            if (!m.ok) {
+              toast(m.error || t("failed"));
+              req.resolve(null);
+              return;
+            }
+            const result = m.result?.data;
+            // A call excerpt may finish while the next paragraph is being typed.
+            if (req.event === "append_excerpt" && result) {
+              const id = req.payload.note_id;
+              const saved = result.notes.find((n) => n.id === id);
+              const draft = drafts.get(id);
+              if (draft && saved?.body.startsWith(req.base)) {
+                const suffix = saved.body.slice(req.base.length);
+                draft.body += req.base || !draft.body ? suffix : "\n\n" + suffix;
+              }
+            }
+            panel(m.result);
+            req.resolve(result || data);
+            break;
+          }
+        }
+      });
+      function navigate(page, tab = currentTab) {
+        currentTab = tab;
+        $("desk").dataset.page = page;
+        for (const node of all("#nav [data-page]")) pressed(node, node.dataset.page === page);
+        for (const node of all("[data-tab]"))
+          pressed(node, node.dataset.tab === tab && (page === "drawer" || !node.closest("#nav")));
+        $("items").hidden = tab !== "items";
+        $("feed").hidden = tab !== "feed";
+        if (page === "canvas") fitTitle();
+      }
+      for (const node of all("#nav [data-page]")) node.onclick = () => navigate(node.dataset.page);
+      for (const node of all("[data-tab]")) node.onclick = () => navigate("drawer", node.dataset.tab);
+      function fitTitle() {
+        if (!$("title").clientWidth) return;
+        $("title").style.height = "auto";
+        $("title").style.height = $("title").scrollHeight + "px";
+      }
+      new ResizeObserver(fitTitle).observe($("canvas"));
+      // A blur save may return between pointerdown and click. Keep the original
+      // button attached until the browser dispatches the click.
+      let heldList = null;
+      document.addEventListener("pointerdown", (event) => {
+        heldList = event.target.closest("#notes,#tasks,#turns");
+      });
+      function releaseList() {
+        if (!heldList) return;
+        const list = heldList;
+        heldList = null;
+        requestAnimationFrame(() => {
+          if (list === $("notes")) renderNotes();
+          if (list === $("tasks")) renderTasks();
+          if (list === $("turns")) renderFeed();
+        });
+      }
+      document.addEventListener("pointerup", releaseList);
+      document.addEventListener("pointercancel", releaseList);
+      window.addEventListener("blur", releaseList);
+      function draw() {
+        const note = current();
+        $("empty").hidden = !loaded || !!note;
+        $("document").hidden = !note;
+        const draft = drafts.get(active);
+        const source = draft || note;
+        // Reassigning even the same text can move the caret or cancel IME composition.
+        for (const key of ["title", "body", "tags"]) {
+          const field = $(key);
+          const value = key === "tags" ? (source?.tags || []).join(", ") : source?.[key] || "";
+          if (key !== "body" && note && document.activeElement === field && field.dataset.note === active)
+            continue;
+          if (field.value !== value) {
+            const start = field.selectionStart,
+              end = field.selectionEnd;
+            field.value = value;
+            if (field.dataset.note === active && document.activeElement === field)
+              field.setSelectionRange(start, end);
+          }
+          field.dataset.note = active || "";
+        }
+        fitTitle();
+        $("date").textContent = prettyDate(note?.created_at_ms, {
+          year: "numeric",
+          month: "short",
+          day: "numeric",
+        });
+        $("status").textContent = t(draft ? (draft.failed ? "unsaved" : "saving") : "saved");
+        pressed($("pin"), !!source?.pinned);
+        label($("pin"), t(source?.pinned ? "unpin" : "pin"));
+        showPreview(preview);
+        if (heldList !== $("notes")) renderNotes();
+        if (heldList !== $("tasks")) renderTasks();
+        if (heldList !== $("turns")) renderFeed();
+        chromeUpdate();
+      }
+      function renderNotes() {
+        const query = $("search").value.trim().toLowerCase();
+        const list = $("notes");
+        list.replaceChildren();
+        const notes = data.notes
+          .map((n) => ({ ...n, ...drafts.get(n.id) }))
+          .filter((n) => [n.title, n.body, ...n.tags].join(" ").toLowerCase().includes(query))
+          .sort((a, b) => b.updated_at_ms - a.updated_at_ms);
+        for (const pinned of [true, false]) {
+          const group = notes.filter((n) => n.pinned === pinned);
+          if (!group.length) continue;
+          list.append(el("h3", "group", t(pinned ? "pinned" : "recent")));
+          for (const n of group) {
+            const entry = el("button", "note");
+            entry.setAttribute("aria-current", n.id === active);
+            const name = el("div", "row");
+            name.append(el("strong", "truncate grow", n.title || t("untitled")));
+            const count = actionsFor(n.id).filter((a) => !a.done).length;
+            if (count) name.append(el("span", "count", count));
+            const date = prettyDate(n.updated_at_ms, { month: "short", day: "numeric" });
+            const snippet = n.tags.length
+              ? n.tags.map((tag) => "#" + tag).join(" ")
+              : n.body.replace(/[#>*_~-]/g, "").trim();
+            entry.append(name, el("small", "truncate", [date, snippet].filter(Boolean).join(" · ")));
+            entry.onclick = () => select(n.id);
+            list.append(entry);
+          }
+        }
+        if (!notes.length && loaded) placeholder(list, "page", query ? "noResults" : "none");
+      }
+      $("search").oninput = renderNotes;
+      function dirty() {
+        if (!active) return;
+        drafts.set(active, {
+          note_id: active,
+          title: $("title").value,
+          body: $("body").value,
+          tags: $("tags")
+            .value.split(/[,，]/)
+            .map((s) => s.trim())
+            .filter(Boolean),
+          pinned: $("pin").getAttribute("aria-pressed") === "true",
+        });
+        $("status").textContent = t("saving");
+        clearTimeout(saveTimer);
+        saveTimer = setTimeout(() => save(), 500);
+        chromeUpdate();
+      }
+      // Blur and autosave can race. Only the acknowledgement for the newest
+      // snapshot may release the draft or allow a dependent export or switch.
+      const writes = new Map();
+      async function save(id = active) {
+        if (id === active) clearTimeout(saveTimer);
+        if (writes.has(id) && !(await writes.get(id))) return false;
+        const draft = drafts.get(id);
+        if (!draft) return true;
+        if (writes.has(id)) return save(id);
+        const { failed, ...payload } = draft;
+        const op = invoke("save_note", payload).then((result) => {
+          writes.delete(id);
+          if (!result) {
+            draft.failed = true;
+            toast(t("retry"));
+          } else if (drafts.get(id) === draft) drafts.delete(id);
+          if (active === id) draw();
+          return !!result;
+        });
+        writes.set(id, op);
+        return op;
+      }
+      for (const field of [$("body"), $("title"), $("tags")]) {
+        field.oninput = () => {
+          if (field === $("title")) fitTitle();
+          dirty();
+        };
+        field.onblur = () => save();
+      }
+      $("title").onkeydown = (e) => {
+        if (e.key === "Enter" && !e.isComposing) {
+          e.preventDefault();
+          $("body").focus();
+        }
+      };
+      window.addEventListener("keydown", (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+          e.preventDefault();
+          save();
+        }
+      });
+      window.addEventListener("pagehide", () => save());
+      $("pin").onclick = () => {
+        pressed($("pin"), $("pin").getAttribute("aria-pressed") !== "true");
+        dirty();
+        save();
+      };
+      async function select(id) {
+        if (!(await save())) return;
+        if (id !== active && !(await invoke("select_note", { note_id: id }))) return;
+        navigate("canvas");
+      }
+      async function create() {
+        const template = $("template").value;
+        if (!(await save())) return;
+        if (
+          await invoke("create_note", { title: template === "blank" ? t("untitled") : t(template), template })
+        ) {
+          $("search").value = "";
+          renderNotes();
+          navigate("canvas");
+          $("title").focus();
+          $("title").select();
+        }
+      }
+      $("new").onclick = $("start").onclick = create;
+      $("refresh").onclick = async () => {
+        if (await save()) invoke("refresh");
+      };
+      $("remove").onclick = () => {
+        deleting = active;
+        confirmMessage();
+        $("confirm").showModal();
+      };
+      function confirmMessage() {
+        const name = $("title").value || t("untitled");
+        $("confirmText").textContent = zh
+          ? "删除“" + name + "”及其所有待办？"
+          : "Delete “" + name + "” and its action items?";
+      }
+      $("keep").onclick = () => $("confirm").close();
+      $("delete").onclick = async () => {
+        $("confirm").close();
+        const id = deleting;
+        if (await save(id)) invoke("delete_note", { note_id: id });
+      };
+      // Only the renderer supplies element names. Note text and code always
+      // become text nodes, including raw HTML and untrusted transcript excerpts.
+      function inline(node, text) {
+        const pattern = /(`[^`\n]+`|\*\*[^*\n]+\*\*|\*[^*\n]+\*|~~[^~\n]+~~)/g;
+        let cursor = 0;
+        for (const match of text.matchAll(pattern)) {
+          node.append(text.slice(cursor, match.index));
+          const token = match[0];
+          const tag = token.startsWith("**")
+            ? "strong"
+            : token.startsWith("~~")
+              ? "s"
+              : token[0] === "*"
+                ? "em"
+                : "code";
+          const width = tag === "s" || tag === "strong" ? 2 : 1;
+          node.append(el(tag, "", token.slice(width, -width)));
+          cursor = match.index + token.length;
+        }
+        node.append(text.slice(cursor));
+      }
+      function renderMarkdown(text) {
+        const fragment = document.createDocumentFragment();
+        let list, paragraph, code;
+        for (const line of text.split(/\r?\n/)) {
+          if (line.startsWith("```")) {
+            if (code) {
+              fragment.append(el("pre", "", code.join("\n")));
+              code = null;
+            } else code = [];
+            list = paragraph = null;
+            continue;
+          }
+          if (code) {
+            code.push(line);
+            continue;
+          }
+          const heading = line.match(/^(#{1,6})\s+(.+)/);
+          const item = line.match(/^\s*([-*+]|\d+\.)\s+(.+)/);
+          if (!item) list = null;
+          if (!line.trim() || heading || item || /^>|^---+$/.test(line)) paragraph = null;
+          if (!line.trim()) continue;
+          if (item) {
+            const tag = item[1].endsWith(".") ? "ol" : "ul";
+            if (list?.localName !== tag) {
+              list = el(tag);
+              fragment.append(list);
+            }
+            const li = el("li");
+            const check = item[2].match(/^\[([ xX])\]\s+/);
+            if (check) {
+              const mark = el("input");
+              mark.type = "checkbox";
+              mark.disabled = true;
+              mark.checked = check[1] !== " ";
+              li.append(mark, " ");
+              li.style.listStyle = "none";
+            }
+            inline(li, item[2].slice(check?.[0].length || 0));
+            list.append(li);
+          } else if (heading || line.startsWith(">")) {
+            const node = el(heading ? "h" + heading[1].length : "blockquote");
+            inline(node, heading ? heading[2] : line.slice(1).trim());
+            fragment.append(node);
+          } else if (/^---+$/.test(line)) fragment.append(el("hr"));
+          else {
+            if (!paragraph) {
+              paragraph = el("p");
+              fragment.append(paragraph);
+            } else paragraph.append("\n");
+            inline(paragraph, line);
+          }
+        }
+        if (code) fragment.append(el("pre", "", code.join("\n")));
+        $("preview").replaceChildren(fragment);
+      }
+      function showPreview(on) {
+        preview = on;
+        pressed($("read"), on);
+        pressed($("edit"), !on);
+        $("body").hidden = on;
+        $("preview").hidden = !on;
+        for (const node of all("#format button")) node.disabled = on;
+        if (on) renderMarkdown($("body").value);
+      }
+      $("read").onclick = () => showPreview(true);
+      $("edit").onclick = () => {
+        showPreview(false);
+        $("body").focus();
+      };
+      for (const node of all("#format button")) {
+        node.onmousedown = (e) => e.preventDefault();
+        node.onclick = () => {
+          const field = $("body");
+          const { selectionStart: start, selectionEnd: end, value } = field;
+          const key = node.dataset.icon;
+          const marker = { heading: "## ", list: "- ", quote: "> ", italic: "*", bold: "**", code: "`" }[key];
+          const block = marker.endsWith(" ");
+          const from = block ? value.slice(0, start).lastIndexOf("\n") + 1 : start;
+          const selected = value.slice(from, end);
+          const replacement = block
+            ? selected
+                .split("\n")
+                .map((s) => marker + s)
+                .join("\n")
+            : marker + selected + marker;
+          field.focus();
+          field.setRangeText(replacement, from, end);
+          field.setSelectionRange(
+            start + marker.length,
+            from + replacement.length - (block ? 0 : marker.length),
+          );
+          dirty();
+        };
+      }
+      function toggleDetails(on) {
+        $("details").hidden = !on;
+        $("more").setAttribute("aria-expanded", on);
+        pressed($("more"), on);
+      }
+      function syncQuick() {
+        $("dot").className = "dot " + $("priority").value;
+        $("submit").replaceChildren(icon(editing ? "check" : "plus"));
+        label($("submit"), t(editing ? "update" : "add"));
+        $("cancelEdit").hidden = !editing;
+        $("quick").hidden = !active && !editing;
+      }
+      function resetQuick() {
+        editing = null;
+        for (const key of ["taskTitle", "owner", "due"]) $(key).value = "";
+        $("priority").value = "medium";
+        toggleDetails(false);
+        syncQuick();
+      }
+      $("more").onclick = () => toggleDetails($("details").hidden);
+      $("priority").onchange = syncQuick;
+      $("cancelEdit").onclick = resetQuick;
+      function editTask(item) {
+        editing = item.id;
+        $("taskTitle").value = item.title;
+        $("priority").value = item.priority;
+        $("owner").value = item.owner || "";
+        $("due").value = item.due || "";
+        toggleDetails(true);
+        syncQuick();
+        $("taskTitle").focus();
+        $("items").scrollTop = 0;
+      }
+      // Only script execution is allowed in the stage sandbox. Native form
+      // submission is blocked before the submit event reaches the handler.
+      $("quick").onkeydown = (e) => {
+        if (e.key === "Enter" && e.target instanceof HTMLInputElement && !e.isComposing) {
+          e.preventDefault();
+          $("submit").click();
+        }
+      };
+      $("submit").onclick = async () => {
+        const title = $("taskTitle").value.trim();
+        if (!title) {
+          $("taskTitle").focus();
+          return;
+        }
+        const payload = {
+          title,
+          priority: $("priority").value,
+          owner: $("owner").value.trim(),
+          due: $("due").value.trim(),
+        };
+        const id = editing;
+        $("submit").disabled = true;
+        const result = id
+          ? await invoke("update_action", { item_id: id, ...payload })
+          : await invoke("add_action", { note_id: active, ...payload });
+        $("submit").disabled = false;
+        if (!result) return;
+        if ($("taskTitle").value.trim() === title && editing === id) resetQuick();
+        if (!id && filter === "done") filter = "all";
+        renderTasks();
+        $("taskTitle").focus();
+        toast(t(id ? "updated" : "added"));
+      };
+      function renderTasks() {
+        const global = $("scope").value === "all";
+        const items = global ? data.actions : actionsFor(active);
+        const done = items.filter((a) => a.done).length;
+        $("total").textContent = done + " / " + items.length + " " + t("done").toLowerCase();
+        $("progress").firstElementChild.style.width = (items.length ? (100 * done) / items.length : 0) + "%";
+        if (editing && !data.actions.some((a) => a.id === editing)) resetQuick();
+        syncQuick();
+        for (const btn of all("[data-filter]")) pressed(btn, btn.dataset.filter === filter);
+        const list = $("tasks");
+        list.replaceChildren();
+        const visible = items
+          .filter((a) => filter === "all" || a.done === (filter === "done"))
+          .sort((a, b) => Number(a.done) - Number(b.done));
+        for (const item of visible) {
+          const row = el("div", "task row");
+          const check = button("check", "check", item.title, async () => {
+            check.setAttribute("aria-checked", !item.done);
+            const result = await invoke("toggle_action", { item_id: item.id, done: !item.done });
+            if (!result) check.setAttribute("aria-checked", item.done);
+          });
+          check.setAttribute("role", "checkbox");
+          check.setAttribute("aria-checked", item.done);
+          const info = el("div", "grow");
+          const name = el("button", "taskName", item.title);
+          name.title = t("edit");
+          name.onclick = () => editTask(item);
+          const meta = el("small", "row");
+          const dot = el("span", "dot " + item.priority);
+          dot.title = t(item.priority);
+          meta.append(
+            dot,
+            el("span", "", [t(item.priority), item.owner, item.due].filter(Boolean).join(" · ")),
+          );
+          info.append(name, meta);
+          if (global) {
+            const note = data.notes.find((n) => n.id === item.note_id);
+            const link = el("button", "muted truncate", note?.title || t("untitled"));
+            link.onclick = () => select(item.note_id);
+            info.append(link);
+          }
+          row.append(
+            check,
+            info,
+            button("danger icon", "trash", t("deleteAction"), () =>
+              invoke("delete_action", { item_id: item.id }),
+            ),
+          );
+          list.append(row);
+        }
+        if (!visible.length)
+          placeholder(list, "circle", !active ? "needNote" : items.length ? "noMatches" : "noTasks");
+        // The worker's clear and send operations are scoped to one note.
+        $("clear").hidden = global || !done;
+        $("share").hidden = global || items.length === done;
+      }
+      $("scope").onchange = renderTasks;
+      for (const btn of all("[data-filter]"))
+        btn.onclick = () => {
+          filter = btn.dataset.filter;
+          renderTasks();
+        };
+      $("clear").onclick = () => invoke("clear_completed", { note_id: active });
+      function renderFeed() {
+        $("live").className = data.session_meta.live ? "dot live" : "dot";
+        $("callStatus").textContent = t(data.session_meta.live ? "live" : "offline");
+        const feed = $("turns");
+        feed.replaceChildren();
+        const turns = [...data.transcript_feed, ...data.host_notes.map((n) => ({ ...n, role: "host" }))].sort(
+          (a, b) => b.ts_ms - a.ts_ms,
+        );
+        for (const turn of turns) {
+          const block = el("section", "turn");
+          const header = el("div", "row spread");
+          header.append(
+            el("strong", "", Object.hasOwn(words, turn.role) ? t(turn.role) : turn.role),
+            el("small", "", prettyDate(turn.ts_ms, { hour: "2-digit", minute: "2-digit" })),
+          );
+          const row = el("div", "row");
+          const capture = button("accent", "plus", t("capture"), async () => {
+            const id = active;
+            if (!(await save(id)) || id !== active) return;
+            const append = invoke("append_excerpt", { note_id: id, text: turn.text, role: turn.role });
+            writes.set(id, append);
+            const result = await append;
+            writes.delete(id);
+            if (result) toast(result.notice || t("appended"));
+          });
+          const task = button("muted", "plus", t("task"), async () => {
+            const result = await invoke("add_action", {
+              note_id: active,
+              title: turn.text,
+              owner: "",
+              priority: "medium",
+              due: "",
+            });
+            if (result) toast(t("added"));
+          });
+          capture.disabled = task.disabled = !active;
+          capture.append(t("capture"));
+          task.append(t("task"));
+          row.append(capture, task);
+          block.append(header, el("p", "", turn.text), row);
+          feed.append(block);
+        }
+        if (!turns.length) placeholder(feed, "wave", "emptyFeed");
+      }
+      async function pull() {
+        navigate("drawer", "feed");
+        $("pull").disabled = true;
+        await invoke("pull_transcript");
+        $("pull").disabled = false;
+      }
+      $("pull").onclick = pull;
+      async function send(mode) {
+        const id = active;
+        if (!id || !(await save(id))) return;
+        const result = await invoke("send_to_call", { note_id: id, mode });
+        if (result) toast(result.notice || t("sent"));
+      }
+      $("share").onclick = () => send("open_actions");
+      $("send").onclick = () => send("summary");
+      async function copyMarkdown() {
+        const text = $("markdown");
+        text.focus();
+        text.select();
+        // The opaque iframe may have no clipboard permission. Keep the text
+        // selected so keyboard copy still works without granting more access.
+        try {
+          if (document.execCommand("copy")) return true;
+          await navigator.clipboard.writeText(text.value);
+          return true;
+        } catch {
+          $("copyStatus").textContent = t("manual");
+          return false;
+        }
+      }
+      async function exportNote(copy) {
+        const id = active;
+        if (!id || !(await save(id))) return;
+        const result = await invoke("export_markdown", { note_id: id });
+        const file = result?.last_export;
+        if (!file || file.note_id !== id) {
+          if (result) toast(t("failed"));
+          return;
+        }
+        if ($("download").href) URL.revokeObjectURL($("download").href);
+        $("filename").textContent = file.filename;
+        $("markdown").value = file.markdown;
+        $("download").href = URL.createObjectURL(
+          new Blob([file.markdown], { type: "text/markdown;charset=utf-8" }),
+        );
+        $("download").download = file.filename;
+        $("copyStatus").textContent = t("ready");
+        if (!$("sheet").open) $("sheet").showModal();
+        if (copy && (await copyMarkdown())) {
+          $("sheet").close();
+          toast(t("copied"));
+        }
+      }
+      $("sheet").onclose = () => {
+        URL.revokeObjectURL($("download").href);
+        $("download").removeAttribute("href");
+      };
+      $("close").onclick = () => $("sheet").close();
+      $("copyExport").onclick = async () => {
+        if (await copyMarkdown()) $("copyStatus").textContent = t("copied");
+      };
+      $("copy").onclick = () => exportNote(true);
+      navigate("canvas");
+      toggleDetails(false);
+      post({ type: "ready" });
+    </script>
+  </body>
+</html>

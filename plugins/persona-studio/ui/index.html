@@ -1,0 +1,886 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Persona Studio</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --scene: #edf0f2;
+        --stage-base: #fff;
+        --ink: #222b35;
+        --secondary: #606d7a;
+        --call-fill: #273443;
+        --call-ink: white;
+        --hangup-ink: #975255;
+        --hangup-fill: #eedddc;
+        --control-hover: #222b350d;
+        --control-pressed: #222b3517;
+        --surface: #ffffff48;
+        --surface-inset: #ffffffba;
+        --settings-surface: #fff;
+        --line: #3e4c5e20;
+        --faint: #7d8996;
+        --radius-panel: 12px;
+        --radius-control: 8px;
+        --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        --sheet: color-mix(in srgb, var(--settings-surface) 68%, var(--surface));
+        --gap: clamp(14px, 3vw, 22px);
+      }
+      :root[data-theme="dark"] {
+        color-scheme: dark;
+        --scene: #10131b;
+        --stage-base: #151820;
+        --ink: #e6ebf0;
+        --secondary: #a0abb8;
+        --call-fill: #d8e1ea;
+        --call-ink: #1a2533;
+        --hangup-ink: #e0afb1;
+        --hangup-fill: #4a3035;
+        --control-hover: #e6ebf010;
+        --control-pressed: #e6ebf01a;
+        --surface: #c9daed0f;
+        --surface-inset: #ffffff0f;
+        --settings-surface: #1c1d21;
+        --line: #bfd6f41f;
+        --faint: #83909e;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      body {
+        margin: 0;
+        padding: 14px var(--gap) 18px;
+        min-height: 100vh;
+        color: var(--ink);
+        background: linear-gradient(
+          150deg,
+          color-mix(in srgb, var(--stage-base) 55%, var(--scene)),
+          var(--scene)
+        );
+        font: 13px/1.45 var(--font-ui);
+        font-variant-numeric: tabular-nums;
+        -webkit-font-smoothing: antialiased;
+      }
+      h2,
+      p {
+        margin: 0;
+      }
+      h2 {
+        font-size: 14px;
+        font-weight: 620;
+        letter-spacing: -0.015em;
+      }
+      button,
+      input,
+      select,
+      textarea {
+        color: inherit;
+        font: inherit;
+        border: 1px solid var(--line);
+        border-radius: var(--radius-control);
+        background: var(--surface-inset);
+        min-width: 0;
+      }
+      input,
+      select,
+      textarea {
+        padding: 7px 10px;
+        width: 100%;
+      }
+      input::placeholder,
+      textarea::placeholder {
+        color: var(--faint);
+      }
+      button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        min-height: 32px;
+        padding: 5px 12px;
+        cursor: pointer;
+        font-weight: 500;
+      }
+      button:hover {
+        background: var(--control-hover);
+      }
+      button:active {
+        background: var(--control-pressed);
+      }
+      button:disabled {
+        opacity: 0.52;
+        cursor: default;
+      }
+      button:focus-visible,
+      input:focus,
+      textarea:focus,
+      select:focus {
+        outline: 2px solid var(--call-fill);
+        outline-offset: 2px;
+      }
+      svg {
+        display: block;
+        flex-shrink: 0;
+      }
+      .icon {
+        width: 16px;
+        height: 16px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.65;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .row,
+      .segments {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .between {
+        justify-content: space-between;
+      }
+      .segments {
+        background: var(--control-pressed);
+        border-radius: calc(var(--radius-control) + 2px);
+        padding: 3px;
+        gap: 2px;
+      }
+      .segments button {
+        flex: 1;
+        min-height: 28px;
+        border: 0;
+        background: transparent;
+        color: var(--secondary);
+        white-space: nowrap;
+        font-size: 12px;
+        padding: 4px 10px;
+      }
+      .segments button:hover {
+        background: var(--control-hover);
+        color: var(--ink);
+      }
+      .segments button[aria-pressed="true"] {
+        background: var(--settings-surface);
+        color: var(--ink);
+        box-shadow:
+          0 1px 3px #1118241c,
+          0 0 0 1px var(--line);
+      }
+      .primary {
+        background: var(--call-fill);
+        color: var(--call-ink);
+        border-color: transparent;
+        padding-inline: 17px;
+      }
+      .primary:hover {
+        background: color-mix(in srgb, var(--call-fill) 91%, var(--call-ink));
+      }
+      .quiet {
+        background: transparent;
+        color: var(--secondary);
+        border: 0;
+        padding: 5px 8px;
+        font-size: 12px;
+      }
+      .quiet:hover {
+        color: var(--ink);
+      }
+      #refresh {
+        padding: 6px;
+        width: 32px;
+      }
+      .muted {
+        color: var(--secondary);
+        font-size: 12px;
+      }
+      #error {
+        border-radius: var(--radius-control);
+        padding: 8px 10px;
+        margin-bottom: 10px;
+        background: var(--hangup-fill);
+        color: var(--hangup-ink);
+        overflow-wrap: anywhere;
+      }
+      #error:empty {
+        display: none;
+      }
+      #loading {
+        text-align: center;
+        padding-top: 30vh;
+      }
+      :root[data-contrast="high"] {
+        --line: var(--faint) !important;
+        --secondary: var(--ink) !important;
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        :root:not([data-motion="reduce"]) button:hover {
+          transition:
+            background-color 0.14s,
+            border-color 0.14s,
+            box-shadow 0.14s;
+        }
+      }
+      #switcher {
+        margin-bottom: 13px;
+      }
+      #switcher .segments button {
+        flex: auto;
+        padding-inline: 14px;
+      }
+      #gallery {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+      }
+      .card {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        justify-content: center;
+        gap: 5px;
+        min-height: clamp(94px, calc(25vh - 36px), 130px);
+        text-align: left;
+        padding: 12px 14px;
+        border-radius: var(--radius-panel);
+        overflow: hidden;
+        background:
+          radial-gradient(
+            circle at 94% 86%,
+            color-mix(in srgb, var(--accent) 13%, transparent),
+            transparent 42%
+          ),
+          var(--sheet);
+        box-shadow:
+          inset 0 1px #ffffff20,
+          0 2px 4px #11223504;
+      }
+      .card:hover {
+        border-color: color-mix(in srgb, var(--accent) 50%, var(--line));
+        background-color: var(--surface-inset);
+      }
+      .card[aria-pressed="true"] {
+        border-color: var(--accent);
+        background-color: color-mix(in srgb, var(--accent) 9%, var(--settings-surface));
+        box-shadow:
+          inset 0 0 0 0.5px var(--accent),
+          0 2px 6px #24203409;
+      }
+      .card strong {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        font-size: 14px;
+        letter-spacing: -0.012em;
+        font-weight: 620;
+      }
+      .card[aria-pressed="true"] strong::after {
+        content: "";
+        display: block;
+        flex-shrink: 0;
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        background: var(--accent);
+        mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill-rule='evenodd' d='M8 0a8 8 0 1 0 0 16A8 8 0 0 0 8 0ZM3.6 8l3.1 3.2 5.7-5.6-1.2-1.2-4.5 4.5L4.8 6.8Z'/%3E%3C/svg%3E")
+          center/contain;
+      }
+      .motif {
+        width: clamp(44px, 8.8vw, 66px);
+        height: auto;
+        color: var(--accent);
+        position: absolute;
+        right: 10px;
+        top: 50%;
+        transform: translateY(-50%);
+        pointer-events: none;
+      }
+      .card .muted {
+        display: block;
+        font-weight: 400;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        margin-right: clamp(42px, 8.5vw, 65px);
+      }
+      .traits {
+        display: flex;
+        gap: 5px;
+        margin-top: 4px;
+        max-width: calc(100% - 34px);
+      }
+      .traits span {
+        padding: 2px 6px;
+        font-size: 11px;
+        letter-spacing: 0.01em;
+        font-weight: 500;
+        border-radius: 99px;
+        background: color-mix(in srgb, var(--accent) 10%, transparent);
+        color: color-mix(in srgb, var(--ink) 55%, var(--accent));
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      #note {
+        display: flex;
+        align-items: flex-start;
+        gap: 7px;
+        margin-top: 13px;
+        font-size: 11.5px;
+      }
+      #note svg {
+        width: 14px;
+        height: 16px;
+      }
+      #editor {
+        display: grid;
+        gap: 12px;
+      }
+      .field {
+        display: grid;
+        grid-template-columns: minmax(100px, 22%) 1fr;
+        align-items: center;
+        gap: 10px;
+        font-weight: 500;
+      }
+      #editor .segments button {
+        padding-inline: 2px;
+      }
+      #presetName {
+        display: flex;
+        gap: 9px;
+        align-items: center;
+        font-size: 15px;
+      }
+      #presetName svg {
+        position: static;
+        width: 32px;
+        transform: none;
+      }
+      textarea {
+        resize: vertical;
+        margin-top: 6px;
+        display: block;
+        min-height: 64px;
+      }
+      #actions {
+        justify-content: flex-end;
+      }
+      #notice {
+        margin-right: auto;
+      }
+      #preview {
+        padding-top: 12px;
+        border-top: 1px solid var(--line);
+      }
+      #budget {
+        font-size: 12px;
+      }
+      .track {
+        margin: 8px 0;
+        height: 4px;
+        background: var(--control-pressed);
+        border-radius: 4px;
+        overflow: hidden;
+      }
+      #bar {
+        background: var(--call-fill);
+        height: 100%;
+      }
+      .over #bar {
+        background: var(--hangup-ink);
+      }
+      .over #budget {
+        color: var(--hangup-ink);
+      }
+      pre {
+        white-space: pre-wrap;
+        overflow: auto;
+        overflow-wrap: anywhere;
+        max-height: 160px;
+        padding: 11px 13px;
+        margin: 0;
+        background: var(--surface-inset);
+        border: 1px solid var(--line);
+        border-radius: var(--radius-control);
+        font:
+          12px/1.55 ui-monospace,
+          Menlo,
+          monospace;
+      }
+      @media (max-height: 545px) {
+        body {
+          padding-block: 10px;
+        }
+        #switcher {
+          margin-bottom: 10px;
+        }
+        #gallery {
+          gap: 8px;
+        }
+        .card {
+          min-height: clamp(92px, 25vh - 30px, 107px);
+          padding: 9px 12px;
+          gap: 3px;
+        }
+        #note {
+          margin-top: 10px;
+        }
+        #editor {
+          gap: 8px;
+        }
+      }
+      @media (max-width: 520px) {
+        #gallery,
+        .field {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .field {
+          gap: 4px;
+        }
+        #switcher .segments button {
+          padding-inline: 7px;
+        }
+        #switcher .icon:not(#refresh .icon) {
+          display: none;
+        }
+        .card {
+          min-height: 96px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="error" role="alert"></div>
+    <button id="retry" hidden data-en="Try again" data-zh="重试"></button>
+    <p class="muted" id="loading" role="status" data-en="Loading…" data-zh="加载中…">Loading…</p>
+    <main id="main" hidden>
+      <div id="switcher" class="row between">
+        <div class="segments" id="views">
+          <button value="gallery" aria-pressed="true" aria-controls="gallery">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z" />
+            </svg>
+            <span data-en="Presets" data-zh="预设">Presets</span>
+          </button>
+          <button value="editor" aria-pressed="false" aria-controls="editor">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M3 7h5m4 0h9M3 17h10m4 0h4M8 5v4a2 2 0 0 0 4 0V5a2 2 0 0 0-4 0ZM13 15v4a2 2 0 0 0 4 0v-4a2 2 0 0 0-4 0Z"
+              />
+            </svg>
+            <span data-en="Customize &amp; preview" data-zh="自定义与预览"
+              >Customize &amp; preview</span
+            >
+          </button>
+        </div>
+        <button id="refresh" class="quiet">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M20 10a8.3 8.3 0 1 0 -1 7 M20 4v6h-6" />
+          </svg>
+        </button>
+      </div>
+      <section id="gallery"></section>
+      <section id="editor" hidden>
+        <h2 id="presetName"></h2>
+        <label class="field"
+          ><span data-en="Your name" data-zh="你的称呼">Your name</span
+          ><input
+            id="user_name"
+            type="text"
+            autocomplete="off"
+            data-placeholder="How should I address you?"
+            data-hint="希望我怎么称呼你？"
+        /></label>
+        <div class="field">
+          <span id="initiative" data-en="Proactivity" data-zh="主动程度"></span>
+          <div id="proactivity" class="segments" role="group" aria-labelledby="initiative">
+            <button value="preset_default">
+              <span data-en="Default" data-zh="默认">Default</span>
+            </button>
+            <button value="low"><span data-en="Low" data-zh="较低">Low</span></button>
+            <button value="balanced"><span data-en="Balanced" data-zh="适中">Balanced</span></button>
+            <button value="high"><span data-en="High" data-zh="较高">High</span></button>
+          </div>
+        </div>
+        <div class="field">
+          <span id="detail" data-en="Verbosity" data-zh="回复详略"></span>
+          <div id="verbosity" class="segments" role="group" aria-labelledby="detail">
+            <button value="preset_default">
+              <span data-en="Default" data-zh="默认">Default</span>
+            </button>
+            <button value="terse"><span data-en="Terse" data-zh="简洁">Terse</span></button>
+            <button value="balanced"><span data-en="Balanced" data-zh="适中">Balanced</span></button>
+            <button value="detailed"><span data-en="Detailed" data-zh="详细">Detailed</span></button>
+          </div>
+        </div>
+        <label
+          ><span data-en="Custom instructions" data-zh="自定义指令">Custom instructions</span>
+          <textarea
+            id="custom_prompt"
+            rows="3"
+            data-placeholder="For example, ask before suggesting changes to my code."
+            data-hint="例如，在建议修改代码前先征求我的意见。"
+          ></textarea>
+        </label>
+        <div class="row" id="actions">
+          <span role="status" class="muted" id="notice"></span>
+          <button id="reset" class="quiet"><span data-en="Reset" data-zh="重置">Reset</span></button>
+          <button id="apply" class="primary">
+            <span data-en="Apply changes" data-zh="应用更改">Apply changes</span>
+          </button>
+        </div>
+        <section id="preview">
+          <div class="row between">
+            <h2 id="compiled">
+              <span data-en="Compiled L1 prompt preview" data-zh="L1 提示词编译预览"
+                >Compiled L1 prompt preview</span
+              >
+            </h2>
+            <span id="budget" class="muted"></span>
+          </div>
+          <div class="track"><div id="bar"></div></div>
+          <pre tabindex="0" id="prompt" aria-labelledby="compiled"></pre>
+        </section>
+      </section>
+      <p class="muted" id="note">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M12 7v5l3 2" />
+        </svg>
+        <span
+          data-en="Changes take effect on your next call to preserve the KV cache prefix."
+          data-zh="为保留 KV 缓存前缀，更改将在下次通话开始时生效。"
+          >Changes take effect on your next call to preserve the KV cache prefix.</span
+        >
+      </p>
+    </main>
+    <script>
+      "use strict";
+      const root = document.documentElement;
+      const byId = (id) => document.getElementById(id);
+      const bridge = "HerLivePluginBridge";
+      const tokens = [
+        "--scene",
+        "--stage-base",
+        "--ink",
+        "--secondary",
+        "--call-fill",
+        "--call-ink",
+        "--hangup-ink",
+        "--hangup-fill",
+        "--control-hover",
+        "--control-pressed",
+        "--surface",
+        "--surface-inset",
+        "--settings-surface",
+        "--line",
+        "--faint",
+        "--radius-panel",
+        "--radius-control",
+        "--font-ui",
+      ];
+      const t = (en, zh) => (root.lang === "zh-CN" ? zh : en);
+      let state,
+        pending,
+        queued,
+        serial = 0;
+
+      function syncTheme(theme) {
+        root.lang = theme.locale === "zh-CN" ? "zh-CN" : "en";
+        root.dataset.theme = theme.theme;
+        root.dataset.motion = theme.reducedMotion ? "reduce" : "full";
+        root.dataset.contrast = theme.highContrast ? "high" : "normal";
+        for (const name of tokens) root.style.setProperty(name, theme.tokens?.[name] || "");
+        for (const el of document.querySelectorAll("[data-en]"))
+          el.textContent = t(el.dataset.en, el.dataset.zh);
+        for (const el of document.querySelectorAll("[data-placeholder]"))
+          el.placeholder = t(el.dataset.placeholder, el.dataset.hint);
+        byId("refresh").title = byId("refresh").ariaLabel = t("Refresh", "刷新");
+        if (state) render();
+      }
+
+      function invoke(event, payload = {}) {
+        if (pending) {
+          if (event !== "refresh") queued = { event, payload };
+          return;
+        }
+        const id = String(++serial);
+        pending = { id, event, payload };
+        byId("error").textContent = "";
+        byId("main").setAttribute("aria-busy", "true");
+        window.parent.postMessage({ bridge, type: "plugin.invoke", id, event, payload }, "*");
+      }
+
+      function receive({ source, data }) {
+        // Opaque iframe origins make the parent window the trust boundary.
+        if (source !== window.parent || data?.bridge !== bridge) return;
+        if (data.type === "ready" || data.type === "theme") {
+          syncTheme(data.theme);
+          if (data.type === "ready") invoke("open");
+          return;
+        }
+        let panel = data.panel;
+        let event, submitted;
+        if (data.type === "response" && pending && data.id === pending.id) {
+          event = pending.event;
+          submitted = pending.payload;
+          pending = null;
+          byId("main").removeAttribute("aria-busy");
+          if (!data.ok) {
+            queued = null;
+            byId("error").textContent = data.error;
+            byId("error").scrollIntoView({ block: "nearest" });
+            byId("loading").hidden = true;
+            byId("retry").hidden = !!state;
+            return;
+          }
+          panel = data.result;
+          if (queued) {
+            invoke(queued.event, queued.payload);
+            queued = null;
+          }
+        } else if (data.type !== "panel") return;
+        if (!panel?.data) return;
+        byId("loading").hidden = byId("retry").hidden = true;
+        byId("main").hidden = false;
+        accept(panel.data, event, submitted);
+      }
+
+      function element(tag, className, content) {
+        const el = document.createElement(tag);
+        el.className = className;
+        if (content != null) el.textContent = content;
+        return el;
+      }
+
+      function mark(group, value) {
+        for (const button of group.querySelectorAll("button")) {
+          button.setAttribute("aria-pressed", String(button.value === value));
+        }
+      }
+
+      byId("retry").onclick = byId("refresh").onclick = () => invoke("refresh");
+      const draft = {};
+      const fields = ["user_name", "proactivity", "verbosity", "custom_prompt"];
+      const dirty = () => fields.some((key) => draft[key] !== state[key]);
+      const local = (preset, key) => t(preset[key], preset[key + "_zh"] || preset[key]);
+
+      // Each engraved figure uses a different orbit, so presets remain distinct without color.
+      const figures = {
+        mind_reader: ["#796197", "#c2a9ed", 12, 5, 10, 19, 30],
+        careful_copilot: ["#427668", "#8ecab5", 6, 8, 11, 18, 60],
+        meeting_scribe: ["#966339", "#e9b37f", 8, 0, 23, 10, 22.5],
+        voice_dictation: ["#426f93", "#95c7ed", 7, 0, 7, 20, 0],
+        pair_programmer: ["#58699b", "#a9b6ef", 4, 9, 13, 17, 90],
+        screen_tutor: ["#9a5e65", "#e9a2b1", 10, 11, 6, 14, 36],
+        quiet_desk: ["#687143", "#b7c989", 7, 0, 21, 10, 0],
+        custom: ["#77698d", "#b9acd8", 8, 9, 10, 16, 45],
+      };
+
+      function motif(id) {
+        const [light, dark, count, offset, rx, ry, angle] = figures[id];
+        const ns = "http://www.w3.org/2000/svg";
+        const svg = document.createElementNS(ns, "svg");
+        svg.setAttribute("viewBox", "-30 -30 60 60");
+        svg.setAttribute("class", "motif");
+        svg.setAttribute("aria-hidden", "true");
+        svg.style.setProperty("--accent", root.dataset.theme === "dark" ? dark : light);
+        for (let i = 0; i < count; i++) {
+          const shape = document.createElementNS(ns, "ellipse");
+          const step = i - (count - 1) / 2;
+          const wave = id === "voice_dictation";
+          const ripple = id === "quiet_desk";
+          shape.setAttribute("cx", wave ? step * 6 : 0);
+          shape.setAttribute("cy", ripple ? step * 4 : -offset);
+          shape.setAttribute("rx", wave ? 4 : rx);
+          shape.setAttribute("ry", wave ? ry - 4 * Math.abs(step) : ry);
+          shape.setAttribute("transform", "rotate(" + i * angle + ")");
+          shape.setAttribute("stroke", "currentColor");
+          shape.setAttribute("stroke-opacity", ".72");
+          shape.setAttribute("stroke-width", count > 8 ? ".95" : "1.25");
+          shape.setAttribute("fill", "currentColor");
+          shape.setAttribute("fill-opacity", ".065");
+          svg.append(shape);
+        }
+        return svg;
+      }
+
+      // The full description remains available on hover and to screen readers.
+      const captions = {
+        mind_reader: ["Anticipate the next step", "预判下一步，主动推进"],
+        careful_copilot: ["Explain before acting", "先说明，再操作"],
+        meeting_scribe: ["Capture decisions and tasks", "静默记录决议与待办"],
+        voice_dictation: ["Polish speech into prose", "将口语润色成文"],
+        pair_programmer: ["Debug alongside you", "结对调试，定位根因"],
+        screen_tutor: ["Guide you step by step", "用指针分步引导"],
+        quiet_desk: ["Reply only when asked", "只在被呼叫时回应"],
+        custom: ["Start with your own rules", "从自己的指令开始"],
+      };
+      function render() {
+        const focused = document.activeElement;
+        const cards = state.presets.map((preset) => {
+          const card = element("button", "card");
+          card.value = preset.id;
+          const figure = motif(preset.id);
+          card.style.setProperty("--accent", figure.style.getPropertyValue("--accent"));
+          const name = local(preset, "name");
+          const tagline = local(preset, "tagline");
+          const traits = element("span", "traits");
+          const tags = local(preset, "traits");
+          const visibleTags = preset.id === "screen_tutor" ? tags.slice(-2) : tags.slice(0, 2);
+          for (const trait of visibleTags) traits.append(element("span", "", trait));
+          card.title = tagline;
+          card.setAttribute("aria-description", tagline);
+          card.append(
+            figure,
+            element("strong", "", name),
+            element("span", "muted", t(...captions[preset.id])),
+            traits,
+          );
+          if (preset.id === state.active_preset)
+            byId("presetName").replaceChildren(figure.cloneNode(true), name);
+          card.onclick = () => {
+            invoke("select_preset", { preset: preset.id });
+          };
+          return card;
+        });
+        const gallery = byId("gallery");
+        const restoreFocus = gallery.contains(focused);
+        gallery.replaceChildren(...cards);
+        mark(gallery, state.active_preset);
+        if (restoreFocus)
+          cards.find((card) => card.value === focused.value)?.focus({ preventScroll: true });
+        for (const key of ["user_name", "custom_prompt"]) {
+          if (byId(key).value !== draft[key]) byId(key).value = draft[key];
+        }
+        updateEditor();
+      }
+
+      // There is no dry-run action for unsaved edits. Mirror presets.py locally and
+      // replace the preview with the authoritative worker text on every save.
+      const initiative = {
+        low: "Stay quiet during routine screen changes; speak or act only when directly addressed or asked.",
+        balanced:
+          "Volunteer concise guidance at clear friction points, and confirm before side-effecting actions.",
+        high: "Anticipate the obvious next step from live screen and cursor context, execute safe read/navigation steps promptly, and flag blockers early.",
+      };
+      const detail = {
+        terse:
+          "Keep spoken responses to one crisp sentence; offload lists, code, or paths into compact visual cards.",
+        balanced:
+          "Give clear, natural 1-2 sentence spoken updates paired with concise on-screen highlights.",
+        detailed:
+          "Explain the reasoning step by step in plain spoken language while pacing alongside what is visible on screen.",
+      };
+      const reservedChars = 89; // Manifest template and two separating newlines.
+      function previewDraft() {
+        const preset = state.presets.find((item) => item.id === state.active_preset);
+        const level = (key) => (draft[key] === "preset_default" ? preset[key] : draft[key]);
+        const clean = (text) => Array.from(text.replace(/[\x00-\x08\x0b-\x1f]/g, "").trim());
+        const name = clean(draft.user_name);
+        const custom = clean(draft.custom_prompt);
+        const proactivity = level("proactivity");
+        const verbosity = level("verbosity");
+        const lines = ["Active Persona: " + preset.name + " (" + preset.id + ")"];
+        if (name.length)
+          lines.push("Address user naturally as: " + name.slice(0, 80).join("").trimEnd() + ".");
+        lines.push(
+          "Proactivity (" + proactivity + "): " + initiative[proactivity],
+          "Verbosity (" + verbosity + "): " + detail[verbosity],
+          "",
+          "Behavior:",
+          preset.instructions,
+        );
+        if (custom.length)
+          lines.push("", "Additional User Rules:", custom.slice(0, 1500).join("").trimEnd());
+        const chars = Array.from(lines.join("\n"));
+        const limit = state.max_chars - reservedChars;
+        const clipped = chars.length > limit;
+        const text = clipped
+          ? chars
+              .slice(0, limit - 3)
+              .join("")
+              .trimEnd() + "..."
+          : chars.join("");
+        return {
+          text,
+          count: Array.from(text).length,
+          clipped: clipped || name.length > 80 || custom.length > 1500,
+        };
+      }
+
+      function updateEditor() {
+        for (const key of ["proactivity", "verbosity"]) mark(byId(key), draft[key]);
+        const changed = dirty();
+        const { text, count, clipped } = changed
+          ? previewDraft()
+          : { text: state.compiled_prompt, count: state.compiled_chars };
+        byId("prompt").textContent = text;
+        byId("budget").textContent = count + " / " + state.max_chars;
+        byId("bar").style.width = Math.min(100, (100 * count) / state.max_chars) + "%";
+        byId("preview").classList.toggle("over", !!clipped);
+        byId("notice").textContent = clipped
+          ? t("Over the limit. The preview is shortened.", "已超出限制，预览已截短。")
+          : changed
+            ? t("Unsaved changes", "未保存的更改")
+            : "";
+        byId("apply").disabled = !changed;
+      }
+
+      function accept(data, event, submitted) {
+        if (!event && state && JSON.stringify(data) === JSON.stringify(state)) return;
+        // A host push can arrive before the correlated response. Only replace clean fields.
+        for (const key of fields) {
+          if (
+            !state ||
+            draft[key] === state[key] ||
+            event === "reset_defaults" ||
+            (event === "update_profile" && submitted[key] === draft[key])
+          ) {
+            draft[key] = data[key];
+          }
+        }
+        state = data;
+        render();
+        if (!dirty() && (event === "update_profile" || event === "reset_defaults")) {
+          byId("notice").textContent =
+            event === "update_profile"
+              ? t("Changes applied", "已应用更改")
+              : t("Defaults restored", "已恢复默认值");
+        }
+      }
+
+      for (const button of byId("views").querySelectorAll("button")) {
+        button.onclick = () => {
+          mark(byId("views"), button.value);
+          byId("gallery").hidden = button.value !== "gallery";
+          byId("editor").hidden = button.value !== "editor";
+        };
+      }
+      for (const key of ["proactivity", "verbosity"]) {
+        for (const button of byId(key).querySelectorAll("button")) {
+          button.onclick = () => {
+            draft[key] = button.value;
+            updateEditor();
+          };
+        }
+      }
+      for (const key of ["user_name", "custom_prompt"]) {
+        byId(key).oninput = () => {
+          draft[key] = byId(key).value;
+          updateEditor();
+        };
+      }
+      byId("apply").onclick = () => invoke("update_profile", { preset: state.active_preset, ...draft });
+      byId("reset").onclick = () => invoke("reset_defaults");
+      window.addEventListener("message", receive);
+      window.parent.postMessage({ bridge, type: "ready" }, "*");
+    </script>
+  </body>
+</html>

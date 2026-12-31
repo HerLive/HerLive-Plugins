@@ -1,0 +1,120 @@
+schema_version = 1
+id = "herlive.safety-guard"
+name = "Safety Guard"
+version = "1.0.0"
+description = "Sub-80ms Deny-Overrides execution gate that blocks destructive commands and hotkeys, guards sensitive finance/production windows, and records a live audit trail."
+author = "HerLive Team"
+min_core_protocol = 1
+permissions = [
+  "hook:tool_gate",
+  "hook:observe",
+  "ui:header_action",
+  "ui:modal",
+]
+
+[artwork]
+cover = "assets/cover.svg"
+cover_dark = "assets/cover-dark.svg"
+tone = "#89615c"
+tint = "#e6cec6"
+
+[i18n.zh-CN]
+name = "操作安全护栏"
+description = "80ms 低延迟工具闸门：拦截高危命令与误操作快捷键，保护网银/生产控制台等敏感窗口，并提供实时审计日志与规则演练。"
+
+[i18n.zh-CN.settings.level]
+label = "防护等级"
+description = "控制快捷键与高风险外部工具的拦截严格程度。"
+options = { relaxed = "宽松", standard = "标准", strict = "严格" }
+
+[i18n.zh-CN.settings.block_destructive_shell]
+label = "拦截高危命令"
+description = "自动拒绝 rm -rf、DROP TABLE、git push --force、管道脚本执行等破坏性命令。"
+
+[i18n.zh-CN.settings.protect_sensitive_windows]
+label = "保护敏感窗口"
+description = "当金融、密码管理器或生产控制台处于前台时，所有桌面写入操作需人工确认。"
+
+[i18n.zh-CN.settings.custom_blocked_patterns]
+label = "自定义拦截规则"
+description = "逗号分隔的关键词或安全正则表达式，命中即拒绝执行。"
+placeholder = "例如：DROP DATABASE, prod-cluster"
+
+[i18n.zh-CN.settings.protected_window_keywords]
+label = "敏感窗口关键词"
+description = "逗号分隔的窗口标题或应用名关键词，用于触发敏感窗口保护。"
+
+[i18n.zh-CN.ui_actions.guard_modal]
+label = "安全护栏"
+title = "操作安全护栏"
+
+[settings]
+mount_section = "desktop"
+
+[[settings.fields]]
+key = "level"
+type = "enum"
+label = "Protection Level"
+description = "Controls how strictly destructive hotkeys, app launches, and external tools are gated."
+default = "standard"
+
+[[settings.fields.options]]
+id = "relaxed"
+label = "Relaxed"
+
+[[settings.fields.options]]
+id = "standard"
+label = "Standard"
+
+[[settings.fields.options]]
+id = "strict"
+label = "Strict"
+
+[[settings.fields]]
+key = "block_destructive_shell"
+type = "boolean"
+label = "Block Destructive Commands"
+description = "Deny destructive shell, SQL, and force-push patterns in typed text or delegated prompts."
+default = true
+
+[[settings.fields]]
+key = "protect_sensitive_windows"
+type = "boolean"
+label = "Protect Sensitive Windows"
+description = "Require confirmation for mutating desktop actions while a protected window is active."
+default = true
+
+[[settings.fields]]
+key = "custom_blocked_patterns"
+type = "string"
+label = "Custom Blocked Patterns"
+description = "Comma-separated substrings or safe regex patterns denied before execution."
+default = ""
+placeholder = "DROP DATABASE, prod-cluster"
+
+[[settings.fields]]
+key = "protected_window_keywords"
+type = "string"
+label = "Protected Window Keywords"
+description = "Comma-separated window or app keywords that require confirmation before mutations."
+default = "Bank,Stripe,AWS,Production,Payroll,1Password,银行,支付宝,微信支付,生产环境"
+
+[contributes.hooks]
+tool_gate = ["onBeforeToolCall", "onAfterToolCall"]
+observe = ["onViewChanged"]
+gate_timeout_ms = 80
+
+[[contributes.ui_actions]]
+id = "guard_modal"
+label = "Safety Guard"
+title = "Safety Guard"
+icon = "shield"
+icon_path = "M12 3.25 19.5 6v5.25c0 4.6-3.1 8.1-7.5 9.5-4.4-1.4-7.5-4.9-7.5-9.5V6Z"
+mode = "modal"
+renderer = "iframe"
+entry = "ui/index.html"
+default_badge = ""
+
+[contributes.runtime]
+command = ["python3", "worker.py"]
+timeout_ms = 8000

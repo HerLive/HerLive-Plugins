@@ -19,13 +19,18 @@
 
 ## 目录说明
 
-- `plugins/`：官方维护的插件源码，每次合入 `main` 由 CI 自动校验、打可复现 `.zip` 包并回填 `sha256`：
-  - [`amber-atelier-skin`](plugins/amber-atelier-skin/README.md)：暖色亮/暗语义配色皮肤。
-  - [`task-radar-assistant`](plugins/task-radar-assistant/README.md)：全功能样板（个性化 + 外部工具 + `HookBus` 门禁 + 声明式/HTML 沙箱右侧栏 + 异步 `ExternalEvent` 回流）。
-  - [`echo-remote-surface`](plugins/echo-remote-surface/README.md)：语言无关 JSON-RPC 2.0 远程设备 Surface 模板。
+- `plugins/`：官方维护的 8 款生产级插件源码，每次合入 `main` 由 CI 自动校验、打可复现 `.zip` 包并回填 `sha256`：
+  - [`acp-agent-workbench`](plugins/acp-agent-workbench/README.md)：后台研发工兵（真实 ACP JSON-RPC 2.0 客户端 + Claude Code / Codex / Gemini CLI / OpenCode 流式接入、工具调用流、权限审批与语音播报，支持右侧栏与整页工作台）。
+  - [`session-notes-desk`](plugins/session-notes-desk/README.md)：会话纪要与待办（整页式会议纪要、可勾选待办清单、实时摘录通话转写、回传通话与 Markdown 导出）。
+  - [`persona-studio`](plugins/persona-studio/README.md)：协作人设工坊（8 套实时交互预设：读心快手、谨慎副驾、会议纪要、语音润色、结对工程师、屏幕导师、极简静默与自定义提示词，支持实时预览与切换）。
+  - [`safety-guard`](plugins/safety-guard/README.md)：操作安全护栏（80 ms 低延迟 Deny-Overrides 闸门，拦截高危命令与误操作快捷键、守护敏感窗口并提供实时审计与规则演练）。
+  - [`browser-cdp-surface`](plugins/browser-cdp-surface/README.md)：浏览器 CDP 协作面（纯标准库 RFC6455 WebSocket + Chrome DevTools Protocol 驱动，后台操作标签页不抢占本机键鼠）。
+  - [`local-inference-presets`](plugins/local-inference-presets/README.md)：本地与边缘推理预设（Ollama、LM Studio、Apple Silicon MLX-LM、llama.cpp Server、硅基流动与 Groq 一键方言预设）。
+  - [`amber-atelier-skin`](plugins/amber-atelier-skin/README.md)：琥珀工坊（暖色纸白 / 深琥珀亮暗语义皮肤）。
+  - [`nordic-slate-skin`](plugins/nordic-slate-skin/README.md)：北欧冷石（冰川岩灰 / 深海黛蓝亮暗语义皮肤）。
 - `community/registry.json`：社区认证插件（`verified`）索引，外部开发者只需提 PR 修改此文件即可上架。
 - `skills/herlive-plugin-dev/`：支持 2 秒超时 + ETag + SHA-256 自动升级的 AI Agent 插件开发 Skill。
-- `web/`：零构建动态前端，浏览器直接拉取 `registry.json` 动态渲染搜索、筛选、权限说明与自定义源切换。
+- `web/`：零构建矿物玻璃画廊前端，浏览器直接拉取 `registry.json` 动态渲染中英文检索、封面预览、20 项权限说明与自定义源切换。
 - `scripts/`：纯标准库确定性构建器 `build_registry.py` 与校验器 `validate_registry.py`。
 
 ---

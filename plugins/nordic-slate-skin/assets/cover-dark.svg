@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 120">
+  <defs>
+    <filter id="shadow" x="-50%" y="-60%" width="200%" height="240%">
+      <feDropShadow dx="0" dy="4" stdDeviation="3.5" flood-color="#060910" flood-opacity=".34" />
+      <feDropShadow dx="0" dy="1" stdDeviation=".75" flood-color="#2c4056" flood-opacity=".18" />
+    </filter>
+    <linearGradient id="glass" x1=".15" x2=".82" y2="1">
+      <stop stop-color="#f0fbffee" />
+      <stop offset="0.33" stop-color="#91aec4cf" />
+      <stop offset="0.67" stop-color="#4f6780e0" />
+      <stop offset="1.00" stop-color="#2c4056ed" />
+    </linearGradient>
+    <linearGradient id="core" x1=".15" x2=".82" y2="1">
+      <stop stop-color="#91aec4" />
+      <stop offset="0.50" stop-color="#4f6780" />
+      <stop offset="1.00" stop-color="#2c4056" />
+    </linearGradient>
+    <linearGradient id="bevel" x1=".27" x2=".6" y2="1">
+      <stop stop-color="#ffffff" />
+      <stop offset="0.33" stop-color="#ffffff75" />
+      <stop offset="0.67" stop-color="#0b101c99" />
+      <stop offset="1.00" stop-color="#ffffff75" />
+    </linearGradient>
+    <linearGradient id="ice" x2=".7" y2="1">
+      <stop stop-color="#f0fbff" />
+      <stop offset="0.33" stop-color="#ccd9e6" />
+      <stop offset="0.67" stop-color="#91aec4" />
+      <stop offset="1.00" stop-color="#4f6780" />
+    </linearGradient>
+  </defs>
+  <g transform="translate(100 61) rotate(-27)" filter="url(#shadow)">
+    <rect x="-26" y="-34" width="52" height="70" rx="7" fill="url(#core)" stroke="#0b101c99" />
+    <rect x="-26" y="-36" width="52" height="70" rx="7" fill="url(#glass)" stroke="url(#bevel)" stroke-width="1.5" />
+    <rect x="-22" y="-32" width="44" height="20" rx="2.5" fill="#91aec4" />
+    <rect x="-22" y="-11" width="44" height="20" rx="2.5" fill="#4f6780" />
+    <rect x="-22" y="10" width="44" height="20" rx="2.5" fill="#2c4056" />
+    <path d="M-24 13 V-29 Q-24 -34 -19 -34 H11" fill="none" stroke="#ffffff8c" stroke-linecap="round" />
+  </g>
+  <g transform="translate(120 56) rotate(-8)" filter="url(#shadow)">
+    <rect x="-26" y="-34" width="52" height="70" rx="7" fill="url(#core)" stroke="#0b101c99" />
+    <rect x="-26" y="-36" width="52" height="70" rx="7" fill="url(#glass)" stroke="url(#bevel)" stroke-width="1.5" />
+    <rect x="-22" y="-32" width="44" height="20" rx="2.5" fill="#ccd9e6" />
+    <rect x="-22" y="-11" width="44" height="20" rx="2.5" fill="#91aec4" />
+    <rect x="-22" y="10" width="44" height="20" rx="2.5" fill="#4f6780" />
+    <path d="M-24 13 V-29 Q-24 -34 -19 -34 H11" fill="none" stroke="#ffffff8c" stroke-linecap="round" />
+  </g>
+  <g transform="translate(143 60) rotate(14)" filter="url(#shadow)">
+    <rect x="-26" y="-34" width="52" height="70" rx="7" fill="url(#core)" stroke="#0b101c99" />
+    <rect x="-26" y="-36" width="52" height="70" rx="7" fill="url(#glass)" stroke="url(#bevel)" stroke-width="1.5" />
+    <rect x="-22" y="-32" width="44" height="43" rx="4" fill="url(#ice)" />
+    <circle cx="8" cy="-22" r="4" fill="#ffffffc9" />
+    <path d="M-22 0 L-10 -16 L-1 -5 L8 -11 L22 4 V9 H-22Z" fill="#f0fbff" />
+    <path d="M-22 0 L-10 -16 L-14 -4 L-7 -7 L0 2 L15 -14 L22 -7 V8 H-22Z" fill="#91aec4" />
+    <path d="M-22 4 L-10 -3 L-2 1 L15 -14 L10 -3 L22 3 V7 Q22 11 18 11 H-18 Q-22 11 -22 7Z" fill="#4f6780" />
+    <path d="M-22 4 L-7 6 L7 2 L22 5 V7 Q22 11 18 11 H-18 Q-22 11 -22 7Z" fill="#2c4056" />
+    <rect x="-22" y="16" width="8" height="13" rx="1.5" fill="#f0fbff" stroke="#ffffff75" stroke-width=".45" />
+    <rect x="-13" y="16" width="8" height="13" rx="1.5" fill="#ccd9e6" stroke="#ffffff75" stroke-width=".45" />
+    <rect x="-4" y="16" width="8" height="13" rx="1.5" fill="#91aec4" stroke="#ffffff75" stroke-width=".45" />
+    <rect x="5" y="16" width="8" height="13" rx="1.5" fill="#4f6780" stroke="#ffffff75" stroke-width=".45" />
+    <rect x="14" y="16" width="8" height="13" rx="1.5" fill="#2c4056" stroke="#ffffff75" stroke-width=".45" />
+    <path d="M-24 13 V-29 Q-24 -34 -19 -34 H11" fill="none" stroke="#ffffff8c" stroke-linecap="round" />
+  </g>
+</svg>

@@ -1,0 +1,193 @@
+schema_version = 1
+id = "herlive.session-notes-desk"
+name = "Session Notes & Actions"
+version = "1.0.0"
+description = "Full-stage workspace for persistent meeting notes, checkable action items, live call transcript capture, and clean Markdown export."
+author = "HerLive Team"
+min_core_protocol = 1
+permissions = [
+  "ui:header_action",
+  "ui:stage",
+  "context:meta",
+  "context:transcript",
+  "context:notes",
+  "tool:register",
+  "session:inject_event",
+  "hook:observe",
+]
+
+[artwork]
+cover = "assets/cover.svg"
+cover_dark = "assets/cover-dark.svg"
+tone = "#397366"
+tint = "#bbd9d0"
+
+[i18n.zh-CN]
+name = "会话纪要与待办"
+description = "整页式会议纪要与可执行待办工作台，支持实时摘录通话转写、勾选跟踪、语音回传与一键导出 Markdown。"
+
+[i18n.zh-CN.settings.default_template]
+label = "默认纪要模板"
+description = "新建笔记时默认套用的结构化模板。"
+options = { meeting_minutes = "会议纪要", research_log = "调研记录", standup_brief = "站会简报", blank = "空白笔记" }
+
+[i18n.zh-CN.settings.auto_capture_notes]
+label = "自动捕获实时转写"
+description = "通话进行时自动将最新转写条目同步到工作台摘录流。"
+
+[i18n.zh-CN.settings.default_owner]
+label = "默认负责人"
+description = "新建待办事项未填写负责人时自动使用的名称。"
+placeholder = "例如：Alex"
+
+[i18n.zh-CN.ui_actions.notes_desk]
+label = "纪要与待办"
+title = "会话纪要与待办"
+
+[settings]
+mount_section = "general"
+
+[[settings.fields]]
+key = "default_template"
+type = "enum"
+label = "Default Template"
+description = "Starter structure applied when creating a new session note."
+default = "meeting_minutes"
+
+[[settings.fields.options]]
+id = "meeting_minutes"
+label = "Meeting Minutes"
+
+[[settings.fields.options]]
+id = "research_log"
+label = "Research Log"
+
+[[settings.fields.options]]
+id = "standup_brief"
+label = "Standup Brief"
+
+[[settings.fields.options]]
+id = "blank"
+label = "Blank"
+
+[[settings.fields]]
+key = "auto_capture_notes"
+type = "boolean"
+label = "Auto-Capture Live Transcript"
+description = "Passively mirror live transcript turns into the workspace feed via onTranscriptUpdate."
+default = true
+
+[[settings.fields]]
+key = "default_owner"
+type = "string"
+label = "Default Owner"
+description = "Fallback owner assigned to newly created action items when omitted."
+default = ""
+placeholder = "e.g. Alex"
+
+[contributes.runtime]
+command = ["python3", "worker.py"]
+timeout_ms = 10000
+
+[[contributes.external_tools]]
+name = "append_session_note"
+description = "Append a takeaway or structured entry to the active or specified note in Session Notes & Actions."
+is_read_only = false
+focus_impact = "unaffected"
+freshness_policy = "always"
+visual_freshness_policy = "always"
+counts_toward_budget = false
+parks_pointer = false
+timeout_ms = 5000
+
+[contributes.external_tools.parameters]
+type = "object"
+required = ["content"]
+additionalProperties = false
+
+[contributes.external_tools.parameters.properties.content]
+type = "string"
+description = "Markdown text or note excerpt to append."
+
+[contributes.external_tools.parameters.properties.heading]
+type = "string"
+description = "Optional section heading under which the content should be appended."
+
+[contributes.external_tools.parameters.properties.note_id]
+type = "string"
+description = "Optional target note ID; defaults to the currently active note."
+
+[[contributes.external_tools]]
+name = "add_action_item"
+description = "Add a checkable follow-up action item linked to the active or specified session note."
+is_read_only = false
+focus_impact = "unaffected"
+freshness_policy = "always"
+visual_freshness_policy = "always"
+counts_toward_budget = false
+parks_pointer = false
+timeout_ms = 5000
+
+[contributes.external_tools.parameters]
+type = "object"
+required = ["title"]
+additionalProperties = false
+
+[contributes.external_tools.parameters.properties.title]
+type = "string"
+description = "Concise description of the follow-up action item."
+
+[contributes.external_tools.parameters.properties.owner]
+type = "string"
+description = "Optional assignee name; falls back to the configured default owner."
+
+[contributes.external_tools.parameters.properties.priority]
+type = "string"
+enum = ["low", "medium", "high"]
+description = "Action item priority level."
+
+[contributes.external_tools.parameters.properties.due]
+type = "string"
+description = "Optional due date or target timeframe (e.g. 2026-01-15 or Friday)."
+
+[contributes.external_tools.parameters.properties.note_id]
+type = "string"
+description = "Optional target note ID; defaults to the currently active note."
+
+[[contributes.external_tools]]
+name = "toggle_action_item"
+description = "Mark an existing action item as completed or open by its item_id."
+is_read_only = false
+focus_impact = "unaffected"
+freshness_policy = "always"
+visual_freshness_policy = "always"
+counts_toward_budget = false
+parks_pointer = false
+timeout_ms = 5000
+
+[contributes.external_tools.parameters]
+type = "object"
+required = ["item_id"]
+additionalProperties = false
+
+[contributes.external_tools.parameters.properties.item_id]
+type = "string"
+description = "Identifier of the action item to update (e.g. act_...)."
+
+[contributes.external_tools.parameters.properties.done]
+type = "boolean"
+description = "Optional explicit completion state; omits to toggle the current state."
+
+[contributes.hooks]
+observe = ["onTranscriptUpdate"]
+
+[[contributes.ui_actions]]
+id = "notes_desk"
+label = "Notes & Actions"
+title = "Session Notes & Actions"
+icon = "notes"
+icon_path = "M6.5 3.5h8L19 8v12.5a1 1 0 0 1-1 1H6.5a1.5 1.5 0 0 1-1.5-1.5V5a1.5 1.5 0 0 1 1.5-1.5ZM14 3.5V8.5H19M8.5 12h7M8.5 15.5h5"
+mode = "stage"
+renderer = "iframe"
+entry = "ui/index.html"
+default_badge = ""

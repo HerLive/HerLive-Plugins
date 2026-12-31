@@ -1,0 +1,1819 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Agent Workbench</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --scene: #edf0f2;
+        --stage-base: #fff;
+        --ink: #222b35;
+        --secondary: #606d7a;
+        --call-fill: #273443;
+        --call-ink: white;
+        --hangup-ink: #975255;
+        --hangup-fill: #eedddc;
+        --surface: #ffffff47;
+        --surface-inset: #ffffffb8;
+        --settings-surface: white;
+        --line: #3e4c5e20;
+        --faint: #7d8996;
+        --control-hover: #222b350d;
+        --control-pressed: #222b3517;
+        --radius-panel: 12px;
+        --radius-control: 8px;
+        --font-ui: system-ui, sans-serif;
+        --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+        --ok: #337962;
+        --warn: #97601a;
+        --blue: #4b6a8a;
+        --wash: color-mix(in srgb, var(--scene) 58%, var(--stage-base));
+        --edge: color-mix(in srgb, var(--ink) 16%, transparent);
+        --margin: clamp(18px, 3.8vw, 64px);
+      }
+      :root[data-theme="dark"] {
+        color-scheme: dark;
+        --scene: #10131b;
+        --stage-base: #151820;
+        --ink: #e6ebf0;
+        --secondary: #a0abb8;
+        --call-fill: #d8e1ea;
+        --call-ink: #1a2533;
+        --hangup-ink: #e0afb1;
+        --hangup-fill: #4a3035;
+        --surface: #c9daed0f;
+        --surface-inset: #ffffff0f;
+        --settings-surface: #1c1d21;
+        --line: #bfd6f41f;
+        --faint: #83909e;
+        --control-hover: #e6ebf00f;
+        --control-pressed: #e6ebf01a;
+        --ok: #8ad5bb;
+        --warn: #edc580;
+        --blue: #aac7e4;
+      }
+      :root[data-contrast="true"] {
+        --edge: var(--secondary);
+        --line: var(--secondary) !important;
+        --faint: var(--secondary) !important;
+      }
+      * {
+        box-sizing: border-box;
+        min-width: 0;
+        scrollbar-width: thin;
+        scrollbar-color: var(--edge) transparent;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      body {
+        margin: 0;
+        height: 100vh;
+        display: flex;
+        background: var(--stage-base);
+        color: var(--ink);
+        font: 13px/1.5 var(--font-ui);
+        font-variant-numeric: tabular-nums;
+        -webkit-font-smoothing: antialiased;
+        overflow: hidden;
+      }
+      button,
+      select,
+      input,
+      textarea {
+        color: inherit;
+        font: inherit;
+        border: 0;
+        background: none;
+        padding: 0;
+      }
+      button,
+      summary,
+      select {
+        cursor: pointer;
+      }
+      button,
+      .row,
+      summary {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+      button {
+        justify-content: center;
+        font-weight: 500;
+        min-height: 30px;
+        border-radius: var(--radius-control);
+        padding: 4px 9px;
+      }
+      button:enabled:hover,
+      summary:hover {
+        background-color: var(--control-hover);
+      }
+      button:enabled:active {
+        background-color: var(--control-pressed);
+      }
+      button:disabled,
+      select:disabled {
+        opacity: 0.48;
+        cursor: default;
+      }
+      :focus-visible {
+        outline: 2px solid var(--blue);
+        outline-offset: -2px;
+      }
+      svg {
+        width: 16px;
+        height: 16px;
+        flex: none;
+      }
+      .icon {
+        padding: 0;
+        width: 30px;
+        flex: none;
+        color: var(--secondary);
+      }
+      .clip {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        text-align: left;
+        flex: 1;
+      }
+      .muted,
+      small,
+      time {
+        color: var(--secondary);
+      }
+      small,
+      time,
+      .caption {
+        font-size: 11px;
+      }
+      .caption {
+        font-weight: 600;
+        letter-spacing: 0.055em;
+        text-transform: uppercase;
+        color: var(--secondary);
+      }
+      .tag {
+        font: 10px/1.5 var(--mono);
+        padding: 0 4px;
+        border-radius: 4px;
+        color: var(--secondary);
+        background: var(--control-hover);
+        border: 1px solid var(--line);
+      }
+      .dot {
+        width: 7px;
+        height: 7px;
+        flex: none;
+        border-radius: 50%;
+        background: var(--faint);
+      }
+      .online {
+        background: var(--ok);
+        box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 10%, transparent);
+      }
+      .good {
+        color: var(--ok);
+      }
+      .alert {
+        color: var(--warn);
+      }
+      .danger {
+        color: var(--hangup-ink);
+      }
+      button.danger:hover {
+        background: var(--hangup-fill);
+      }
+      button.primary {
+        color: var(--call-ink);
+        background: var(--call-fill);
+      }
+      button.primary:enabled:hover {
+        background: var(--call-fill);
+        filter: brightness(1.18);
+      }
+      #rail {
+        width: clamp(215px, 23vw, 278px);
+        display: flex;
+        flex-direction: column;
+        flex: none;
+        background: var(--wash);
+        border-right: 1px solid var(--line);
+      }
+      #controls {
+        padding: 18px 14px 16px;
+        display: grid;
+        gap: 10px;
+        border-bottom: 1px solid var(--line);
+      }
+      #choose {
+        flex: 1;
+        background: var(--surface-inset);
+        border: 1px solid var(--edge);
+        padding: 7px 10px 7px 12px;
+        box-shadow: 0 1px 2px #16253908;
+        border-radius: 99px;
+      }
+      #choose:hover,
+      .path:hover {
+        border-color: var(--faint);
+      }
+      #picker {
+        position: fixed;
+        inset: auto;
+        margin: 0;
+        width: min(296px, calc(100vw - 18px));
+        padding: 5px;
+        background: var(--settings-surface);
+        color: var(--ink);
+        border-radius: var(--radius-panel);
+        border: 1px solid var(--edge);
+        box-shadow:
+          0 10px 30px #101d3224,
+          0 2px 5px #101d3212;
+        overflow: auto;
+      }
+      #picker button {
+        width: 100%;
+        padding: 8px 10px;
+        gap: 10px;
+      }
+      #picker button[aria-pressed="true"] {
+        background: var(--control-pressed);
+      }
+      #picker small {
+        display: block;
+        text-overflow: ellipsis;
+        overflow: hidden;
+        font: 11px/1.7 var(--mono);
+      }
+      .path {
+        border: 1px solid transparent;
+        padding: 4px 6px;
+        gap: 7px;
+        color: var(--secondary);
+        border-radius: var(--radius-control);
+      }
+      .path:focus-within {
+        background: var(--surface-inset);
+        border-color: var(--blue);
+      }
+      #cwd {
+        font: 12px/1.65 var(--mono);
+        flex: 1;
+        outline: none;
+        text-overflow: ellipsis;
+      }
+      #cwd:focus {
+        color: var(--ink);
+        text-overflow: clip;
+      }
+      #edit {
+        width: 13px;
+      }
+      #threadBar {
+        padding: 12px 12px 7px 18px;
+        gap: 2px;
+      }
+      #threadCaption {
+        flex: 1;
+      }
+      #threads {
+        padding: 0 9px 10px;
+        overflow: auto;
+      }
+      .thread {
+        border-radius: var(--radius-control);
+        gap: 0;
+        margin: 2px 0;
+      }
+      .thread:hover {
+        background: var(--control-hover);
+      }
+      .thread.active {
+        background: var(--surface-inset);
+        box-shadow:
+          inset 0 0 0 1px var(--line),
+          0 1px 3px #18294409;
+      }
+      .thread > button:first-child {
+        justify-content: start;
+        flex: 1;
+        padding: 9px 10px;
+        gap: 10px;
+      }
+      .thread small {
+        display: block;
+        font-weight: 400;
+        margin-top: 2px;
+      }
+      .thread .icon {
+        margin-right: 3px;
+        visibility: hidden;
+      }
+      .thread:is(:hover, :focus-within, .active) .icon {
+        visibility: visible;
+      }
+      #threads p {
+        padding: 0 10px;
+        font-size: 12px;
+        color: var(--secondary);
+      }
+      #switcher,
+      #trash {
+        display: none;
+      }
+      main {
+        flex: 1;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        position: relative;
+      }
+      #stream {
+        flex: 1;
+        overflow: auto;
+        overscroll-behavior: contain;
+        overflow-anchor: none;
+        display: flex;
+        flex-direction: column;
+        padding: 0 var(--margin);
+      }
+      #feed,
+      #dock {
+        width: 100%;
+        max-width: 768px;
+        margin: 0 auto;
+        flex: none;
+      }
+      #feed {
+        padding: 26px 0 18px;
+        overflow-wrap: anywhere;
+        font-size: 14px;
+        line-height: 1.62;
+      }
+      #feed:empty {
+        display: none;
+      }
+      article + article {
+        margin-top: 24px;
+      }
+      .user {
+        max-width: 88%;
+        width: fit-content;
+        margin-left: auto;
+        background: var(--wash);
+        border-radius: var(--radius-panel);
+        padding: 10px 15px;
+        white-space: pre-wrap;
+      }
+      .system {
+        color: var(--secondary);
+        font-size: 12px;
+        border-left: 2px solid var(--line);
+        padding-left: 12px;
+        white-space: pre-wrap;
+      }
+      .author {
+        font-size: 13px;
+        font-weight: 600;
+        margin-bottom: 10px;
+      }
+      .author time {
+        font-weight: 400;
+      }
+      .mark {
+        display: grid;
+        place-items: center;
+        background: var(--call-fill);
+        color: var(--call-ink);
+        width: 23px;
+        height: 23px;
+        border-radius: 7px;
+      }
+      h1,
+      h2,
+      h3,
+      h4,
+      p,
+      ul,
+      pre {
+        margin: 0;
+      }
+      h1 {
+        font-size: clamp(20px, 2.4vw, 28px);
+        font-weight: 600;
+        letter-spacing: -0.035em;
+        line-height: 1.25;
+      }
+      h2 {
+        font-size: 1.2em;
+      }
+      h3,
+      h4 {
+        font-size: 1.06em;
+      }
+      .prose {
+        margin-top: 10px;
+      }
+      .prose > * + * {
+        margin-top: 0.7em;
+      }
+      .prose p,
+      .reason p {
+        white-space: pre-wrap;
+      }
+      ul {
+        padding-left: 1.45em;
+      }
+      li + li {
+        margin-top: 3px;
+      }
+      code,
+      pre {
+        font: 12px/1.65 var(--mono);
+      }
+      code {
+        background: var(--control-hover);
+        padding: 2px 4px;
+        border-radius: 4px;
+      }
+      pre {
+        overflow: auto;
+        padding: 11px 13px;
+        max-height: min(45vh, 400px);
+        tab-size: 2;
+      }
+      .code,
+      .tool {
+        border: 1px solid var(--line);
+        border-radius: var(--radius-control);
+        overflow: hidden;
+        background: var(--surface);
+      }
+      .code {
+        background: var(--wash);
+      }
+      .code .row {
+        padding: 2px 4px 2px 12px;
+        color: var(--secondary);
+        border-bottom: 1px solid var(--line);
+        font: 11px var(--mono);
+      }
+      details {
+        font-size: 13px;
+      }
+      summary {
+        list-style: none;
+        min-height: 32px;
+        border-radius: var(--radius-control);
+        user-select: none;
+      }
+      summary::-webkit-details-marker {
+        display: none;
+      }
+      summary .fold {
+        width: 14px;
+        color: var(--secondary);
+      }
+      details[open] > summary .fold {
+        transform: rotate(90deg);
+      }
+      .reason {
+        color: var(--secondary);
+      }
+      .reason p {
+        padding: 2px 12px;
+        margin: 4px 0 12px 7px;
+        border-left: 2px solid var(--line);
+      }
+      .tool {
+        margin: 6px 0;
+      }
+      .tool summary {
+        padding: 8px 10px;
+        gap: 9px;
+      }
+      .tool summary > svg:first-child {
+        color: var(--secondary);
+      }
+      .tool b {
+        display: block;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        font-weight: 500;
+      }
+      .tool small {
+        display: block;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        font: 11.5px/1.6 var(--mono);
+      }
+      .tool pre {
+        border-top: 1px solid var(--line);
+        background: var(--wash);
+      }
+      .tool .args {
+        white-space: pre-wrap;
+      }
+      .diff span {
+        display: block;
+        width: max-content;
+        min-width: 100%;
+        padding: 0 10px;
+      }
+      pre.diff {
+        padding: 8px 0;
+      }
+      .add {
+        background: color-mix(in srgb, var(--ok) 11%, transparent);
+        color: var(--ok);
+      }
+      .remove {
+        background: var(--hangup-fill);
+        color: var(--hangup-ink);
+      }
+      .spin {
+        animation: spin 1.4s linear infinite;
+        color: var(--blue);
+      }
+      .pulse {
+        background: var(--blue);
+        animation: pulse 1.3s ease-in-out infinite;
+      }
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      @keyframes pulse {
+        50% {
+          opacity: 0.3;
+        }
+      }
+      [data-reduced="true"] * {
+        animation: none !important;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        * {
+          animation: none !important;
+        }
+      }
+      #intro {
+        margin: auto;
+        width: 100%;
+        padding: 26px 0;
+        text-align: center;
+        flex: none;
+      }
+      #intro > svg {
+        width: 158px;
+        height: 82px;
+        margin-bottom: 13px;
+        color: var(--blue);
+      }
+      #hint {
+        color: var(--secondary);
+        max-width: 380px;
+        margin: 9px auto 22px;
+        text-wrap: balance;
+      }
+      #quick {
+        justify-content: center;
+        flex-wrap: wrap;
+      }
+      #quick button {
+        border: 1px solid var(--edge);
+        font-size: 12px;
+        border-radius: 99px;
+        padding: 7px 12px;
+        background: var(--surface);
+      }
+      #quick svg {
+        color: var(--blue);
+      }
+      #permissions,
+      #failure {
+        max-width: 768px;
+        width: 100%;
+        margin: 0 auto;
+        flex: none;
+      }
+      #failure {
+        color: var(--hangup-ink);
+        overflow-wrap: anywhere;
+        white-space: pre-wrap;
+      }
+      .permission {
+        border: 1px solid color-mix(in srgb, var(--warn) 38%, var(--line));
+        background: color-mix(in srgb, var(--warn) 5%, var(--stage-base));
+        border-radius: var(--radius-panel);
+        margin: 0 0 16px;
+        padding: 13px;
+        overflow-wrap: anywhere;
+      }
+      .permission h3 {
+        margin: 7px 0;
+        font-size: 14px;
+      }
+      .permission pre {
+        padding: 8px 10px;
+        white-space: pre-wrap;
+        background: var(--control-hover);
+        border-radius: var(--radius-control);
+      }
+      .actions {
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: 12px;
+      }
+      .actions button {
+        border: 1px solid var(--line);
+        font-size: 12px;
+      }
+      #plan {
+        margin: 0 var(--margin);
+        border-bottom: 1px solid var(--line);
+        max-height: 30vh;
+        overflow: auto;
+        flex: none;
+      }
+      #plan summary {
+        font-weight: 600;
+        padding: 9px 2px;
+      }
+      #plan summary small {
+        margin-left: auto;
+      }
+      #steps {
+        padding: 2px 0 13px;
+      }
+      .step {
+        align-items: flex-start;
+        overflow-wrap: anywhere;
+        padding: 5px 0;
+        font-size: 12px;
+      }
+      .step svg {
+        margin-top: 1px;
+      }
+      .step.in_progress {
+        font-weight: 600;
+      }
+      body.wide:has(#plan:not([hidden])) #plan {
+        order: 2;
+        width: clamp(212px, 19vw, 290px);
+        padding: 14px 18px;
+        margin: 0;
+        border: 0;
+        border-left: 1px solid var(--line);
+        max-height: 100%;
+        background: var(--wash);
+      }
+      body.wide #steps {
+        padding: 6px 0;
+        border-top: 1px solid var(--line);
+      }
+      body.wide .step {
+        padding: 8px 0;
+        font-size: 13px;
+      }
+      footer {
+        padding: 8px var(--margin) 18px;
+        flex: none;
+      }
+      #composer {
+        border: 1px solid var(--edge);
+        background: var(--settings-surface);
+        border-radius: calc(var(--radius-panel) + 4px);
+        box-shadow:
+          0 3px 15px #1422390a,
+          0 1px 2px #1422390d;
+        padding: 12px;
+      }
+      #composer:focus-within {
+        border-color: color-mix(in srgb, var(--blue) 65%, var(--edge));
+      }
+      textarea {
+        display: block;
+        width: 100%;
+        resize: none;
+        outline: none !important;
+        line-height: 22px;
+        font-size: 14px;
+        min-height: 36px;
+        max-height: 22vh;
+        padding: 0 2px;
+      }
+      textarea::placeholder {
+        color: var(--secondary);
+      }
+      #tools {
+        margin-top: 6px;
+        gap: 5px;
+      }
+      #status .jump {
+        padding: 0;
+        font-size: inherit;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+      }
+      #status {
+        flex: 1;
+        font-size: 12px;
+        gap: 7px;
+        margin-left: 3px;
+        color: var(--secondary);
+      }
+      #report {
+        font-size: 12px;
+        color: var(--secondary);
+      }
+      #submit {
+        height: 32px;
+        min-width: 32px;
+        padding: 0 7px;
+        border-radius: 99px;
+      }
+      #submit.stop {
+        background: var(--hangup-fill);
+        color: var(--hangup-ink);
+        padding: 0 11px;
+      }
+      #notice {
+        font-size: 12px;
+        margin: 0 0 8px;
+        overflow-wrap: anywhere;
+      }
+      #notice span {
+        flex: 1;
+        max-height: 14vh;
+        overflow: auto;
+      }
+      dialog {
+        padding: 20px;
+        border-radius: var(--radius-panel);
+        background: var(--settings-surface);
+        color: var(--ink);
+        border: 1px solid var(--edge);
+        width: min(90%, 340px);
+      }
+      dialog::backdrop {
+        background: #0e162535;
+      }
+      dialog p {
+        margin: 10px 0 18px;
+        overflow-wrap: anywhere;
+      }
+      dialog .row {
+        justify-content: flex-end;
+      }
+      #confirm {
+        background: var(--hangup-fill);
+      }
+      body.compact {
+        flex-direction: column;
+        --margin: 12px;
+      }
+      .compact #rail {
+        width: 100%;
+        border: 0;
+        border-bottom: 1px solid var(--line);
+      }
+      .compact #threadBar {
+        order: -1;
+        padding: 8px 10px 0;
+      }
+      .compact #switcher {
+        display: block;
+        flex: 1;
+        font-weight: 600;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .compact #trash {
+        display: flex;
+      }
+      .compact #controls {
+        border: 0;
+        padding: 5px 10px 6px;
+        gap: 2px;
+      }
+      .compact #choose {
+        padding: 4px 10px;
+      }
+      .compact :is(#threads, #threadCaption, #label, #report span) {
+        display: none;
+      }
+      .compact #feed {
+        font-size: 13px;
+        padding: 15px 0;
+      }
+      .compact #intro {
+        padding: 15px 0;
+      }
+      .compact #intro > svg {
+        height: 60px;
+        width: 120px;
+        margin-bottom: 7px;
+      }
+      .compact #hint {
+        font-size: 12px;
+        margin: 7px auto 14px;
+      }
+      .compact #quick {
+        gap: 5px;
+      }
+      .compact #quick button {
+        padding: 4px 9px;
+      }
+      .compact #composer {
+        padding: 9px;
+      }
+      .compact footer {
+        padding-bottom: 10px;
+      }
+      .compact #report {
+        padding: 5px;
+      }
+      .compact .user {
+        max-width: 96%;
+      }
+      .compact .tool summary {
+        gap: 6px;
+        padding: 7px;
+      }
+      .compact #plan {
+        max-height: 20vh;
+      }
+      @media (max-height: 460px) {
+        .compact #intro > svg {
+          display: none;
+        }
+        textarea {
+          min-height: 22px;
+          max-height: 12vh;
+        }
+        #rail {
+          overflow: auto;
+        }
+        .compact #rail {
+          max-height: 32vh;
+        }
+        footer {
+          padding-block: 4px !important;
+        }
+      }
+    </style>
+  </head>
+  <body class="compact">
+    <nav id="rail">
+      <div id="controls">
+        <span class="caption" id="label"></span>
+        <div class="row">
+          <button id="choose" popovertarget="picker"></button>
+          <button class="icon" id="scan"></button>
+        </div>
+        <label class="path row"
+          ><span id="folder" class="row"></span
+          ><input id="cwd" spellcheck="false" autocomplete="off" /><span id="edit" class="row"></span
+        ></label>
+        <div id="picker" popover></div>
+      </div>
+      <div class="row" id="threadBar">
+        <span class="caption" id="threadCaption"></span>
+        <select id="switcher"></select>
+        <button class="icon" id="refresh"></button>
+        <button class="icon danger" id="trash"></button>
+        <button class="icon" id="create"></button>
+      </div>
+      <div id="threads"></div>
+    </nav>
+    <aside id="plan" hidden>
+      <details id="checklist" open>
+        <summary id="planLabel"></summary>
+        <div id="steps"></div>
+      </details>
+    </aside>
+    <main>
+      <div id="stream" tabindex="0">
+        <section id="intro">
+          <svg viewBox="0 0 158 82" fill="none" aria-hidden="true">
+            <defs>
+              <pattern id="grid" width="9" height="9" patternUnits="userSpaceOnUse">
+                <circle cx="4" cy="4" r="1" fill="currentColor" opacity=".26" />
+              </pattern>
+              <linearGradient id="fade">
+                <stop stop-color="white" stop-opacity="0" />
+                <stop offset=".36" stop-color="white" />
+                <stop offset=".64" stop-color="white" />
+                <stop offset="1" stop-color="white" stop-opacity="0" />
+              </linearGradient>
+              <mask id="edge"><path fill="url(#fade)" d="M0 0h158v82H0z" /></mask>
+            </defs>
+            <path d="M0 0h158v82H0z" fill="url(#grid)" mask="url(#edge)" />
+            <g stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <rect
+                x="48"
+                y="15"
+                width="50"
+                height="41"
+                rx="7"
+                transform="rotate(-9 73 35)"
+                fill="var(--wash)"
+                opacity=".7"
+              />
+              <path d="M88 45H103V30Q103 26 107 26H113M103 45V57Q103 61 107 61H113" />
+              <g fill="var(--stage-base)">
+                <rect x="38" y="24" width="55" height="42" rx="8" />
+                <circle cx="103" cy="45" r="3" />
+                <rect x="112" y="19" width="14" height="14" rx="4" />
+                <rect x="112" y="54" width="14" height="14" rx="4" />
+              </g>
+              <path d="M117 26h4m-2 -2v4M116 61l2 2 4-4" />
+              <rect
+                x="42"
+                y="28"
+                width="47"
+                height="34"
+                rx="5"
+                fill="currentColor"
+                opacity=".11"
+                stroke="none"
+              />
+              <path d="M52 38l7 6-7 6m13 0h10" stroke-width="3" />
+            </g>
+          </svg>
+          <h1 id="welcome"></h1>
+          <p id="hint"></p>
+          <div id="quick" class="row"></div>
+        </section>
+        <section id="feed"></section>
+        <div id="failure" role="alert"></div>
+        <section id="permissions"></section>
+      </div>
+      <footer>
+        <div id="dock">
+          <div id="notice" class="row" role="status" hidden>
+            <span></span><button class="icon" id="dismiss"></button>
+          </div>
+          <div id="composer">
+            <textarea rows="1" id="prompt"></textarea>
+            <div class="row" id="tools">
+              <div class="row" id="status" role="status"></div>
+              <button id="report"></button>
+              <button id="submit" class="primary"></button>
+            </div>
+          </div>
+        </div>
+      </footer>
+    </main>
+    <dialog id="remove">
+      <h2 id="question"></h2>
+      <p id="target"></p>
+      <div class="row"><button id="keep"></button><button id="confirm" class="danger"></button></div>
+    </dialog>
+    <script>
+      "use strict";
+
+      const $ = (id) => document.getElementById(id);
+      const root = document.documentElement;
+      const paths = {
+        plus: "M5 12h14M12 5v14",
+        down: "M6 9l6 6 6-6",
+        fold: "M9 6l6 6-6 6",
+        refresh: "M20 5v6h-6M4 19v-6h6M20 11a8 8 0 0 0-15-3M4 13a8 8 0 0 0 15 3",
+        trash: "M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7",
+        folder: "M3 5h7l2 3h9v11H3z",
+        edit: "M4 16L17 3l4 4L8 20l-5 1zM14 6l4 4",
+        execute: "M5 6l6 6-6 6M13 18h6",
+        search: "M16 16l5 5M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0",
+        read: "M6 3h8l5 5v13H6zM14 3v6h5M9 13h7M9 17h5",
+        other: "M12 2l9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10",
+        voice: "M3 10v4M7 6v12M12 3v18M17 7v10M21 10v4",
+        send: "M12 20V4M5 11l7-7 7 7",
+        stop: "M6 6h12v12H6z",
+        check: "M5 12l4 4L19 6",
+        close: "M6 6l12 12M18 6L6 18",
+        ring: "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0",
+        spin: "M21 12a9 9 0 1 1-9-9",
+        alert: "M12 8v5m0 3v.2M12 2L1.5 21h21z",
+        copy: "M9 9h11v12H9zM15 6V3H4v12h2",
+        guard: "M12 2l8 3v6q0 7-8 11-8-4-8-11V5zM9 12l2 2 4-5",
+        list: "M10 6h11M10 12h11M10 18h11M3 5l2 2 3-4M4 12h1M4 18h1",
+        diff: "M6 3v12M3 6a3 3 0 1 0 6 0 3 3 0 1 0-6 0M3 18a3 3 0 1 0 6 0 3 3 0 1 0-6 0M9 16q8 0 8-7M14 6a3 3 0 1 0 6 0 3 3 0 1 0-6 0",
+        thread: "M4 4h16v13H9l-5 4z",
+      };
+      function icon(name, cls = "") {
+        const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        const path = document.createElementNS(svg.namespaceURI, "path");
+        svg.setAttribute("viewBox", "0 0 24 24");
+        svg.setAttribute("aria-hidden", "true");
+        svg.setAttribute("class", cls);
+        path.setAttribute("fill", name === "stop" ? "currentColor" : "none");
+        path.setAttribute("stroke", "currentColor");
+        path.setAttribute("stroke-linecap", "round");
+        path.setAttribute("stroke-linejoin", "round");
+        path.setAttribute("stroke-width", "1.8");
+        path.setAttribute("d", Object.hasOwn(paths, name) ? paths[name] : paths.other);
+        svg.append(path);
+        return svg;
+      }
+      // Text from the workspace, ACP servers and model is never parsed as HTML.
+      function el(tag, cls = "", ...children) {
+        const node = document.createElement(tag);
+        node.className = cls;
+        node.append(...children);
+        return node;
+      }
+      function label(node, text) {
+        node.title = text;
+        node.setAttribute("aria-label", text);
+      }
+      function button(name, text, action) {
+        const b = el("button", "icon", icon(name));
+        label(b, text);
+        b.onclick = action;
+        return b;
+      }
+      let zh = false;
+      const t = (en, cn) => (zh ? cn : en);
+      function statusName(status) {
+        const names = {
+          idle: t("Ready", "就绪"),
+          running: t("Running", "运行中"),
+          waiting_approval: t("Approval needed", "等待批准"),
+          done: t("Done", "已完成"),
+          cancelled: t("Stopped", "已停止"),
+          error: t("Error", "出错"),
+          completed: t("Completed", "已完成"),
+          failed: t("Failed", "失败"),
+          pending: t("Pending", "待处理"),
+          in_progress: t("In progress", "进行中"),
+        };
+        return Object.hasOwn(names, status) ? names[status] : status;
+      }
+      function indicator(status) {
+        let symbol;
+        switch (status) {
+          case "running":
+          case "in_progress":
+            symbol = icon("spin", "spin");
+            break;
+          case "done":
+          case "completed":
+            symbol = icon("check", "good");
+            break;
+          case "failed":
+          case "error":
+            symbol = icon("alert", "danger");
+            break;
+          case "waiting_approval":
+            symbol = icon("guard", "alert");
+            break;
+          case "cancelled":
+            symbol = icon("stop", "muted");
+            break;
+          default:
+            symbol = icon("ring", "muted");
+        }
+        const wrap = el("span", "row", symbol);
+        label(wrap, statusName(status));
+        return wrap;
+      }
+
+      const channel = "HerLivePluginBridge";
+      const pending = new Map(),
+        drafts = new Map();
+      let seq = 0,
+        mode = "",
+        latest = -1,
+        loaded = false,
+        chromeKey = "",
+        sending = false;
+      let data = { threads: [], harnesses: [], default_cwd: "", active_thread_id: null };
+      let workspace = "",
+        active = null,
+        choice = "",
+        lastError = "",
+        deleting = null;
+      const locked = () => active && ["running", "waiting_approval"].includes(active.status);
+      const current = () => data.harnesses.find((h) => h.id === (active?.harness || choice));
+      const protocol = (h) => (h.protocol === "acp" ? "ACP" : "CLI");
+      const pathValue = () => active?.cwd || workspace || data.default_cwd || "";
+      const settings = () => ({
+        harness: current()?.id || active?.harness || "",
+        cwd: $("cwd").value.trim() || pathValue(),
+      });
+      function post(type, fields = {}) {
+        window.parent.postMessage({ bridge: channel, type, ...fields }, "*");
+      }
+      function notice(message, error = false) {
+        $("notice").hidden = !message;
+        $("notice").classList.toggle("danger", error);
+        $("notice").firstElementChild.textContent = message;
+      }
+      async function invoke(event, payload = {}) {
+        const id = "workbench-" + ++seq;
+        const reply = await new Promise((resolve) => {
+          const timer = setTimeout(
+            () =>
+              resolve({
+                ok: false,
+                error: t("No response. Refresh to check the thread.", "响应超时，请刷新会话。"),
+              }),
+            30000,
+          );
+          pending.set(id, { resolve, timer, event });
+          post("plugin.invoke", { id, event, payload });
+        });
+        clearTimeout(pending.get(id).timer);
+        pending.delete(id);
+        if (!reply.ok) {
+          lastError = reply.error || t("Request failed", "请求失败");
+          notice(lastError, true);
+          render();
+          return false;
+        }
+        if (lastError) {
+          lastError = "";
+          notice("");
+        }
+        // The host can also push this panel before or after the correlated reply.
+        if (reply.result?.data) accept(reply.result);
+        return true;
+      }
+      function accept(panel) {
+        if (
+          !Array.isArray(panel?.data?.threads) ||
+          !Array.isArray(panel.data.harnesses) ||
+          panel.updated_at_ms < latest
+        )
+          return;
+        if (panel.updated_at_ms != null) {
+          if (panel.updated_at_ms === latest && JSON.stringify(panel.data) === JSON.stringify(data)) return;
+          latest = panel.updated_at_ms;
+        }
+        loaded = true;
+        const previous = active?.id;
+        data = panel.data;
+        active = data.threads.find((item) => item.id === data.active_thread_id) || null;
+        if (!choice || !data.harnesses.some((h) => h.id === choice))
+          choice = (data.harnesses.find((h) => h.available) || data.harnesses[0])?.id || "";
+        const switched = previous !== active?.id;
+        if (switched) {
+          $("prompt").value = drafts.get(active?.id) || "";
+          grow();
+          $("checklist").open = !document.body.classList.contains("compact");
+          notice("");
+        }
+        for (const key of drafts.keys())
+          if (key && !data.threads.some((th) => th.id === key)) drafts.delete(key);
+        if (switched || document.activeElement !== $("cwd")) $("cwd").value = pathValue();
+        render(switched);
+      }
+      const tokens =
+        "scene stage-base ink secondary call-fill call-ink hangup-ink hangup-fill control-hover control-pressed surface surface-inset settings-surface line faint radius-panel radius-control font-ui".split(
+          " ",
+        );
+      function theme(snapshot) {
+        zh = snapshot.locale?.startsWith("zh");
+        root.lang = zh ? "zh-CN" : "en";
+        root.dataset.theme = snapshot.theme;
+        root.dataset.reduced = !!snapshot.reducedMotion;
+        root.dataset.contrast = !!snapshot.highContrast;
+        for (const name of tokens)
+          root.style.setProperty("--" + name, snapshot.tokens?.["--" + name] || "");
+        document.title = t("Agent Workbench", "编程工作台");
+      }
+      function threadTitle(th) {
+        if (!th) return document.title;
+        return !th.title || th.title === "New Thread" ? t("New thread", "新会话") : th.title;
+      }
+      function chrome() {
+        if (mode !== "stage") return;
+        const state = {
+          title: threadTitle(active).slice(0, 80),
+          subtitle: [current()?.label, pathValue().split(/[\\/]/).filter(Boolean).pop()]
+            .filter(Boolean)
+            .join(" · ")
+            .slice(0, 96),
+          badge: active ? statusName(active.status) : "",
+          actions: [
+            { id: "new_thread", label: t("New thread", "新建会话") },
+            { id: "report_call", label: t("Report to call", "汇报到通话"), disabled: !active },
+          ],
+        };
+        const key = JSON.stringify(state);
+        if (key !== chromeKey) {
+          chromeKey = key;
+          post("chrome.update", state);
+        }
+      }
+      window.addEventListener("message", async ({ source, data: msg }) => {
+        if (source !== window.parent || msg?.bridge !== channel) return;
+        switch (msg.type) {
+          case "ready":
+            mode = msg.mode;
+            theme(msg.theme);
+            layout();
+            render();
+            await invoke("open");
+            break;
+          case "theme":
+            theme(msg.theme);
+            render();
+            grow();
+            break;
+          case "panel":
+            accept(msg.panel);
+            break;
+          case "chrome.action":
+            if (msg.action_id === "new_thread") await createThread();
+            if (msg.action_id === "report_call") await report();
+            break;
+          case "response":
+            pending.get(msg.id)?.resolve(msg);
+        }
+      });
+
+      function layout() {
+        const compact = mode === "sidebar" || innerWidth < 700;
+        const wide = !compact && innerWidth >= 1110;
+        document.body.classList.toggle("compact", compact);
+        document.body.classList.toggle("wide", wide);
+        // Reparent the same disclosure so resizing preserves its state.
+        const parent = wide ? document.body : document.querySelector("main");
+        if ($("plan").parentNode !== parent) parent.insertBefore($("plan"), wide ? null : $("stream"));
+        if ($("picker").matches(":popover-open")) positionPicker();
+        grow();
+      }
+      function positionPicker() {
+        const r = $("choose").getBoundingClientRect();
+        const picker = $("picker");
+        picker.style.left = Math.min(r.left, innerWidth - picker.offsetWidth - 9) + "px";
+        picker.style.top = r.bottom + 5 + "px";
+        picker.style.maxHeight = Math.max(80, innerHeight - r.bottom - 14) + "px";
+      }
+      $("picker").ontoggle = (e) => {
+        if (e.newState === "open") positionPicker();
+      };
+      window.addEventListener("resize", layout);
+
+      async function createThread() {
+        if (!loaded || sending || [...pending.values()].some((req) => req.event === "create_thread"))
+          return;
+        const before = active?.id;
+        const ok = await invoke("create_thread", settings());
+        if (!ok) return;
+        if (active?.id === before) await invoke("refresh");
+        if (!active || active.id === before) return;
+        if (!before && drafts.has(undefined)) {
+          $("prompt").value = drafts.get(undefined);
+          drafts.delete(undefined);
+          remember();
+        }
+        $("prompt").focus();
+        return active.id;
+      }
+      async function report() {
+        if (!active) return;
+        if (await invoke("report_to_call", { thread_id: active.id }))
+          notice(t("Report sent to the call.", "已向通话发送汇报。"));
+      }
+      function askDelete(thread) {
+        deleting = thread.id;
+        $("target").textContent = threadTitle(thread);
+        $("remove").showModal();
+      }
+      $("keep").onclick = () => $("remove").close();
+      $("confirm").onclick = async () => {
+        $("remove").close();
+        await invoke("delete_thread", { thread_id: deleting });
+      };
+      $("dismiss").onclick = () => notice("");
+      $("create").onclick = createThread;
+      $("report").onclick = report;
+      $("trash").onclick = () => askDelete(active);
+      $("switcher").onchange = async (e) => {
+        await invoke("select_thread", { thread_id: e.target.value });
+      };
+      $("refresh").onclick = async () => {
+        await invoke("refresh");
+      };
+      $("scan").onclick = async () => {
+        $("scan").disabled = true;
+        $("scan").firstChild.classList.add("spin");
+        await invoke("refresh_harnesses");
+        $("scan").disabled = false;
+        $("scan").firstChild.classList.remove("spin");
+      };
+      $("cwd").onkeydown = (e) => {
+        if (e.isComposing) return;
+        if (e.key === "Escape") $("cwd").value = pathValue();
+        if (e.key === "Escape" || e.key === "Enter") $("cwd").blur();
+      };
+      $("cwd").onchange = async () => {
+        const config = settings();
+        $("cwd").value = config.cwd;
+        if (!active) workspace = config.cwd;
+        if (active && config.cwd !== active.cwd)
+          await invoke("update_thread", { thread_id: active.id, ...config });
+      };
+      function harnessDot(h) {
+        const dot = el("span", h?.available ? "dot online" : "dot");
+        label(dot, h?.available ? t("Available", "可用") : t("Not detected", "未检测到"));
+        return dot;
+      }
+      let railKey = "",
+        pickerKey = "";
+      function rail() {
+        const harness = current();
+        const name = harness?.label || active?.harness || t("Select harness", "选择编程代理");
+        $("choose").replaceChildren(harnessDot(harness), el("span", "clip", name));
+        if (harness) $("choose").append(el("span", "tag", protocol(harness)));
+        $("choose").append(icon("down"));
+        label($("choose"), [name, harness?.command, harness?.detail].filter(Boolean).join("\n"));
+        $("choose").disabled = !!locked() || !data.harnesses.length;
+        const key = JSON.stringify([zh, data.harnesses, harness?.id]);
+        if (key !== pickerKey) {
+          pickerKey = key;
+          $("picker").replaceChildren(
+            ...data.harnesses.map((h) => {
+              const info = el("span", "clip", h.label);
+              info.append(el("small", "", h.command || t("Configure in settings", "在设置中配置")));
+              const b = el("button", "", harnessDot(h), info, el("span", "tag", protocol(h)));
+              b.setAttribute("aria-pressed", h.id === harness?.id);
+              b.title = [h.command, h.detail].filter(Boolean).join("\n");
+              b.onclick = async () => {
+                $("picker").hidePopover();
+                if (locked()) return;
+                if (active)
+                  await invoke("update_thread", { thread_id: active.id, ...settings(), harness: h.id });
+                else {
+                  choice = h.id;
+                  render();
+                }
+              };
+              return b;
+            }),
+          );
+        }
+        label($("cwd"), t("Working directory", "工作目录") + "\n" + $("cwd").value);
+        $("cwd").placeholder = t("Working directory", "工作目录");
+        $("cwd").disabled = !!locked();
+        $("create").disabled = !loaded || !data.harnesses.length;
+        $("trash").disabled = !active || !!locked();
+        $("switcher").disabled = !data.threads.length;
+        const next = JSON.stringify([
+          zh,
+          active?.id,
+          data.threads.map((th) => [th.id, th.title, th.status, th.harness, th.cwd]),
+          data.harnesses.map((h) => h.label),
+        ]);
+        if (railKey === next) {
+          $("switcher").value = active?.id || "";
+          return;
+        }
+        railKey = next;
+        $("threads").replaceChildren();
+        $("switcher").replaceChildren();
+        if (!active) $("switcher").append(new Option(t("New thread", "新会话"), ""));
+        if (!data.threads.length)
+          $("threads").append(
+            el(
+              "p",
+              "",
+              t("Your first task will start a thread here.", "发送第一个任务后，会话将显示在这里。"),
+            ),
+          );
+        for (const th of data.threads) {
+          const selected = active?.id === th.id;
+          const title = threadTitle(th);
+          $("switcher").append(new Option(title, th.id, false, selected));
+          const agent = data.harnesses.find((h) => h.id === th.harness)?.label || th.harness;
+          const repo = th.cwd?.split(/[\\/]/).filter(Boolean).pop();
+          const info = el(
+            "span",
+            "clip",
+            title,
+            el("small", "clip", [agent, repo].filter(Boolean).join(" · ")),
+          );
+          const select = el(
+            "button",
+            "",
+            th.status === "idle" ? icon("thread", "muted") : indicator(th.status),
+            info,
+          );
+          select.title = [title, th.cwd, statusName(th.status)].join("\n");
+          select.setAttribute("aria-current", selected);
+          select.onclick = async () => {
+            await invoke("select_thread", { thread_id: th.id });
+          };
+          const del = button("trash", t("Delete thread", "删除会话"), () => askDelete(th));
+          del.classList.add("danger");
+          del.disabled = ["running", "waiting_approval"].includes(th.status);
+          $("threads").append(el("div", "row thread" + (selected ? " active" : ""), select, del));
+        }
+      }
+
+      function inline(node, text) {
+        for (const part of text.split(/(`[^`\n]+`|\*\*[^*\n]+\*\*)/g)) {
+          if (part.length > 2 && part.startsWith("`") && part.endsWith("`"))
+            node.append(el("code", "", part.slice(1, -1)));
+          else if (part.length > 4 && part.startsWith("**") && part.endsWith("**"))
+            node.append(el("strong", "", part.slice(2, -2)));
+          else node.append(part);
+        }
+      }
+      async function copyCode(pre, control) {
+        let copied = false;
+        try {
+          await navigator.clipboard.writeText(pre.textContent);
+          copied = true;
+        } catch {
+          // Opaque iframes may only allow copying the current selection.
+          window.getSelection().selectAllChildren(pre);
+          copied = document.execCommand("copy");
+          if (copied) window.getSelection().removeAllRanges();
+        }
+        if (!copied)
+          return notice(t("Code selected. Use the copy shortcut.", "已选中代码，请使用复制快捷键。"));
+        control.replaceChildren(icon("check", "good"));
+        setTimeout(() => control.replaceChildren(icon("copy")), 1600);
+      }
+      function markdown(text) {
+        const body = el("div", "prose");
+        const lines = text.replace(/\r\n?/g, "\n").split("\n");
+        let block = null;
+        for (let i = 0; i < lines.length; i++) {
+          const line = lines[i],
+            trim = line.trim();
+          const heading = /^(#{1,6})\s+(.+)$/.exec(trim);
+          if (trim.startsWith("```")) {
+            const code = [];
+            while (++i < lines.length && !lines[i].trim().startsWith("```")) code.push(lines[i]);
+            const pre = el("pre", "", code.join("\n"));
+            const copy = button("copy", t("Copy code", "复制代码"), () => copyCode(pre, copy));
+            body.append(
+              el(
+                "div",
+                "code",
+                el("div", "row", el("span", "clip", trim.slice(3) || t("Code", "代码")), copy),
+                pre,
+              ),
+            );
+            block = null;
+          } else if (!trim) block = null;
+          else if (heading) {
+            const h = el("h" + Math.min(4, heading[1].length + 1));
+            inline(h, heading[2]);
+            body.append(h);
+            block = null;
+          } else if (/^[-*+]\s+/.test(trim)) {
+            if (block?.tagName !== "UL") {
+              block = el("ul");
+              body.append(block);
+            }
+            const li = el("li");
+            inline(li, trim.slice(2));
+            block.append(li);
+          } else {
+            if (block?.tagName !== "P") {
+              block = el("p");
+              body.append(block);
+            } else block.append("\n");
+            inline(block, line);
+          }
+        }
+        return body;
+      }
+      function toolCard(tool) {
+        const title = tool.title || tool.kind;
+        const info = el("span", "clip", el("b", "", title));
+        if (tool.args_summary) info.append(el("small", "", tool.args_summary));
+        const summary = el(
+          "summary",
+          "",
+          icon(tool.kind),
+          info,
+          indicator(tool.status),
+          icon("fold", "fold"),
+        );
+        const card = el("details", "tool", summary);
+        card.dataset.key = tool.id;
+        if (tool.args_summary) card.append(el("pre", "args", tool.args_summary));
+        if (tool.output) card.append(el("pre", "", tool.output));
+        if (tool.diff) {
+          const diff = el("pre", "diff");
+          for (const line of tool.diff.split("\n")) {
+            diff.append(
+              el("span", line.startsWith("+") ? "add" : line.startsWith("-") ? "remove" : "", line || " "),
+            );
+          }
+          card.append(diff);
+        }
+        if (!tool.output && !tool.args_summary && !tool.diff) card.append(el("pre", "args", title));
+        return card;
+      }
+      function message(msg) {
+        if (msg.role !== "assistant")
+          return el("article", msg.role === "user" ? "user" : "system", msg.text);
+        const author = el(
+          "div",
+          "row author",
+          el("span", "mark", icon("execute")),
+          current()?.label || t("Agent", "编程代理"),
+        );
+        if (msg.ts_ms)
+          author.append(
+            el(
+              "time",
+              "",
+              new Date(msg.ts_ms).toLocaleTimeString(root.lang, {
+                hour: "2-digit",
+                minute: "2-digit",
+                hour12: false,
+              }),
+            ),
+          );
+        const article = el("article", "assistant", author);
+        if (msg.thought) {
+          const summary = el("summary", "", icon("fold", "fold"), t("Thinking", "思考过程"));
+          if (msg.streaming) summary.append(el("span", "dot pulse"));
+          article.append(el("details", "reason", summary, el("p", "", msg.thought)));
+        }
+        for (const tool of msg.tool_calls || []) article.append(toolCard(tool));
+        if (msg.text) article.append(markdown(msg.text));
+        if (msg.streaming && !msg.thought) author.append(el("span", "dot pulse"));
+        return article;
+      }
+      // Keep settled messages mounted so streaming does not reset selection or disclosures.
+      function conversation(messages, switched) {
+        const feed = $("feed");
+        if (switched) feed.replaceChildren();
+        while (feed.childElementCount > messages.length) feed.lastChild.remove();
+        messages.forEach((msg, i) => {
+          const old = feed.children[i];
+          const key = JSON.stringify([zh, current()?.label, msg]);
+          if (old?.signature === key) return;
+          const next = message(msg);
+          next.signature = key;
+          next.dataset.id = msg.id;
+          if (!old) {
+            feed.append(next);
+            return;
+          }
+          const expanded = new Map();
+          if (old.dataset.id === msg.id)
+            for (const d of old.querySelectorAll("details[open]")) expanded.set(d.dataset.key, d);
+          old.replaceWith(next);
+          for (const d of next.querySelectorAll("details")) {
+            const previous = expanded.get(d.dataset.key);
+            if (!previous) continue;
+            d.open = true;
+            d.querySelectorAll("pre").forEach((pre, j) => {
+              const prior = previous.querySelectorAll("pre")[j];
+              if (prior) pre.scrollTo(prior.scrollLeft, prior.scrollTop);
+            });
+          }
+        });
+      }
+      function permissions(requests) {
+        const container = $("permissions");
+        const key = JSON.stringify([zh, active?.id, requests]);
+        if (container.signature === key) return;
+        container.signature = key;
+        container.replaceChildren();
+        const labels = {
+          allow_once: t("Allow once", "允许一次"),
+          allow_always: t("Always allow", "始终允许"),
+          reject: t("Reject", "拒绝"),
+        };
+        for (const request of requests) {
+          const thread_id = active.id;
+          const heading = el("div", "row alert", icon("guard"), t("Permission required", "需要授权"));
+          const card = el(
+            "div",
+            "permission",
+            heading,
+            el("h3", "", request.title || request.tool_name || request.kind),
+          );
+          if (request.detail) card.append(el("pre", "", request.detail));
+          const actions = el("div", "row actions");
+          const options = request.options?.length
+            ? request.options
+            : Object.keys(labels).map((kind) => ({ kind }));
+          for (const option of options) {
+            const outcome = option.kind.startsWith("reject") ? "reject" : option.kind;
+            if (!Object.hasOwn(labels, outcome)) continue;
+            const text = ["Allow once", "Always allow", "Reject"].includes(option.label)
+              ? labels[outcome]
+              : option.label || labels[outcome];
+            const b = el(
+              "button",
+              outcome === "allow_once" ? "primary" : outcome === "reject" ? "danger" : "",
+              text,
+            );
+            b.onclick = async () => {
+              for (const item of actions.children) item.disabled = true;
+              const payload = { thread_id, request_id: request.request_id, outcome };
+              // Multiple server choices can share one outcome, especially reject variants.
+              if (option.option_id && options.filter((o) => o.kind.startsWith(outcome)).length > 1)
+                payload.option_id = option.option_id;
+              const ok = await invoke("resolve_permission", payload);
+              if (!ok) for (const item of actions.children) item.disabled = false;
+            };
+            actions.append(b);
+          }
+          card.append(actions);
+          container.append(card);
+        }
+      }
+      function plan(steps) {
+        $("plan").hidden = !steps.length;
+        if (!steps.length) return;
+        const done = steps.filter((s) => s.status === "completed").length;
+        $("planLabel").replaceChildren(
+          icon("list"),
+          t("Execution plan", "执行计划"),
+          el("small", "", done + " / " + steps.length),
+          icon("fold", "fold"),
+        );
+        $("steps").replaceChildren(
+          ...steps.map((step) =>
+            el(
+              "div",
+              "row step " + (step.status === "in_progress" ? "in_progress" : "muted"),
+              indicator(step.status),
+              el("span", "", step.content),
+            ),
+          ),
+        );
+      }
+      function intro() {
+        const available = data.harnesses.some((h) => h.available);
+        $("welcome").textContent = !loaded
+          ? t("Connecting…", "正在连接…")
+          : !available
+            ? t("Set up a coding agent", "配置编程代理")
+            : t("What should we work on?", "想先做点什么？");
+        $("hint").textContent = !loaded
+          ? ""
+          : !available
+            ? t(
+                "Install a supported CLI or configure an ACP command in plugin settings, then rescan.",
+                "请安装受支持的 CLI，或在插件设置中配置 ACP 命令，然后重新检测。",
+              )
+            : t(
+                "Choose an agent and working directory, then describe your task.",
+                "选择编程代理和工作目录，然后描述任务。",
+              );
+        const quick = $("quick");
+        quick.replaceChildren();
+        if (!loaded) return;
+        if (!available) {
+          const scan = el("button", "", icon("refresh"), t("Rescan agents", "重新检测代理"));
+          scan.onclick = () => $("scan").click();
+          quick.append(scan);
+          return;
+        }
+        for (const [kind, text] of [
+          ["diff", t("Review git diff", "审查 Git 变更")],
+          ["execute", t("Run test suite", "运行测试套件")],
+          ["other", t("Explain architecture", "讲解项目架构")],
+        ]) {
+          const chip = el("button", "", icon(kind), text);
+          chip.onclick = () => {
+            const prompt = $("prompt");
+            prompt.value += (prompt.value ? "\n" : "") + text;
+            remember();
+            prompt.focus();
+          };
+          quick.append(chip);
+        }
+      }
+      function grow() {
+        const prompt = $("prompt");
+        prompt.style.height = "auto";
+        prompt.style.height = prompt.scrollHeight + "px";
+      }
+      function remember() {
+        drafts.set(active?.id, $("prompt").value);
+        grow();
+        composer();
+      }
+      function composer() {
+        const running = locked();
+        const send = $("submit");
+        const prompt = $("prompt");
+        prompt.placeholder = t("Ask the agent to…", "描述你想完成的任务…");
+        label(prompt, t("Task · Shift+Enter for a new line", "任务 · Shift+Enter 换行"));
+        send.className = running ? "stop" : "primary";
+        label(send, running ? t("Stop", "停止") : t("Send", "发送"));
+        send.replaceChildren(icon(running ? "stop" : "send"));
+        if (running) send.append(t("Stop", "停止"));
+        send.disabled = !running && (sending || !current()?.available || !prompt.value.trim());
+        $("report").disabled = !active;
+        const status = active?.status || "idle";
+        const state = !loaded
+          ? t("Connecting", "连接中")
+          : !running && !current()?.available
+            ? t("Unavailable", "不可用")
+            : statusName(status);
+        $("status").replaceChildren(
+          status === "idle" ? harnessDot(current()) : indicator(status),
+          el("span", "clip", state),
+        );
+        if (active?.pending_permissions?.length) {
+          const jump = el("button", "clip jump", t("Review", "查看授权"));
+          label(jump, t("Review permission request", "查看授权请求"));
+          jump.onclick = () => $("permissions").scrollIntoView({ block: "start" });
+          $("status").lastChild.replaceWith(jump);
+        }
+        $("status").title = data.auto_report_voice
+          ? t("Automatic voice reports on", "已开启自动语音汇报")
+          : state;
+      }
+      async function submit() {
+        if ($("submit").disabled) return;
+        if (locked()) {
+          await invoke("cancel_turn", { thread_id: active.id });
+          return;
+        }
+        const value = $("prompt").value;
+        const config = settings();
+        const id = active?.id || (await createThread());
+        if (!id || id !== active?.id || sending || locked()) return;
+        sending = true;
+        composer();
+        const ok = await invoke("send_prompt", { thread_id: id, prompt: value.trim(), ...config });
+        sending = false;
+        // Keep any new draft typed while a send was outstanding.
+        if (ok && drafts.get(id) === value) {
+          drafts.delete(id);
+          if (id === active?.id) {
+            $("prompt").value = "";
+            grow();
+            $("prompt").focus();
+          }
+        }
+        composer();
+      }
+      $("submit").onclick = submit;
+      $("prompt").oninput = remember;
+      $("prompt").onkeydown = async (e) => {
+        if (e.key !== "Enter" || e.isComposing || e.keyCode === 229 || e.shiftKey) return;
+        e.preventDefault();
+        if (!locked() && !e.repeat) await submit();
+      };
+      function render(switched = false) {
+        const stream = $("stream");
+        const pinned = switched || stream.scrollHeight - stream.scrollTop - stream.clientHeight < 38;
+        const messages = active?.messages || [],
+          requests = active?.pending_permissions || [];
+        $("label").textContent = t("Harness", "编程代理");
+        $("threadCaption").textContent = t("Threads", "会话");
+        label($("switcher"), t("Select thread", "选择会话"));
+        label(stream, t("Conversation", "对话"));
+        const reportText = t("Report to call", "汇报到通话");
+        for (const [id, name, text] of [
+          ["scan", "refresh", t("Rescan agents", "重新检测代理")],
+          ["refresh", "refresh", t("Refresh threads", "刷新会话")],
+          ["create", "plus", t("New thread", "新建会话")],
+          ["trash", "trash", t("Delete thread", "删除会话")],
+          ["dismiss", "close", t("Dismiss", "关闭")],
+          ["report", "voice", reportText],
+        ]) {
+          const control = $(id);
+          if (control.title === text) continue;
+          control.replaceChildren(icon(name));
+          if (id === "report") control.append(el("span", "", text));
+          label(control, text);
+        }
+        $("question").textContent = t("Delete this thread?", "删除此会话？");
+        $("keep").textContent = t("Cancel", "取消");
+        $("confirm").textContent = t("Delete", "删除");
+        rail();
+        plan(active?.plan || []);
+        $("intro").hidden = !!(messages.length || requests.length || locked() || active?.error);
+        if (!$("intro").hidden) intro();
+        conversation(messages, switched);
+        $("failure").textContent = active?.error || "";
+        permissions(requests);
+        composer();
+        chrome();
+        if (pinned) stream.scrollTop = stream.scrollHeight;
+      }
+      $("folder").append(icon("folder"));
+      $("edit").append(icon("edit"));
+      render();
+      post("ready");
+    </script>
+  </body>
+</html>

@@ -1,0 +1,78 @@
+schema_version = 1
+id = "herlive.local-inference-presets"
+name = "Local & Edge Model Presets"
+version = "1.0.0"
+description = "Zero-code Talker presets for Ollama, LM Studio, Apple Silicon MLX-LM, llama.cpp Server, SiliconFlow, and Groq Cloud—ready in Settings -> Models."
+author = "HerLive Team"
+min_core_protocol = 1
+permissions = ["provider:register"]
+
+[artwork]
+cover = "assets/cover.svg"
+cover_dark = "assets/cover-dark.svg"
+tone = "#586989"
+tint = "#cbd4e9"
+
+[i18n.zh-CN]
+name = "本地与边缘推理预设"
+description = "开箱即用的 Talker 方言预设包，覆盖 Ollama、LM Studio、Apple Silicon MLX-LM、llama.cpp Server、硅基流动与 Groq，启用后直接出现在设置 -> 模型服务商列表。"
+
+[[contributes.talker_presets]]
+id = "ollama"
+label = "Ollama (Local)"
+protocol = "openai_chat"
+base_url = "http://127.0.0.1:11434/v1"
+default_model = "qwen3:8b"
+default_context_window = 131072
+requires_api_key = false
+compat = { thinking_wire = "none", cache_mode = "implicit", supports_webp = false, parse_think_tags = true }
+
+[[contributes.talker_presets]]
+id = "lm_studio"
+label = "LM Studio (Local)"
+protocol = "openai_chat"
+base_url = "http://127.0.0.1:1234/v1"
+default_model = "qwen3-vl-8b-instruct"
+default_context_window = 131072
+requires_api_key = false
+compat = { thinking_wire = "none", cache_mode = "implicit", supports_stream_usage = true, supports_webp = false, parse_think_tags = true }
+
+[[contributes.talker_presets]]
+id = "mlx_lm"
+label = "Apple Silicon MLX-LM"
+protocol = "openai_chat"
+base_url = "http://127.0.0.1:8080/v1"
+default_model = "mlx-community/Qwen3-8B-4bit"
+default_context_window = 131072
+requires_api_key = false
+compat = { thinking_wire = "none", cache_mode = "implicit", supports_webp = false, parse_think_tags = true }
+
+[[contributes.talker_presets]]
+id = "llama_cpp"
+label = "llama.cpp Server"
+protocol = "openai_chat"
+base_url = "http://127.0.0.1:8081/v1"
+default_model = "local-model"
+default_context_window = 131072
+requires_api_key = false
+compat = { thinking_wire = "none", cache_mode = "implicit", supports_stream_usage = true, supports_webp = false, parse_think_tags = true }
+
+[[contributes.talker_presets]]
+id = "siliconflow"
+label = "SiliconFlow"
+protocol = "openai_chat"
+base_url = "https://api.siliconflow.cn/v1"
+default_model = "Qwen/Qwen2.5-VL-72B-Instruct"
+default_context_window = 131072
+requires_api_key = true
+compat = { thinking_wire = "thinking_object", cache_mode = "implicit", supports_stream_usage = true, supports_parallel_tool_calls = true }
+
+[[contributes.talker_presets]]
+id = "groq"
+label = "Groq Cloud"
+protocol = "openai_chat"
+base_url = "https://api.groq.com/openai/v1"
+default_model = "meta-llama/llama-4-scout-17b-16e-instruct"
+default_context_window = 131072
+requires_api_key = true
+compat = { thinking_wire = "none", cache_mode = "implicit", supports_stream_usage = true, supports_webp = false }

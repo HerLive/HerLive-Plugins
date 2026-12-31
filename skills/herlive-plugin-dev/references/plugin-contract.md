@@ -131,6 +131,7 @@ Gate decisions: `"allow" | "deny" | "require_approval"` with **Deny-Overrides** 
   "title": "Task Radar",
   "badge": "2",
   "updated_at_ms": 1735625000000,
+  "data": {"custom_state": "optional JSON object <= 256 KB for iframe UIs"},
   "blocks": [
     {"kind": "status", "label": "Worker", "value": "Online", "tone": "ok"},
     {"kind": "markdown", "text": "Summary text"},
@@ -154,7 +155,7 @@ Every message is a single UTF-8 JSON object terminated by `\n`. Workers MUST flu
 
 | Method | Params | Expected Result |
 | --- | --- | --- |
-| `initialize` | `{"protocol_version": 1, "plugin_id": str, "locale": str, "settings": {...}, "permissions": [str]}` | `{"ok": true, ...}` |
+| `initialize` | `{"protocol_version": 1, "plugin_id": str, "locale": str, "data_dir"?: str, "settings": {...}, "permissions": [str]}` | `{"ok": true, ...}` |
 | `tool.execute` | `{"tool": str, "action_id": str, "generation": int, "args": {...}}` | `{"status": "verified"\|"error"\|"not_sent"\|"unknown", "delivery": "delivered"\|"not_sent", "evidence": str, "error_code"?: str}` |
 | `hook.invoke` | `{"hook": str, "payload": {...}}` | For `onBeforeToolCall`: `{"decision": "allow"\|"deny"\|"require_approval", "reason"?: str, "args"?: {...}}`; `onSessionStart`: `{"custom_instructions"?: str}`; `onBeforeCompact`: `{"pinned_facts"?: [str]}`; `onAfterToolCall`: `{"append_evidence"?: str}`; others: `{"ok": true}` |
 | `ui.action` | `{"action_id": str, "event": str, "payload": {...}}` | `PluginPanelState` object (or `{"panel": PluginPanelState}`) or `null` |
@@ -164,7 +165,7 @@ Every message is a single UTF-8 JSON object terminated by `\n`. Workers MUST flu
 
 | Method | Params | Required Permission |
 | --- | --- | --- |
-| `ui.update_panel` | `PluginPanelState` (`action_id`, `title`, `badge`, `blocks`, `updated_at_ms`) | `ui:header_action` + (`ui:sidebar`, `ui:modal`, or `ui:stage`) |
+| `ui.update_panel` | `PluginPanelState` (`action_id`, `title`, `badge`, `blocks`, `data` (optional JSON object <= 256 KB), `updated_at_ms`) | `ui:header_action` + (`ui:sidebar`, `ui:modal`, or `ui:stage`) |
 | `session.external_event` | `{"event_id"?: str, "event_type"?: str, "content": str (<=2000 chars), "wake_policy": "idle_only"\|"next_turn"\|"urgent"}` | `session:inject_event` |
 | `context.read` | `{"scope": "context:meta"\|..., "params"?: {...}}` | Declared `context:*` permission |
 
@@ -174,7 +175,7 @@ Every message is a single UTF-8 JSON object terminated by `\n`. Workers MUST flu
 
 | Method | Params | Expected Result |
 | --- | --- | --- |
-| `initialize` | `{"protocol_version": 1, "surface_id": str, "locale": str, "settings": {...}}` | `{"environment": {platform, os_label, modifier_key, form_factor, grounding_hint, os_habits, supports_menu_bar}, "capabilities": {surface, supports_ax, supports_windows, supports_menu_bar, supports_zoom}}` |
+| `initialize` | `{"protocol_version": 1, "surface_id": str, "locale": str, "data_dir"?: str, "settings": {...}}` | `{"environment": {platform, os_label, modifier_key, form_factor, grounding_hint, os_habits, supports_menu_bar}, "capabilities": {surface, supports_ax, supports_windows, supports_menu_bar, supports_zoom}}` |
 | `observe` | `{"include_frame": bool, "force_frame": bool, "query": str\|null, "max_depth": int\|null, "ax_timeout_ms": int, "wait_ms": int}` | `{"fg_label": str, "cursor_norm": [x, y]\|null, "frame_b64"?: str, "frame_mime"?: str, "frame_width"?: int, "frame_height"?: int, "view": {"window": str, "targets": [str]}}` |
 | `execute` | `{"order": {"op": str, "args": {...}}}` | `{"status": str, "delivery": str, "evidence": str, "await_vision": bool, "error_code"?: str, "executed_at_ms"?: int}` |
 | `shutdown` | `{}` | `{"ok": true}` (flush reply and exit `0`) |

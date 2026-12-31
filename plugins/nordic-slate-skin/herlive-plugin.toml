@@ -1,0 +1,73 @@
+schema_version = 1
+id = "herlive.nordic-slate-skin"
+name = "Nordic Slate"
+version = "1.0.0"
+description = "Crisp glacial-stone light and arctic-navy dark semantic palette inspired by Nordic mineral glass."
+author = "HerLive Team"
+min_core_protocol = 1
+permissions = ["skin:provide"]
+
+[artwork]
+cover = "assets/cover.svg"
+cover_dark = "assets/cover-dark.svg"
+tone = "#4f6780"
+tint = "#ccd9e6"
+
+[i18n.zh-CN]
+name = "北欧冷石"
+description = "冰川岩灰与深海黛蓝两套低饱和度矿物玻璃配色，清爽克制、久看不累。"
+skins = { nordic-slate = "北欧冷石" }
+
+[[contributes.skins]]
+id = "nordic-slate"
+label = "Nordic Slate"
+
+[contributes.skins.light]
+"--scene" = "#e7edf2"
+"--stage-base" = "#f7fafc"
+"--stage-warm" = "rgb(186 196 208 / 12%)"
+"--stage-cool" = "rgb(92 138 176 / 13%)"
+"--ink" = "#162230"
+"--secondary" = "#475a6e"
+"--call-fill" = "#2d4d6b"
+"--call-ink" = "#f5f9fc"
+"--hangup-ink" = "#8c3035"
+"--hangup-fill" = "#f0dcdc"
+"--focus-shade" = "rgb(22 34 48 / 5%)"
+"--control-hover" = "rgb(45 77 107 / 8%)"
+"--control-pressed" = "rgb(45 77 107 / 14%)"
+"--surface-inset" = "rgb(252 254 255 / 78%)"
+"--settings-surface" = "#f6f9fc"
+"--settings-nav" = "#ebf0f5"
+"--settings-divider" = "rgb(38 58 78 / 10%)"
+"--surface" = "rgb(248 252 255 / 42%)"
+"--line" = "rgb(56 78 100 / 15%)"
+"--faint" = "#5f7285"
+"--liquid-tint" = "rgb(244 249 254 / 30%)"
+"--liquid-solid" = "#e8eff5"
+"--edge-outer" = "rgb(56 78 100 / 17%)"
+
+[contributes.skins.dark]
+"--scene" = "#0d131a"
+"--stage-base" = "#121b24"
+"--stage-warm" = "rgb(148 176 206 / 8%)"
+"--stage-cool" = "rgb(84 148 198 / 12%)"
+"--ink" = "#e9f0f7"
+"--secondary" = "#9fb1c4"
+"--call-fill" = "#a8c7e4"
+"--call-ink" = "#0e1c2b"
+"--hangup-ink" = "#f4b8bc"
+"--hangup-fill" = "#4b282e"
+"--focus-shade" = "rgb(0 0 0 / 12%)"
+"--control-hover" = "rgb(168 199 228 / 9%)"
+"--control-pressed" = "rgb(168 199 228 / 16%)"
+"--surface-inset" = "rgb(232 242 252 / 6%)"
+"--settings-surface" = "#151f29"
+"--settings-nav" = "#1b2632"
+"--settings-divider" = "rgb(220 234 248 / 9%)"
+"--surface" = "rgb(186 212 238 / 7%)"
+"--line" = "rgb(176 206 236 / 14%)"
+"--faint" = "#7f93a8"
+"--liquid-tint" = "rgb(26 38 50 / 34%)"
+"--liquid-solid" = "#1a2531"
+"--edge-outer" = "rgb(218 235 252 / 12%)"

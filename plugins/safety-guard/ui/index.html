@@ -1,0 +1,975 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Safety Guard</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --scene: #edf0f2;
+        --stage-base: #fff;
+        --ink: #222b35;
+        --secondary: #606d7a;
+        --call-fill: #273443;
+        --call-ink: white;
+        --hangup-ink: #975255;
+        --hangup-fill: #eedddc;
+        --control-hover: #222b350d;
+        --control-pressed: #222b3517;
+        --surface: #ffffff48;
+        --surface-inset: #ffffffba;
+        --settings-surface: #fff;
+        --line: #3e4c5e20;
+        --faint: #7d8996;
+        --radius-panel: 12px;
+        --radius-control: 8px;
+        --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        --sheet: color-mix(in srgb, var(--settings-surface) 68%, var(--surface));
+        --gap: clamp(14px, 3vw, 22px);
+      }
+      :root[data-theme="dark"] {
+        color-scheme: dark;
+        --scene: #10131b;
+        --stage-base: #151820;
+        --ink: #e6ebf0;
+        --secondary: #a0abb8;
+        --call-fill: #d8e1ea;
+        --call-ink: #1a2533;
+        --hangup-ink: #e0afb1;
+        --hangup-fill: #4a3035;
+        --control-hover: #e6ebf010;
+        --control-pressed: #e6ebf01a;
+        --surface: #c9daed0f;
+        --surface-inset: #ffffff0f;
+        --settings-surface: #1c1d21;
+        --line: #bfd6f41f;
+        --faint: #83909e;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      body {
+        margin: 0;
+        padding: 14px var(--gap) 18px;
+        min-height: 100vh;
+        color: var(--ink);
+        background: linear-gradient(
+          150deg,
+          color-mix(in srgb, var(--stage-base) 55%, var(--scene)),
+          var(--scene)
+        );
+        font: 13px/1.45 var(--font-ui);
+        font-variant-numeric: tabular-nums;
+        -webkit-font-smoothing: antialiased;
+      }
+      h2,
+      p {
+        margin: 0;
+      }
+      h2 {
+        font-size: 14px;
+        font-weight: 620;
+        letter-spacing: -0.015em;
+      }
+      button,
+      input,
+      select,
+      textarea {
+        color: inherit;
+        font: inherit;
+        border: 1px solid var(--line);
+        border-radius: var(--radius-control);
+        background: var(--surface-inset);
+        min-width: 0;
+      }
+      input,
+      select,
+      textarea {
+        padding: 7px 10px;
+        width: 100%;
+      }
+      input::placeholder,
+      textarea::placeholder {
+        color: var(--faint);
+      }
+      button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        min-height: 32px;
+        padding: 5px 12px;
+        cursor: pointer;
+        font-weight: 500;
+      }
+      button:hover {
+        background: var(--control-hover);
+      }
+      button:active {
+        background: var(--control-pressed);
+      }
+      button:disabled {
+        opacity: 0.52;
+        cursor: default;
+      }
+      button:focus-visible,
+      input:focus,
+      textarea:focus,
+      select:focus {
+        outline: 2px solid var(--call-fill);
+        outline-offset: 2px;
+      }
+      svg {
+        display: block;
+        flex-shrink: 0;
+      }
+      .icon {
+        width: 16px;
+        height: 16px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.65;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .row,
+      .segments {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .between {
+        justify-content: space-between;
+      }
+      .segments {
+        background: var(--control-pressed);
+        border-radius: calc(var(--radius-control) + 2px);
+        padding: 3px;
+        gap: 2px;
+      }
+      .segments button {
+        flex: 1;
+        min-height: 28px;
+        border: 0;
+        background: transparent;
+        color: var(--secondary);
+        white-space: nowrap;
+        font-size: 12px;
+        padding: 4px 10px;
+      }
+      .segments button:hover {
+        background: var(--control-hover);
+        color: var(--ink);
+      }
+      .segments button[aria-pressed="true"] {
+        background: var(--settings-surface);
+        color: var(--ink);
+        box-shadow:
+          0 1px 3px #1118241c,
+          0 0 0 1px var(--line);
+      }
+      .primary {
+        background: var(--call-fill);
+        color: var(--call-ink);
+        border-color: transparent;
+        padding-inline: 17px;
+      }
+      .primary:hover {
+        background: color-mix(in srgb, var(--call-fill) 91%, var(--call-ink));
+      }
+      .quiet {
+        background: transparent;
+        color: var(--secondary);
+        border: 0;
+        padding: 5px 8px;
+        font-size: 12px;
+      }
+      .quiet:hover {
+        color: var(--ink);
+      }
+      #refresh {
+        padding: 6px;
+        width: 32px;
+      }
+      .muted {
+        color: var(--secondary);
+        font-size: 12px;
+      }
+      #error {
+        border-radius: var(--radius-control);
+        padding: 8px 10px;
+        margin-bottom: 10px;
+        background: var(--hangup-fill);
+        color: var(--hangup-ink);
+        overflow-wrap: anywhere;
+      }
+      #error:empty {
+        display: none;
+      }
+      #loading {
+        text-align: center;
+        padding-top: 30vh;
+      }
+      :root[data-contrast="high"] {
+        --line: var(--faint) !important;
+        --secondary: var(--ink) !important;
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        :root:not([data-motion="reduce"]) button:hover {
+          transition:
+            background-color 0.14s,
+            border-color 0.14s,
+            box-shadow 0.14s;
+        }
+      }
+      :root {
+        --ok: #256c58;
+        --review: #885a19;
+        --danger: var(--hangup-ink);
+      }
+      :root[data-theme="dark"] {
+        --ok: #8bceba;
+        --review: #eac084;
+      }
+      .allow,
+      .active {
+        --tone: var(--ok);
+      }
+      .require_approval,
+      .paused {
+        --tone: var(--review);
+      }
+      .deny,
+      .protected {
+        --tone: var(--danger);
+      }
+      #status {
+        border: 1px solid var(--line);
+        border-radius: var(--radius-panel);
+        padding: 13px 15px;
+        background:
+          radial-gradient(
+            ellipse at 4% 0%,
+            color-mix(in srgb, var(--tone) 10%, transparent),
+            transparent 65%
+          ),
+          var(--sheet);
+        box-shadow:
+          inset 0 1px #ffffff20,
+          0 2px 6px #141c3005;
+      }
+      .pill {
+        font-size: 11px;
+        font-weight: 580;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        background: color-mix(in srgb, var(--tone) 10%, transparent);
+        color: var(--tone);
+        border-radius: 99px;
+        padding: 3px 8px;
+        white-space: nowrap;
+      }
+      #condition {
+        font-size: 12px;
+        padding: 5px 10px;
+      }
+      #condition::before,
+      .count span::before {
+        content: "";
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--tone);
+      }
+      #toggle {
+        font-size: 12px;
+        min-height: 28px;
+        padding: 4px 9px;
+      }
+      #toggle .icon {
+        width: 13px;
+        height: 13px;
+        stroke-width: 2;
+      }
+      .active #resume,
+      .paused #pause {
+        display: none;
+      }
+      #metrics {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(125px, 1.55fr);
+        margin-top: 14px;
+        border-top: 1px solid var(--line);
+        padding-top: 12px;
+      }
+      .count,
+      .window {
+        display: grid;
+        gap: 3px;
+        align-content: start;
+      }
+      #metrics > div + div {
+        border-left: 1px solid var(--line);
+        padding-left: clamp(11px, 2.5vw, 20px);
+      }
+      .count span,
+      .window .muted {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 11.5px;
+        color: var(--secondary);
+        font-weight: 480;
+      }
+      .count b {
+        font-size: 23px;
+        line-height: 1.2;
+        font-weight: 550;
+        letter-spacing: -0.04em;
+      }
+      .window .icon {
+        width: 14px;
+        height: 14px;
+      }
+      #foreground {
+        display: block;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        padding: 3px 8px;
+        border-radius: 6px;
+        background: var(--control-hover);
+        font-weight: 500;
+        max-width: 100%;
+        width: fit-content;
+        font-size: 12px;
+      }
+      #foreground.protected {
+        color: var(--tone);
+        background: var(--hangup-fill);
+      }
+      #simulator {
+        padding: 16px 0;
+        border-bottom: 1px solid var(--line);
+      }
+      h2 .icon {
+        width: 17px;
+        height: 17px;
+        color: var(--secondary);
+      }
+      .chip {
+        background: var(--surface);
+        min-height: 25px;
+        padding: 3px 8px;
+        border-radius: 7px;
+        font:
+          11px/1.4 ui-monospace,
+          Menlo,
+          monospace;
+        color: var(--secondary);
+      }
+      .chip:hover {
+        color: var(--ink);
+      }
+      label {
+        display: grid;
+        gap: 4px;
+        font-size: 12px;
+        color: var(--secondary);
+      }
+      label input,
+      label select {
+        color: var(--ink);
+        font-size: 13px;
+        height: 35px;
+      }
+      #op {
+        font-size: 12px;
+      }
+      .inputs {
+        display: grid;
+        grid-template-columns: minmax(155px, 32%) minmax(0, 1fr);
+        gap: 10px;
+        margin-top: 10px;
+      }
+      .run {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: end;
+        gap: 10px;
+        margin-top: 9px;
+      }
+      #test {
+        height: 35px;
+      }
+      #test .icon {
+        width: 14px;
+      }
+      #verdict {
+        margin-top: 12px;
+        border-radius: var(--radius-control);
+        padding: 10px 12px;
+        background: color-mix(in srgb, var(--tone) 6%, var(--sheet));
+        overflow-wrap: anywhere;
+      }
+      #reason {
+        margin-top: 5px;
+        font-size: 12px;
+      }
+      code {
+        font:
+          11.5px/1.45 ui-monospace,
+          Menlo,
+          monospace;
+        overflow-wrap: anywhere;
+      }
+      #auditHeading {
+        margin: 10px 0 4px;
+      }
+      #clear .icon {
+        width: 14px;
+      }
+      #clear:hover {
+        color: var(--danger);
+      }
+      #events {
+        padding: 0;
+        margin: 0;
+        list-style: none;
+      }
+      #events li {
+        display: grid;
+        grid-template-columns: 56px 82px minmax(0, 1fr);
+        align-items: start;
+        gap: 8px;
+        padding: 10px 0;
+      }
+      #events li + li {
+        border-top: 1px solid var(--line);
+      }
+      #events time {
+        font-size: 11.5px;
+        color: var(--secondary);
+        line-height: 22px;
+      }
+      #events .pill {
+        justify-self: start;
+      }
+      .summary {
+        overflow-wrap: anywhere;
+        line-height: 21px;
+      }
+      .summary code {
+        color: var(--secondary);
+        margin-right: 8px;
+      }
+      .summary .muted {
+        margin-top: 3px;
+        line-height: 1.5;
+      }
+      #empty {
+        text-align: center;
+        padding: 15px 0 20px;
+      }
+      footer {
+        display: flex;
+        align-items: flex-start;
+        gap: 7px;
+        border-top: 1px solid var(--line);
+        padding: 12px 0 0;
+      }
+      footer .icon {
+        margin-top: 1px;
+      }
+      footer.muted {
+        font-size: 11.5px;
+      }
+      @media (max-width: 525px) {
+        #status > div:first-child,
+        .sectionTitle {
+          align-items: stretch;
+          flex-direction: column;
+        }
+        #stateActions {
+          justify-content: space-between;
+        }
+        #metrics {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          row-gap: 12px;
+        }
+        #metrics .window {
+          grid-column: 1/-1;
+          display: flex;
+          align-items: center;
+          padding: 0;
+          border: 0;
+          gap: 8px;
+        }
+        .inputs {
+          grid-template-columns: 1fr;
+        }
+        #events li {
+          grid-template-columns: auto 1fr;
+        }
+        .summary {
+          grid-column: 1/-1;
+        }
+      }
+      @media (max-height: 550px) {
+        body {
+          padding-block: 10px;
+        }
+        #status {
+          padding: 10px 12px;
+        }
+        #metrics {
+          padding-top: 9px;
+          margin-top: 10px;
+        }
+        #simulator {
+          padding: 12px 0;
+        }
+        #auditHeading {
+          margin-top: 7px;
+        }
+        #empty {
+          padding: 10px 0 15px;
+        }
+      }
+      #confirm {
+        padding: 10px;
+        background: var(--surface-inset);
+        border-radius: var(--radius-control);
+      }
+      #erase {
+        background: var(--hangup-fill);
+        color: var(--hangup-ink);
+      }
+      #events li {
+        content-visibility: auto;
+        contain-intrinsic-size: auto 64px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="error" role="alert"></div>
+    <button id="retry" hidden data-en="Try again" data-zh="重试"></button>
+    <p class="muted" id="loading" role="status" data-en="Loading…" data-zh="加载中…">Loading…</p>
+    <main id="main" hidden>
+      <section id="status">
+        <div class="row between">
+          <div class="row" id="stateActions">
+            <span class="pill" role="status" id="condition"></span>
+            <button id="toggle">
+              <svg id="pause" class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M8 5v14M16 5v14" />
+              </svg>
+              <span id="resume"
+                ><svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M6 4l13 8-13 8z" /></svg></span
+              ><span id="toggleLabel"></span>
+            </button>
+          </div>
+          <div class="row between">
+            <div id="level" role="group" class="segments">
+              <button value="relaxed"><span data-en="Relaxed" data-zh="宽松">Relaxed</span></button>
+              <button value="standard"><span data-en="Standard" data-zh="标准">Standard</span></button>
+              <button value="strict"><span data-en="Strict" data-zh="严格">Strict</span></button>
+            </div>
+            <button class="quiet" id="refresh">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M20 10a8.3 8.3 0 1 0 -1 7 M20 4v6h-6" />
+              </svg>
+            </button>
+          </div>
+        </div>
+        <div id="metrics">
+          <div class="count allow">
+            <span data-en="Allowed" data-zh="已允许">Allowed</span><b id="allowed"></b>
+          </div>
+          <div class="count require_approval">
+            <span data-en="Approval" data-zh="需确认">Approval</span><b id="approval_required"></b>
+          </div>
+          <div class="count deny">
+            <span data-en="Blocked" data-zh="已拦截">Blocked</span><b id="denied"></b>
+          </div>
+          <div class="window">
+            <div class="muted">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M3 5h18v14H3zM3 9h18" />
+              </svg>
+              <span id="windowLabel"></span>
+            </div>
+            <span id="foreground"></span>
+          </div>
+        </div>
+      </section>
+      <section id="simulator">
+        <div class="row between sectionTitle">
+          <h2 class="row">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M9 3h6M10 3v6L4 19q-1 2 1.5 2h13q2.5 0 1.5-2L14 9V3M8 13h8" />
+            </svg>
+            <span data-en="Rule simulator" data-zh="规则模拟测试">Rule simulator</span>
+          </h2>
+          <div class="row">
+            <span class="muted"><span data-en="Try" data-zh="示例">Try</span></span>
+            <button class="chip" value="type">rm -rf /tmp/prod</button>
+            <button class="chip" value="press">cmd+q</button>
+          </div>
+        </div>
+        <div class="inputs">
+          <label
+            ><span data-en="Operation" data-zh="操作类型">Operation</span>
+            <select id="op">
+              <option value="type">type</option>
+              <option value="press">press</option>
+              <option value="click">click</option>
+              <option value="delegate_agent_task">delegate_agent_task</option>
+            </select>
+          </label>
+          <label
+            ><span data-en="Sample text or command" data-zh="示例文本或命令"
+              >Sample text or command</span
+            >
+            <input
+              type="text"
+              id="sample"
+              autocomplete="off"
+              spellcheck="false"
+              data-placeholder="Enter a sample. Nothing will run."
+              data-hint="仅模拟，不会实际执行。"
+            />
+          </label>
+        </div>
+        <div class="run">
+          <label
+            ><span data-en="Foreground window (optional)" data-zh="前台窗口（可选）"
+              >Foreground window (optional)</span
+            >
+            <input
+              type="text"
+              id="window"
+              autocomplete="off"
+              data-placeholder="e.g. Stripe Dashboard"
+              data-hint="例如 Stripe Dashboard"
+            />
+          </label>
+          <button id="test" class="primary">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4l13 8-13 8z" /></svg>
+            <span data-en="Test rule" data-zh="测试规则">Test rule</span>
+          </button>
+        </div>
+        <div id="verdict" role="status" hidden>
+          <div class="row"><span id="decision" class="pill"></span><code id="rule"></code></div>
+          <p id="reason"></p>
+        </div>
+      </section>
+      <section>
+        <div class="row between" id="auditHeading">
+          <h2 class="row">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l3 2" />
+            </svg>
+            <span data-en="Live audit trail" data-zh="实时审计记录">Live audit trail</span>
+          </h2>
+          <button class="quiet" id="clear">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7" />
+            </svg>
+            <span data-en="Clear log" data-zh="清空日志">Clear log</span>
+          </button>
+        </div>
+        <div id="confirm" class="row between" hidden>
+          <span
+            ><span
+              data-en="Clear all entries and reset the counters?"
+              data-zh="清空全部记录并重置计数？"
+              >Clear all entries and reset the counters?</span
+            ></span
+          >
+          <div class="row">
+            <button id="cancel"><span data-en="Cancel" data-zh="取消">Cancel</span></button
+            ><button id="erase"><span data-en="Clear" data-zh="清空">Clear</span></button>
+          </div>
+        </div>
+        <ol id="events"></ol>
+        <p class="muted" id="empty">
+          <span data-en="No actions recorded yet." data-zh="暂无操作记录。"
+            >No actions recorded yet.</span
+          >
+        </p>
+      </section>
+      <footer class="muted">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 2 3.5 5.5v5q0 7 8.5 11.5Q20.5 17.5 20.5 10.5v-5zM8 12l3 3 5-6" />
+        </svg>
+        <span id="rules"></span>
+      </footer>
+    </main>
+    <script>
+      "use strict";
+      const root = document.documentElement;
+      const byId = (id) => document.getElementById(id);
+      const bridge = "HerLivePluginBridge";
+      const tokens = [
+        "--scene",
+        "--stage-base",
+        "--ink",
+        "--secondary",
+        "--call-fill",
+        "--call-ink",
+        "--hangup-ink",
+        "--hangup-fill",
+        "--control-hover",
+        "--control-pressed",
+        "--surface",
+        "--surface-inset",
+        "--settings-surface",
+        "--line",
+        "--faint",
+        "--radius-panel",
+        "--radius-control",
+        "--font-ui",
+      ];
+      const t = (en, zh) => (root.lang === "zh-CN" ? zh : en);
+      let state,
+        pending,
+        queued,
+        serial = 0;
+
+      function syncTheme(theme) {
+        root.lang = theme.locale === "zh-CN" ? "zh-CN" : "en";
+        root.dataset.theme = theme.theme;
+        root.dataset.motion = theme.reducedMotion ? "reduce" : "full";
+        root.dataset.contrast = theme.highContrast ? "high" : "normal";
+        for (const name of tokens) root.style.setProperty(name, theme.tokens?.[name] || "");
+        for (const el of document.querySelectorAll("[data-en]"))
+          el.textContent = t(el.dataset.en, el.dataset.zh);
+        for (const el of document.querySelectorAll("[data-placeholder]"))
+          el.placeholder = t(el.dataset.placeholder, el.dataset.hint);
+        byId("refresh").title = byId("refresh").ariaLabel = t("Refresh", "刷新");
+        if (state) render();
+      }
+
+      function invoke(event, payload = {}) {
+        if (pending) {
+          if (event !== "refresh") queued = { event, payload };
+          return;
+        }
+        const id = String(++serial);
+        pending = { id, event, payload };
+        byId("error").textContent = "";
+        byId("main").setAttribute("aria-busy", "true");
+        window.parent.postMessage({ bridge, type: "plugin.invoke", id, event, payload }, "*");
+      }
+
+      function receive({ source, data }) {
+        // Opaque iframe origins make the parent window the trust boundary.
+        if (source !== window.parent || data?.bridge !== bridge) return;
+        if (data.type === "ready" || data.type === "theme") {
+          syncTheme(data.theme);
+          if (data.type === "ready") invoke("open");
+          return;
+        }
+        let panel = data.panel;
+        let event, submitted;
+        if (data.type === "response" && pending && data.id === pending.id) {
+          event = pending.event;
+          submitted = pending.payload;
+          pending = null;
+          byId("main").removeAttribute("aria-busy");
+          if (!data.ok) {
+            queued = null;
+            byId("error").textContent = data.error;
+            byId("error").scrollIntoView({ block: "nearest" });
+            byId("loading").hidden = true;
+            byId("retry").hidden = !!state;
+            return;
+          }
+          panel = data.result;
+          if (queued) {
+            invoke(queued.event, queued.payload);
+            queued = null;
+          }
+        } else if (data.type !== "panel") return;
+        if (!panel?.data) return;
+        byId("loading").hidden = byId("retry").hidden = true;
+        byId("main").hidden = false;
+        accept(panel.data, event, submitted);
+      }
+
+      function element(tag, className, content) {
+        const el = document.createElement(tag);
+        el.className = className;
+        if (content != null) el.textContent = content;
+        return el;
+      }
+
+      function mark(group, value) {
+        for (const button of group.querySelectorAll("button")) {
+          button.setAttribute("aria-pressed", String(button.value === value));
+        }
+      }
+
+      byId("retry").onclick = byId("refresh").onclick = () => invoke("refresh");
+      let currentTest = false;
+      let lastAudit;
+
+      function verdictLabel(decision) {
+        return {
+          allow: t("ALLOW", "允许"),
+          require_approval: t("APPROVAL", "需确认"),
+          deny: t("DENY", "拦截"),
+        }[decision];
+      }
+
+      function renderAudit() {
+        const auditKey = root.lang + JSON.stringify(state.audit);
+        if (auditKey === lastAudit) return;
+        lastAudit = auditKey;
+        const formatter = new Intl.DateTimeFormat(root.lang, {
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
+          hourCycle: "h23",
+        });
+        const rows = state.audit.map((entry) => {
+          const row = element("li", "");
+          const date = new Date(entry.ts_ms);
+          const time = element("time", "", formatter.format(date));
+          time.dateTime = date.toISOString();
+          time.title = date.toLocaleString(root.lang);
+          const badge = element("span", "pill " + entry.decision, verdictLabel(entry.decision));
+          badge.title = entry.rule;
+          const details = element("div", "summary");
+          details.append(element("code", "", entry.op), entry.summary);
+          const description = [entry.foreground, entry.reason].filter(Boolean).join(" · ");
+          details.append(element("p", "muted", description));
+          row.append(time, badge, details);
+          return row;
+        });
+        byId("events").replaceChildren(...rows);
+        byId("empty").hidden = rows.length > 0;
+        byId("clear").disabled = !rows.length;
+        if (!rows.length) byId("confirm").hidden = true;
+      }
+
+      function render() {
+        const { paused, level, stats, foreground, protected_window_active, dry_run, rules } = state;
+        byId("status").className = paused ? "paused" : "active";
+        byId("condition").textContent = paused ? t("Paused", "已暂停") : t("Active", "运行中");
+        byId("toggleLabel").textContent = paused ? t("Resume", "恢复") : t("Pause", "暂停");
+        byId("level").ariaLabel = t("Protection level", "防护级别");
+        mark(byId("level"), level);
+        for (const key of ["allowed", "approval_required", "denied"]) {
+          byId(key).textContent = stats[key].toLocaleString(root.lang);
+        }
+        const protectedNow = protected_window_active && !paused;
+        byId("windowLabel").textContent = protectedNow
+          ? t("Protected window", "受保护窗口")
+          : t("Foreground", "当前窗口");
+        byId("foreground").textContent = foreground || t("No window", "暂无窗口");
+        byId("foreground").title = foreground;
+        byId("foreground").classList.toggle("protected", protectedNow);
+        byId("verdict").hidden = !currentTest || !dry_run;
+        if (currentTest && dry_run) {
+          byId("verdict").className = dry_run.decision;
+          byId("decision").textContent = verdictLabel(dry_run.decision);
+          byId("rule").textContent = dry_run.rule;
+          byId("reason").textContent = dry_run.reason;
+        }
+        renderAudit();
+        const keywords = rules.protected_keywords.length;
+        const patterns = rules.custom_patterns.length;
+        byId("rules").textContent = [
+          rules.block_destructive_shell
+            ? t("Shell blocking on", "危险命令拦截已开启")
+            : t("Shell blocking off", "危险命令拦截已关闭"),
+          rules.protect_sensitive_windows
+            ? t(keywords + " window keywords", keywords + " 个窗口关键词")
+            : t("Window protection off", "窗口保护已关闭"),
+          patterns ? t(patterns + " custom patterns", patterns + " 条自定义规则") : "",
+          t("Edit in Settings → Desktop → Safety Guard", "在设置 → 桌面协作 → 操作安全护栏中编辑"),
+        ]
+          .filter(Boolean)
+          .join(" · ");
+      }
+
+      function accept(data, event) {
+        // Policy changes invalidate old verdicts, even when the worker retains its last test.
+        if (!state && data.dry_run) {
+          byId("op").value = data.dry_run.op;
+          byId("sample").value = data.dry_run.text;
+          byId("window").value = data.dry_run.foreground;
+          currentTest = true;
+        } else if (event === "test_rule") {
+          currentTest =
+            data.dry_run &&
+            data.dry_run.op === byId("op").value &&
+            data.dry_run.text === byId("sample").value &&
+            data.dry_run.foreground === byId("window").value.trim();
+        } else if (
+          !data.dry_run ||
+          state?.paused !== data.paused ||
+          state?.level !== data.level ||
+          JSON.stringify(state?.rules) !== JSON.stringify(data.rules)
+        ) {
+          currentTest = false;
+        }
+        state = data;
+        render();
+      }
+
+      byId("toggle").onclick = () => invoke("toggle_paused", { paused: !state.paused });
+      for (const button of byId("level").querySelectorAll("button")) {
+        button.onclick = () => invoke("set_level", { level: button.value });
+      }
+      function invalidate() {
+        currentTest = false;
+        byId("verdict").hidden = true;
+      }
+      byId("simulator").oninput = invalidate;
+      for (const chip of document.querySelectorAll(".chip")) {
+        chip.onclick = () => {
+          byId("op").value = chip.value;
+          byId("sample").value = chip.textContent;
+          invalidate();
+          byId("sample").focus();
+        };
+      }
+      byId("test").onclick = () =>
+        invoke("test_rule", {
+          op: byId("op").value,
+          text: byId("sample").value,
+          foreground: byId("window").value.trim(),
+        });
+      for (const input of byId("simulator").querySelectorAll("input")) {
+        input.onkeydown = (e) => {
+          if (e.key === "Enter" && !e.isComposing) byId("test").click();
+        };
+      }
+      byId("clear").onclick = () => {
+        byId("confirm").hidden = false;
+        byId("cancel").focus();
+      };
+      byId("cancel").onclick = () => {
+        byId("confirm").hidden = true;
+        byId("clear").focus();
+      };
+      byId("erase").onclick = () => invoke("clear_audit");
+
+      // Only flagged actions trigger immediate pushes. Refresh allowed entries while visible.
+      setInterval(() => {
+        if (state && !document.hidden && !pending && !byId("error").textContent) invoke("refresh");
+      }, 5000);
+      window.addEventListener("message", receive);
+      window.parent.postMessage({ bridge, type: "ready" }, "*");
+    </script>
+  </body>
+</html>

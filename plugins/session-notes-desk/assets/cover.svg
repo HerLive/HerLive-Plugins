@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 120">
+  <defs>
+    <filter id="s" x="-40%" y="-40%" width="180%" height="180%">
+      <feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="#173d36" flood-opacity=".18" />
+      <feDropShadow dx="0" dy="1" stdDeviation=".8" flood-color="#153730" flood-opacity=".12" />
+    </filter>
+    <linearGradient id="jade" x2=".6" y2="1">
+      <stop stop-color="#83b7a4" />
+      <stop offset=".52" stop-color="#397366" />
+      <stop offset="1" stop-color="#22564c" />
+    </linearGradient>
+    <linearGradient id="mint" x2=".8" y2="1">
+      <stop stop-color="#e4f7ed" />
+      <stop offset=".55" stop-color="#bbd9d0" />
+      <stop offset="1" stop-color="#82b1a5" />
+    </linearGradient>
+    <linearGradient id="glass" x2=".65" y2="1">
+      <stop stop-color="#ffffff" />
+      <stop offset=".6" stop-color="#fafffd" stop-opacity=".88" />
+      <stop offset="1" stop-color="#e0f2ec" stop-opacity=".76" />
+    </linearGradient>
+    <linearGradient id="ribbon" x2="0" y2="1">
+      <stop stop-color="#24564d" />
+      <stop offset=".14" stop-color="#6ca695" />
+      <stop offset="1" stop-color="#397366" />
+    </linearGradient>
+  </defs>
+  <g transform="rotate(-12 111 58)" filter="url(#s)">
+    <rect x="65" y="23" width="92" height="70" rx="9" fill="url(#jade)" stroke="#ffffff75" />
+    <path d="M71 33v50" stroke="#ffffff42" stroke-linecap="round" />
+  </g>
+  <g transform="rotate(-4 119 60)" filter="url(#s)">
+    <rect x="73" y="25" width="92" height="70" rx="9" fill="url(#mint)" stroke="#ffffffa6" />
+  </g>
+  <g transform="rotate(6 129 65)">
+    <g filter="url(#s)">
+      <rect x="83" y="30" width="92" height="70" rx="9" fill="url(#glass)" stroke="#ffffffca" />
+      <path d="M86 91q0 6 7 6h72" fill="none" stroke="#ffffff66" stroke-linecap="round" />
+    </g>
+    <path d="M151 30h12v20l-6-3.6-6 3.6z" fill="url(#ribbon)" stroke="#19473822" stroke-linejoin="round" />
+    <path d="M96 44h32" stroke="#397366" stroke-width="5" stroke-linecap="round" />
+    <g fill="url(#jade)" stroke="#ffffff99">
+      <circle cx="100" cy="59" r="5.8" />
+      <circle cx="100" cy="72" r="5.8" />
+    </g>
+    <path d="M97.4 59l1.8 1.9 3.6-4M97.4 72l1.8 1.9 3.6-4" fill="none" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+    <circle cx="100" cy="85" r="4.9" fill="none" stroke="#79a99e" stroke-width="1.6" />
+    <path d="M113 59h39m-39 13h48m-48 13h29" stroke="#59887f" stroke-opacity=".68" stroke-width="3.6" stroke-linecap="round" />
+  </g>
+</svg>

@@ -1,0 +1,178 @@
+schema_version = 1
+id = "herlive.persona-studio"
+name = "Persona Studio"
+version = "1.0.0"
+description = "Shape HerLive's real-time personality with 8 curated behavioral presets—from proactive Mind Reader and Careful Copilot to Meeting Scribe and Voice Dictation—plus custom prompt authoring."
+author = "HerLive Team"
+min_core_protocol = 1
+permissions = [
+  "personalization:inject",
+  "hook:lifecycle",
+  "ui:header_action",
+  "ui:modal",
+]
+
+[artwork]
+cover = "assets/cover.svg"
+cover_dark = "assets/cover-dark.svg"
+tone = "#6c648c"
+tint = "#d6d1e7"
+
+[i18n.zh-CN]
+name = "协作人设工坊"
+description = "内置 8 套实时交互人设预设（读心快手、谨慎副驾、会议纪要、语音润色、结对工程师等），支持主动度/详略调节与自定义系统提示词。"
+
+[i18n.zh-CN.settings.preset]
+label = "默认人设预设"
+description = "选择会话启动时生效的实时交互行为模式。"
+options = { mind_reader = "读心快手", careful_copilot = "谨慎副驾", meeting_scribe = "会议纪要", voice_dictation = "语音润色", pair_programmer = "结对工程师", screen_tutor = "屏幕导师", quiet_desk = "静默专注", custom = "自定义人设" }
+
+[i18n.zh-CN.settings.user_name]
+label = "你的称呼"
+description = "可选。填写后，HerLive 会在自然对话中以此称呼你。"
+placeholder = "例如：Kermit"
+
+[i18n.zh-CN.settings.proactivity]
+label = "主动介入程度"
+description = "覆盖当前人设的主动开口与预判执行倾向。"
+options = { preset_default = "跟随预设默认", low = "低（仅被动响应）", balanced = "均衡", high = "高（主动推进）" }
+
+[i18n.zh-CN.settings.verbosity]
+label = "回复详略度"
+description = "覆盖当前人设的语音与卡片输出长度。"
+options = { preset_default = "跟随预设默认", terse = "精炼", balanced = "适中", detailed = "详尽" }
+
+[i18n.zh-CN.settings.custom_prompt]
+label = "补充系统指令"
+description = "追加到当前人设之后的自定义行为约束与偏好规则。"
+placeholder = "可选：补充专属行为规范、术语偏好或边界要求..."
+
+[i18n.zh-CN.ui_actions.persona_modal]
+label = "人设工坊"
+title = "协作人设工坊"
+
+[settings]
+mount_section = "general"
+
+[[settings.fields]]
+key = "preset"
+type = "enum"
+label = "Active Preset"
+description = "Behavioral preset injected into HerLive's real-time session profile."
+default = "careful_copilot"
+
+[[settings.fields.options]]
+id = "mind_reader"
+label = "Mind Reader"
+
+[[settings.fields.options]]
+id = "careful_copilot"
+label = "Careful Copilot"
+
+[[settings.fields.options]]
+id = "meeting_scribe"
+label = "Meeting Scribe"
+
+[[settings.fields.options]]
+id = "voice_dictation"
+label = "Voice Dictation"
+
+[[settings.fields.options]]
+id = "pair_programmer"
+label = "Pair Programmer"
+
+[[settings.fields.options]]
+id = "screen_tutor"
+label = "Screen Tutor"
+
+[[settings.fields.options]]
+id = "quiet_desk"
+label = "Quiet Desk"
+
+[[settings.fields.options]]
+id = "custom"
+label = "Custom Persona"
+
+[[settings.fields]]
+key = "user_name"
+type = "string"
+label = "User Name"
+description = "Optional name HerLive uses when addressing you naturally."
+default = ""
+placeholder = "e.g. Kermit"
+
+[[settings.fields]]
+key = "proactivity"
+type = "enum"
+label = "Proactivity"
+description = "Override how proactively HerLive speaks up or anticipates next steps."
+default = "preset_default"
+
+[[settings.fields.options]]
+id = "preset_default"
+label = "Preset Default"
+
+[[settings.fields.options]]
+id = "low"
+label = "Low"
+
+[[settings.fields.options]]
+id = "balanced"
+label = "Balanced"
+
+[[settings.fields.options]]
+id = "high"
+label = "High"
+
+[[settings.fields]]
+key = "verbosity"
+type = "enum"
+label = "Verbosity"
+description = "Override how concise or detailed spoken replies and visual cards are."
+default = "preset_default"
+
+[[settings.fields.options]]
+id = "preset_default"
+label = "Preset Default"
+
+[[settings.fields.options]]
+id = "terse"
+label = "Terse"
+
+[[settings.fields.options]]
+id = "balanced"
+label = "Balanced"
+
+[[settings.fields.options]]
+id = "detailed"
+label = "Detailed"
+
+[[settings.fields]]
+key = "custom_prompt"
+type = "string"
+label = "Custom Instructions"
+description = "Optional behavioral rules appended to the compiled persona profile."
+default = ""
+placeholder = "Optional extra behavioral rules..."
+
+[contributes.personalization]
+template = "Persona Studio is active for this session; follow the behavioral persona profile below."
+
+[contributes.hooks]
+lifecycle = ["onSessionStart"]
+sync_timeout_ms = 500
+
+[[contributes.ui_actions]]
+id = "persona_modal"
+label = "Personas"
+title = "Persona Studio"
+icon = "sparkle"
+icon_path = "M12 3.5 13.7 8.8 19 10.5l-5.3 1.7L12 17.5l-1.7-5.3L5 10.5l5.3-1.7ZM18.5 3.5l.6 1.9 1.9.6-1.9.6-.6 1.9-.6-1.9-1.9-.6 1.9-.6ZM5.5 16.5l.6 1.9 1.9.6-1.9.6-.6 1.9-.6-1.9-1.9-.6 1.9-.6Z"
+mode = "modal"
+renderer = "iframe"
+entry = "ui/index.html"
+default_badge = ""
+
+[contributes.runtime]
+command = ["python3", "worker.py"]
+timeout_ms = 8000

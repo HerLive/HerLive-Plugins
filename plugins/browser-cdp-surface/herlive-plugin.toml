@@ -1,0 +1,110 @@
+schema_version = 1
+id = "herlive.browser-cdp-surface"
+name = "Browser CDP Surface"
+version = "1.0.0"
+description = "Operate a Chrome/Chromium tab directly over Chrome DevTools Protocol (CDP) with real viewport screenshots, DOM links, clicks, typing, scrolling, and navigation—without hijacking your host cursor."
+author = "HerLive Team"
+min_core_protocol = 1
+permissions = ["surface:provide", "network:outbound"]
+
+[artwork]
+cover = "assets/cover.svg"
+cover_dark = "assets/cover-dark.svg"
+tone = "#457687"
+tint = "#c3d9e1"
+
+[i18n.zh-CN]
+name = "浏览器 CDP 协作面"
+description = "通过 Chrome DevTools Protocol 直连浏览器标签页，实现后台截图、点击、输入、滚动与跳转，不抢占本机键鼠焦点。"
+surfaces = { browser-cdp = "浏览器 CDP 标签页" }
+
+[i18n.zh-CN.settings.cdp_host]
+label = "CDP 主机地址"
+description = "Chrome/Chromium 远程调试监听地址（默认为本机回环 127.0.0.1）。"
+placeholder = "127.0.0.1"
+
+[i18n.zh-CN.settings.cdp_port]
+label = "CDP 调试端口"
+description = "启动浏览器时通过 --remote-debugging-port 指定的端口号。"
+
+[i18n.zh-CN.settings.target_url_filter]
+label = "目标标签页过滤"
+description = "可选 URL 或标题子串；留空则自动选择首个常规网页标签页。"
+placeholder = "可选 URL 子串..."
+
+[i18n.zh-CN.settings.viewport_width]
+label = "默认视口宽度"
+description = "无法读取页面 CSS 宽度时使用的后备视口像素宽度。"
+
+[i18n.zh-CN.settings.viewport_height]
+label = "默认视口高度"
+description = "无法读取页面 CSS 高度时使用的后备视口像素高度。"
+
+[i18n.zh-CN.settings.image_quality]
+label = "截图 JPEG 质量"
+description = "Page.captureScreenshot 的 JPEG 压缩质量（40–95）。"
+
+[settings]
+mount_section = "desktop"
+
+[[settings.fields]]
+key = "cdp_host"
+type = "string"
+label = "CDP Host"
+description = "Hostname or IP where Chrome/Chromium remote debugging is listening."
+default = "127.0.0.1"
+placeholder = "127.0.0.1"
+
+[[settings.fields]]
+key = "cdp_port"
+type = "number"
+label = "CDP Port"
+description = "TCP port passed to --remote-debugging-port."
+min = 1024
+max = 65535
+step = 1
+default = 9222
+
+[[settings.fields]]
+key = "target_url_filter"
+type = "string"
+label = "Target URL Filter"
+description = "Optional case-insensitive substring matched against open tab URLs or titles."
+default = ""
+placeholder = "Optional URL substring..."
+
+[[settings.fields]]
+key = "viewport_width"
+type = "number"
+label = "Fallback Viewport Width"
+description = "Default CSS viewport width (px) used before DOM metrics are observed."
+min = 640
+max = 2560
+step = 10
+default = 1280
+
+[[settings.fields]]
+key = "viewport_height"
+type = "number"
+label = "Fallback Viewport Height"
+description = "Default CSS viewport height (px) used before DOM metrics are observed."
+min = 480
+max = 1600
+step = 10
+default = 800
+
+[[settings.fields]]
+key = "image_quality"
+type = "slider"
+label = "Screenshot Quality"
+description = "JPEG quality (40–95) passed to CDP Page.captureScreenshot."
+min = 40
+max = 95
+step = 5
+default = 80
+
+[[contributes.surfaces]]
+id = "browser-cdp"
+label = "Browser Tab (CDP)"
+command = ["python3", "surface.py"]
+timeout_ms = 12000
