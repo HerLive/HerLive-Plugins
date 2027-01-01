@@ -30,6 +30,7 @@
   - [`nordic-slate-skin`](plugins/nordic-slate-skin/README.zh-CN.md)：**北欧冷灰**（冰川岩灰 / 深海黛蓝亮暗语义皮肤）。
   - [`cartoon-hand-cursors`](plugins/cartoon-hand-cursors/docs/README.zh-CN.md)：**灵动创意光标库**（9 款双主题 `custom_svg` 创意矢量与像素光标合集：软萌猫爪、星光魔杖、像素小手、AI 协作名牌、滑翔纸飞机、像素黑猫爪、琥珀/冰白流体箭头与极简柔光圆点，主舞台与桌面实时同步）。
   - [`personal-dictionary`](plugins/personal-dictionary/docs/README.zh-CN.md)：**个人热词库**（前置动态热词偏置 + 毫秒级同音/平翘舌/前后鼻音纠错、防误伤语境黑名单、应用作用域词表与隐私安全的自学习推荐，支持主舞台与右侧栏双入口）。
+  - [`fluxmem-memory`](plugins/fluxmem-memory/docs/README.zh-CN.md)：**FluxMem 长期记忆**（三层自适应认知记忆 `STIM -> MTEM -> LTSM`，按对话特征动态路由线性链/实体图/主题树，内置 BMM 概率分布门控、槽位冲突修订与零 KV 缓存破坏的双通道召回，支持主舞台与右侧栏双入口）。
 - `community/registry.json`：社区认证插件（`verified`）索引，外部开发者只需提 PR 修改此文件即可上架。
 - `skills/herlive-plugin-dev/`：支持 2 秒超时 + ETag + SHA-256 自动升级的 AI Agent 插件开发 Skill。
 - `web/`：零构建矿物玻璃画廊前端，浏览器直接拉取 `registry.json` 动态渲染中英文检索、封面预览、23 项权限说明与自定义源切换。

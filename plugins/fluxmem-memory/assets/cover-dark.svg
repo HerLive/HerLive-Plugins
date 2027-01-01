@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120">
+  <defs>
+    <linearGradient id="fmd-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1A2138"/>
+      <stop offset="100%" stop-color="#111626"/>
+    </linearGradient>
+    <linearGradient id="fmd-top" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#8597FA"/>
+      <stop offset="100%" stop-color="#5366DF"/>
+    </linearGradient>
+    <linearGradient id="fmd-mid" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#6173E3"/>
+      <stop offset="100%" stop-color="#3D4DB8"/>
+    </linearGradient>
+    <linearGradient id="fmd-bot" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#4453B5"/>
+      <stop offset="100%" stop-color="#293585"/>
+    </linearGradient>
+    <filter id="fmd-s" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="#050814" flood-opacity="0.45"/>
+    </filter>
+  </defs>
+  <rect x="2" y="2" width="116" height="116" rx="27" fill="url(#fmd-bg)"/>
+  <g filter="url(#fmd-s)">
+    <path d="M 60 66 L 92 81 L 60 96 L 28 81 Z" fill="url(#fmd-bot)" stroke="#A5B4FC" stroke-opacity="0.45" stroke-width="1.8" stroke-linejoin="round"/>
+    <path d="M 60 46 L 92 61 L 60 76 L 28 61 Z" fill="url(#fmd-mid)" stroke="#C7D2FE" stroke-opacity="0.6" stroke-width="1.8" stroke-linejoin="round"/>
+    <path d="M 60 26 L 92 41 L 60 56 L 28 41 Z" fill="url(#fmd-top)" stroke="#E0E7FF" stroke-opacity="0.85" stroke-width="1.9" stroke-linejoin="round"/>
+    <path d="M 48 41 L 60 35 L 72 41 M 60 35 L 60 47" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="60" cy="35" r="3.3" fill="#FDE047" stroke="#111626" stroke-width="1.2"/>
+    <circle cx="48" cy="41" r="2.6" fill="#FFFFFF"/>
+    <circle cx="72" cy="41" r="2.6" fill="#FFFFFF"/>
+    <circle cx="60" cy="47" r="2.6" fill="#FFFFFF"/>
+  </g>
+  <rect x="2.5" y="2.5" width="115" height="115" rx="26.5" fill="none" stroke="#E0E7FF" stroke-opacity="0.12"/>
+</svg>
