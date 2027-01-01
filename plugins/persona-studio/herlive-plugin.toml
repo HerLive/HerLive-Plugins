@@ -1,7 +1,7 @@
 schema_version = 1
 id = "herlive.persona-studio"
 name = "Assistant Personas"
-version = "1.0.1"
+version = "1.0.2"
 description = "Shape HerLive's real-time personality with 8 curated behavioral presets—from proactive Mind Reader and Careful Copilot to Meeting Scribe and Voice Dictation—plus custom prompt authoring."
 author = "HerLive Team"
 readme = "README.md"

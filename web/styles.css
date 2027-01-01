@@ -156,7 +156,7 @@ svg {
   stroke-linecap: round;
 }
 .container {
-  max-width: 1120px;
+  max-width: 1060px;
   margin: auto;
   padding-inline: var(--gutter);
 }
@@ -331,101 +331,93 @@ main {
 }
 #pluginGrid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
   padding-top: 16px;
 }
 .card {
-  display: block;
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 16px;
   min-width: 0;
   container-type: inline-size;
   color: var(--ink);
   white-space: normal;
-  background: var(--surface);
+  background: var(--surface-inset);
   border: 1px solid var(--line);
-  border-radius: 13px;
-  box-shadow: 0 3px 8px #21324505;
+  border-radius: 16px;
+  box-shadow: 0 2px 8px #21324505;
   transition:
-    box-shadow 0.24s,
-    border-color 0.24s;
-  overflow: hidden;
+    box-shadow 0.2s,
+    border-color 0.2s,
+    background-color 0.2s;
 }
 .card:hover {
   text-decoration: none;
   border-color: var(--edge-outer);
   box-shadow: 0 4px 14px #21324510;
 }
-.caption {
+.card-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.card-head {
   display: flex;
   align-items: center;
-  gap: 8px;
-  min-height: 54px;
-  padding: 10px 14px;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 28px;
 }
-.caption strong {
+.card-identity {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+}
+.card-identity strong {
   flex: 0 1 auto;
   min-width: 0;
   font-size: 14px;
-  font-weight: 550;
-  line-height: 22px;
+  font-weight: 600;
+  line-height: 20px;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.caption-meta {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  flex: none;
-  min-width: 0;
-}
-@container (max-width: 315px) {
-  .caption {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-content: center;
-    row-gap: 5px;
-    column-gap: 8px;
-    min-height: 66px;
-  }
-  .view {
-    grid-area: 1/2/3;
-    align-self: center;
-    margin-left: 0;
-  }
-}
-.cat-tag {
-  display: inline-flex;
-  align-items: center;
-  height: 19px;
-  padding: 0 6px;
-  border-radius: 5px;
-  font-size: 11px;
+.cat-meta {
+  font-size: 12px;
   line-height: 1;
-  font-weight: 480;
   color: var(--secondary);
-  background: color-mix(in srgb, var(--control-hover) 60%, transparent);
-  border: 1px solid var(--line);
   white-space: nowrap;
   flex: none;
 }
+.cat-meta::before {
+  content: "·";
+  margin-right: 4px;
+  opacity: 0.72;
+}
 .trust-tag {
-  font-size: 11.5px;
-  line-height: 19px;
+  font-size: 12px;
+  line-height: 1;
   color: var(--secondary);
   white-space: nowrap;
 }
 .official-badge {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
-  height: 19px;
+  gap: 4px;
   padding: 0;
   background: none;
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1;
   font-weight: 500;
-  color: color-mix(in srgb, var(--call-fill) 78%, var(--secondary));
+  color: color-mix(in srgb, var(--call-fill) 82%, var(--secondary));
   white-space: nowrap;
   flex: none;
 }
@@ -437,42 +429,42 @@ main {
   stroke-linejoin: round;
 }
 #drawerBadge .official-badge {
-  height: 22px;
-  padding: 0 8px 0 6px;
+  height: 24px;
+  padding: 0 8px;
   border-radius: 999px;
   background: color-mix(in srgb, var(--call-fill) 10%, transparent);
   color: var(--call-fill);
   font-size: 12px;
   gap: 4px;
 }
+.card-desc {
+  margin: 0;
+  color: var(--secondary);
+  font-size: 12px;
+  line-height: 1.6;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-wrap: pretty;
+}
 .view {
-  margin-left: auto;
   flex: none;
   display: inline-flex;
   align-items: center;
-  height: 26px;
-  padding: 0 9px 0 11px;
+  height: 28px;
+  padding: 0 12px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--call-fill) 11%, transparent);
+  background: color-mix(in srgb, var(--call-fill) 10%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--call-fill) 16%, transparent);
   color: var(--call-fill);
   font-size: 12px;
-  font-weight: 520;
+  font-weight: 540;
   line-height: 1;
   transition:
     background-color 0.2s,
     color 0.2s,
     box-shadow 0.2s;
-}
-.view::after {
-  content: "";
-  display: inline-block;
-  width: 5px;
-  height: 5px;
-  border: solid currentColor;
-  border-width: 1.25px 1.25px 0 0;
-  transform: rotate(45deg);
-  margin: 0 1px 0 5px;
 }
 .card:hover .view {
   background: var(--call-fill);
@@ -480,16 +472,21 @@ main {
   color: var(--call-ink);
 }
 .art {
+  flex: none;
   display: block;
-  height: 113px;
+  width: 56px;
+  height: 56px;
+  border-radius: 22.5%;
   overflow: hidden;
   color: var(--tone);
+}
+.art-fallback {
   background:
     radial-gradient(ellipse at 25% 8%, #ffffff54, transparent 73%),
     linear-gradient(140deg, color-mix(in srgb, var(--tint) 40%, white), var(--tint));
-  box-shadow: inset 0 0 0 1px #16202b06;
+  box-shadow: inset 0 0 0 1px #16202b0a;
 }
-[data-theme="dark"] .art {
+[data-theme="dark"] .art-fallback {
   background:
     radial-gradient(ellipse at 50% 78%, color-mix(in srgb, var(--tone) 46%, transparent), transparent 82%),
     linear-gradient(140deg, color-mix(in srgb, var(--tone) 28%, #20252e), #20232a);
@@ -500,13 +497,13 @@ main {
   width: 100%;
   height: 100%;
   display: block;
-  transition: transform 0.5s var(--ease);
+  transition: transform 0.36s var(--ease);
 }
 .art .cover-img {
   object-fit: contain;
 }
 .card:hover .art :is(svg, .cover-img) {
-  transform: scale(1.055);
+  transform: scale(1.04);
 }
 .remote {
   --tone: #4b6a8a;
@@ -608,16 +605,30 @@ dialog::backdrop {
   margin-right: -8px;
   padding: 8px;
 }
+.drawer-hero {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+.drawer-hero-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
 #preview .art {
-  height: 167px;
-  border-radius: 12px;
+  width: 64px;
+  height: 64px;
+  border-radius: 22.5%;
 }
 .drawer-title {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: 18px;
+  margin-top: 0;
 }
 .drawer-title h2 {
   margin-top: 0;
@@ -627,19 +638,20 @@ dialog::backdrop {
   align-items: center;
 }
 h2 {
-  font-weight: 550;
-  font-size: 19px;
-  letter-spacing: -0.4px;
-  margin-top: 18px;
+  font-weight: 600;
+  font-size: 18px;
+  letter-spacing: -0.35px;
+  margin-top: 0;
 }
 #description {
-  margin: 8px 0;
-  line-height: 1.7;
+  margin: 0;
+  line-height: 1.65;
   color: var(--secondary);
+  text-wrap: pretty;
 }
 .byline {
   flex-wrap: wrap;
-  margin: 5px 0 18px;
+  margin: 2px 0 0;
 }
 #readmeSection {
   border-top: 1px solid var(--line);
@@ -1010,17 +1022,12 @@ code {
   bottom: var(--bottom);
 }
 
-@media (max-width: 1000px) {
-  #pluginGrid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@media (max-width: 760px) {
+@media (max-width: 839px) {
   .topbar .container {
     flex-wrap: wrap;
     align-content: center;
-    row-gap: 2px;
-    min-height: 94px;
+    row-gap: 4px;
+    min-height: 88px;
   }
   h1 {
     font-size: 18px;
@@ -1029,50 +1036,69 @@ code {
     order: 1;
     width: 100%;
     justify-content: space-between;
-    gap: 4px;
+    gap: 8px;
     font-size: 12px;
   }
   .preferences::before {
     display: none;
   }
   .tabs {
-    gap: 14px;
+    gap: 16px;
   }
   .search {
-    width: 145px;
+    width: 160px;
   }
 }
-@media (max-width: 620px) {
+@media (max-width: 599px) {
   #pluginGrid {
     grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .card {
+    gap: 12px;
+    padding: 12px;
+  }
+  .card .art {
+    width: 48px;
+    height: 48px;
+  }
+  #preview .art {
+    width: 56px;
+    height: 56px;
+  }
+  .view {
+    min-height: 36px;
   }
   .toolbar {
     flex-direction: column-reverse;
     align-items: stretch;
-    gap: 4px;
+    gap: 8px;
   }
   .tabs {
     justify-content: flex-start;
-    gap: 14px;
-    font-size: 12px;
+    height: 44px;
+    gap: 16px;
+    font-size: 13px;
   }
   .search {
     width: 100%;
-    padding-inline: 10px;
+    min-height: 44px;
+    padding-inline: 12px;
     border-radius: 8px;
     background: var(--control-hover);
   }
   .skill {
     gap: 4px;
-    padding: 7px 10px;
+    padding: 8px 12px;
     flex-wrap: wrap;
     justify-content: space-between;
   }
   .skill button {
-    padding-inline: 4px;
+    min-height: 36px;
+    padding-inline: 8px;
   }
   .skill > span {
-    gap: 5px;
+    gap: 6px;
   }
 }
 @media (max-width: 460px) {

@@ -387,7 +387,7 @@ def _validate_artwork_file(
         if "<svg" not in text.lower():
             errors.append(f"{label} must contain an <svg> root element")
         if require_viewbox and not SVG_VIEWBOX_RE.search(text):
-            errors.append(f"{label} must declare a viewBox attribute (recommended: 0 0 240 120)")
+            errors.append(f"{label} must declare a viewBox attribute (recommended: 0 0 120 120)")
         if SVG_FORBIDDEN_TAG_RE.search(text):
             errors.append(f"{label} contains forbidden active/embedded SVG element")
         if SVG_EVENT_HANDLER_RE.search(text):
@@ -946,7 +946,8 @@ def validate_plugin(plugin_dir: Path) -> tuple[dict[str, Any] | None, list[str]]
                                     or not raw_svg.strip().lower().endswith(".svg")
                                 ):
                                     errors.append(
-                                        f"{label}.svg.{skey} must be a relative .svg under 'assets/'"
+                                        f"{label}.svg.{skey} must be a relative .svg "
+                                        "under 'assets/'"
                                     )
                                 elif checked_svg is not None:
                                     if not checked_svg.is_file():

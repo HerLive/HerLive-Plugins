@@ -1,139 +1,29 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 120">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
   <defs>
-    <filter id="s" x="-45%" y="-45%" width="190%" height="190%">
-      <feDropShadow dx="0" dy="5" stdDeviation="4.5" flood-color="#080b12" flood-opacity=".38" />
-      <feDropShadow dx="0" dy="1" stdDeviation="1" flood-color="#080b12" flood-opacity=".24" />
+    <linearGradient id="ch-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#2C1E1D"/>
+      <stop offset="100%" stop-color="#3B2421"/>
+    </linearGradient>
+    <radialGradient id="ch-glove" cx=".38" cy=".30" r=".78">
+      <stop stop-color="#FFFFFF"/>
+      <stop offset=".68" stop-color="#F4F7FC"/>
+      <stop offset="1" stop-color="#D9E3F2"/>
+    </radialGradient>
+    <linearGradient id="ch-cuff" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#FF7A69"/>
+      <stop offset="1" stop-color="#E04735"/>
+    </linearGradient>
+    <filter id="ch-s" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="4" stdDeviation="3.5" flood-color="#1E100D" flood-opacity=".22"/>
     </filter>
-    <radialGradient id="halo" cx=".45" cy=".45" r=".55">
-      <stop stop-color="#ff9180" stop-opacity=".34" />
-      <stop offset=".55" stop-color="#ff6b57" stop-opacity=".14" />
-      <stop offset="1" stop-color="#ff6b57" stop-opacity="0" />
-    </radialGradient>
-    <radialGradient id="glove" cx=".36" cy=".28" r=".8">
-      <stop stop-color="#ffffff" />
-      <stop offset=".68" stop-color="#eef3fb" />
-      <stop offset="1" stop-color="#cbd7ea" />
-    </radialGradient>
-    <linearGradient id="cuff" x1="0" y1="0" x2="1" y2="1">
-      <stop stop-color="#ff8c7a" />
-      <stop offset="1" stop-color="#e04735" />
-    </linearGradient>
-    <linearGradient id="trail" x1="1" y1=".2" x2="0" y2=".9">
-      <stop stop-color="#ff6b57" stop-opacity="0" />
-      <stop offset=".45" stop-color="#ff9180" stop-opacity=".42" />
-      <stop offset="1" stop-color="#fadcd6" stop-opacity=".68" />
-    </linearGradient>
-    <linearGradient id="star" x1="0" y1="0" x2="1" y2="1">
-      <stop stop-color="#fef9c3" />
-      <stop offset=".55" stop-color="#facc15" />
-      <stop offset="1" stop-color="#eab308" />
-    </linearGradient>
   </defs>
-
-  <!-- Subtle luminous tap ripple rings around the fingertip -->
-  <circle cx="92" cy="40" r="35" fill="url(#halo)" />
-  <circle cx="92" cy="40" r="21" fill="none" stroke="#ffffff" stroke-opacity=".34" stroke-width="1.2" />
-  <circle cx="92" cy="40" r="31" fill="none" stroke="#ff9180" stroke-opacity=".34" stroke-width="1" stroke-dasharray="3 4" />
-
-  <!-- Graceful spring-flight swoop arc trailing behind the cuff -->
-  <path
-    d="M 186 70 Q 168 96 138 86"
-    fill="none"
-    stroke="url(#trail)"
-    stroke-width="6.5"
-    stroke-linecap="round"
-  />
-  <path
-    d="M 182 59 Q 166 78 144 76"
-    fill="none"
-    stroke="#fadcd6"
-    stroke-opacity=".48"
-    stroke-width="2"
-    stroke-linecap="round"
-    stroke-dasharray="7 5"
-  />
-
-  <!-- Sculpted floating cartoon glove (matching HerLive sculpted_hand geometry) -->
-  <g filter="url(#s)" transform="translate(92 40) rotate(-132) scale(1.75)">
-    <path
-      d="M -33 -7.0 C -28.5 -10.7 -23.6 -12.5 -19.6 -12.1 C -17.4 -16.5 -12.9 -18.9 -9.8 -16.7 C -5.6 -14.9 -7.2 -9.3 -13.6 -8.5 C -8.6 -8.9 -8.9 -4.65 0 -4.05 C 3.5 -3.75 3.7 3.75 0 4.15 C -7.7 4.55 -8.6 4.0 -10.2 4.4 C -5.6 5.0 -6.1 10.55 -12.2 10.75 C -9.0 11.55 -10.4 15.9 -16.4 15.5 C -23.9 15.3 -29.8 11.7 -33 7.4 Z"
-      fill="url(#glove)"
-      stroke="#111622"
-      stroke-width="2.0"
-      stroke-linejoin="round"
-    />
-    <!-- Knuckle creases -->
-    <path
-      d="M -11.2 4.5 Q -15.9 5.0 -17.5 7.0 M -13.0 10.65 Q -17.3 11.0 -18.9 12.3"
-      fill="none"
-      stroke="#1e293b"
-      stroke-opacity=".30"
-      stroke-width="1.4"
-      stroke-linecap="round"
-    />
-    <!-- Dorsal cartoon glove stitches -->
-    <path
-      d="M -25.3 -2.2 L -20.1 -1.6 M -25.6 2.4 L -20.3 2.0"
-      fill="none"
-      stroke="#1e293b"
-      stroke-opacity=".48"
-      stroke-width="1.45"
-      stroke-linecap="round"
-    />
-    <!-- Mineral-glass specular fingertip highlight -->
-    <ellipse
-      cx="-2.4"
-      cy="-1.5"
-      rx="2.6"
-      ry="1.15"
-      transform="rotate(-9 -2.4 -1.5)"
-      fill="#ffffff"
-      fill-opacity=".96"
-    />
-    <!-- Rolled coral wrist cuff + gold stud -->
-    <rect
-      x="-38.8"
-      y="-9.8"
-      width="9.4"
-      height="19.6"
-      rx="4.7"
-      fill="url(#cuff)"
-      stroke="#111622"
-      stroke-width="2.0"
-    />
-    <path
-      d="M -35.6 -5.8 L -35.6 5.8"
-      stroke="#ffffff"
-      stroke-opacity=".48"
-      stroke-width="1.2"
-      stroke-linecap="round"
-    />
-    <circle cx="-33.8" cy="0" r="2.1" fill="#facc15" stroke="#111622" stroke-width="1.1" />
+  <rect width="120" height="120" rx="27" fill="url(#ch-bg)"/>
+  <g filter="url(#ch-s)" transform="translate(47 45) rotate(-132) scale(1.78)">
+    <path d="M -33 -7.0 C -28.5 -10.7 -23.6 -12.5 -19.6 -12.1 C -17.4 -16.5 -12.9 -18.9 -9.8 -16.7 C -5.6 -14.9 -7.2 -9.3 -13.6 -8.5 C -8.6 -8.9 -8.9 -4.65 0 -4.05 C 3.5 -3.75 3.7 3.75 0 4.15 C -7.7 4.55 -8.6 4.0 -10.2 4.4 C -5.6 5.0 -6.1 10.55 -12.2 10.75 C -9.0 11.55 -10.4 15.9 -16.4 15.5 C -23.9 15.3 -29.8 11.7 -33 7.4 Z"
+      fill="url(#ch-glove)" stroke="#1E2430" stroke-width="2.05" stroke-linejoin="round"/>
+    <path d="M -25.3 -2.2 L -20.1 -1.6 M -25.6 2.4 L -20.3 2.0" fill="none" stroke="#1E293B" stroke-opacity=".46" stroke-width="1.5" stroke-linecap="round"/>
+    <rect x="-38.8" y="-9.8" width="9.4" height="19.6" rx="4.7" fill="url(#ch-cuff)" stroke="#1E2430" stroke-width="2.05"/>
+    <circle cx="-33.8" cy="0" r="2.1" fill="#FACC15" stroke="#1E2430" stroke-width="1.15"/>
   </g>
-
-  <!-- Celebratory star-tap sparkle bursts & pop-heart accent -->
-  <g filter="url(#s)">
-    <path
-      d="M 67 21 L 69.2 27.2 L 75.5 29.4 L 69.2 31.6 L 67 37.8 L 64.8 31.6 L 58.5 29.4 L 64.8 27.2 Z"
-      fill="url(#star)"
-      stroke="#111622"
-      stroke-width="1.15"
-      stroke-linejoin="round"
-    />
-    <path
-      d="M 111 17 L 112.4 20.8 L 116.2 22.2 L 112.4 23.6 L 111 27.4 L 109.6 23.6 L 105.8 22.2 L 109.6 20.8 Z"
-      fill="url(#star)"
-      stroke="#111622"
-      stroke-width="1"
-      stroke-linejoin="round"
-    />
-    <path
-      d="M 63 59.5 C 58.5 56 56 52.8 57.3 49.8 C 58.4 47.4 61.4 47.6 63 50.1 C 64.6 47.6 67.6 47.4 68.7 49.8 C 70 52.8 67.5 56 63 59.5 Z"
-      fill="#fb7185"
-      stroke="#111622"
-      stroke-width="1.1"
-      stroke-linejoin="round"
-    />
-    <circle cx="80" cy="19" r="2.2" fill="#ffffff" fill-opacity=".82" />
-  </g>
+  <path d="M 31 21 L 33.4 27.6 L 40 30 L 33.4 32.4 L 31 39 L 28.6 32.4 L 22 30 L 28.6 27.6 Z" fill="#FACC15" stroke="#1E2430" stroke-width="1.8" stroke-linejoin="round"/>
 </svg>

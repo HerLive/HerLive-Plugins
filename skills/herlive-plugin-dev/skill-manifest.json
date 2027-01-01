@@ -4,11 +4,11 @@
   "changelog": "Initial release of herlive-plugin-dev skill, contract reference, and tooling.",
   "base_url": "https://herlive.github.io/HerLive-Plugins/skills/herlive-plugin-dev",
   "files": {
-    "SKILL.md": "6d69942b8f87c612e3194aecc5861e9ef11a2562a6d08e58da126fe7940c4b5d",
-    "references/artwork-guide.md": "8ca24d46f75ed5d6a9ad425474d7e13f4fdfa31f66320e4ba25146fa19b12676",
-    "references/plugin-contract.md": "6ecc7515c88e30f7c773ad3f31eaf7bfc1457b1aef33c18afd5cb9bf33fb5fa7",
+    "SKILL.md": "09058786502a36d26795a765f91f87420b8466c7f912f30eb1cc96ad141bbb8e",
+    "references/artwork-guide.md": "c0066319b8544286256d22223d1738daf3f2df1778edc93a84453796643b2114",
+    "references/plugin-contract.md": "0561cdc2d589c51914a2e0c4533a43791713abe5e5bea8c4db5098414813835e",
     "scripts/check_update.py": "54d914cadf357e1654f9b5caae70bef2a5bf24184f37173dd7f880483ea0a759",
-    "scripts/scaffold_plugin.py": "57beab1d04300259b87c8efe7b62d4529e567e96825f02c797f5fe168d38265f",
-    "scripts/verify_plugin.py": "146bc95874d5b1c42036cb3b266422aa36c9570f4669772e9b92f3d7dbdb129a"
+    "scripts/scaffold_plugin.py": "fefe94dc436171de082ac4b7b2519b159fc3e44c20a2296498be0684dd01a9b1",
+    "scripts/verify_plugin.py": "ffcdaa72899d3d41d8efd8bbfe4f1ffb3c43e925d2191a884adb187fa875f127"
   }
 }

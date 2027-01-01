@@ -27,17 +27,17 @@ _SLOT_ARTWORK_PALETTE: dict[str, tuple[str, str]] = {
 
 
 def _cover_svg_source(slot: str) -> str:
-    tone, _ = _SLOT_ARTWORK_PALETTE.get(slot, ("#4b6a8a", "#c5d7e9"))
+    tone, tint = _SLOT_ARTWORK_PALETTE.get(slot, ("#4b6a8a", "#c5d7e9"))
     if slot == "skin":
         body = "\n".join(
             [
                 '  <g filter="url(#s)">',
-                '    <circle cx="91" cy="60" r="32" fill="#c68d6a" fill-opacity=".82"',
+                '    <circle cx="46" cy="60" r="22" fill="#c68d6a" fill-opacity=".86"',
                 '      stroke="#ffffffaa" />',
-                '    <circle cx="120" cy="60" r="32" fill="#ebc29e" fill-opacity=".84"',
-                '      stroke="#ffffffaa" />',
-                '    <circle cx="149" cy="60" r="32" fill="#ffefdb" fill-opacity=".88"',
-                '      stroke="#ffffffcc" />',
+                '    <circle cx="60" cy="60" r="22" fill="#ebc29e" fill-opacity=".88"',
+                '      stroke="#ffffffbb" />',
+                '    <circle cx="74" cy="60" r="22" fill="#ffefdb" fill-opacity=".92"',
+                '      stroke="#ffffffdd" />',
                 "  </g>",
             ]
         )
@@ -45,11 +45,11 @@ def _cover_svg_source(slot: str) -> str:
         body = "\n".join(
             [
                 '  <g filter="url(#s)">',
-                '    <rect x="52" y="22" width="84" height="64" rx="8"',
+                '    <rect x="22" y="26" width="54" height="44" rx="8"',
                 '      fill="url(#glass)" stroke="#ffffffaa" />',
-                '    <rect x="86" y="34" width="100" height="64" rx="8"',
+                '    <rect x="44" y="48" width="54" height="44" rx="8"',
                 '      fill="url(#glass)" stroke="#ffffffcc" />',
-                f'    <path d="M126 66h28m-9-9 9 9-9 9" fill="none" stroke="{tone}"',
+                f'    <path d="M62 70h18m-6-6 6 6-6 6" fill="none" stroke="{tone}"',
                 '      stroke-width="2.4" stroke-linecap="round" />',
                 "  </g>",
             ]
@@ -58,14 +58,14 @@ def _cover_svg_source(slot: str) -> str:
         body = "\n".join(
             [
                 '  <g filter="url(#s)">',
-                '    <rect x="54" y="22" width="108" height="42" rx="11"',
+                '    <rect x="22" y="26" width="60" height="32" rx="10"',
                 '      fill="url(#glass)" stroke="#ffffffb0" />',
-                f'    <rect x="82" y="54" width="104" height="42" rx="11" fill="{tone}"',
-                '      fill-opacity=".88" stroke="#ffffff88" />',
-                '    <path d="M68 38h52M68 48h72" stroke="#606d7a" stroke-width="2.8"',
+                f'    <rect x="38" y="62" width="60" height="32" rx="10" fill="{tone}"',
+                '      fill-opacity=".9" stroke="#ffffff88" />',
+                '    <path d="M34 38h28M34 46h38" stroke="#606d7a" stroke-width="2.6"',
                 '      stroke-linecap="round" opacity=".55" />',
-                '    <path d="M96 70h58M96 80h40" stroke="#ffffff" stroke-width="2.8"',
-                '      stroke-linecap="round" opacity=".82" />',
+                '    <path d="M50 74h34M50 82h22" stroke="#ffffff" stroke-width="2.6"',
+                '      stroke-linecap="round" opacity=".86" />',
                 "  </g>",
             ]
         )
@@ -73,35 +73,40 @@ def _cover_svg_source(slot: str) -> str:
         body = "\n".join(
             [
                 '  <g filter="url(#s)">',
-                '    <rect x="64" y="28" width="112" height="8" rx="4" fill="url(#glass)" />',
-                f'    <circle cx="98" cy="32" r="9.5" fill="{tone}"',
+                '    <rect x="26" y="34" width="68" height="7" rx="3.5" fill="url(#glass)" />',
+                f'    <circle cx="46" cy="37.5" r="8" fill="{tone}"',
                 '      stroke="#ffffff" stroke-width="2" />',
-                '    <rect x="64" y="56" width="112" height="8" rx="4" fill="url(#glass)" />',
-                f'    <circle cx="146" cy="60" r="9.5" fill="{tone}"',
+                '    <rect x="26" y="56.5" width="68" height="7" rx="3.5" fill="url(#glass)" />',
+                f'    <circle cx="76" cy="60" r="8" fill="{tone}"',
                 '      stroke="#ffffff" stroke-width="2" />',
-                '    <rect x="64" y="84" width="112" height="8" rx="4" fill="url(#glass)" />',
-                f'    <circle cx="114" cy="88" r="9.5" fill="{tone}"',
+                '    <rect x="26" y="79" width="68" height="7" rx="3.5" fill="url(#glass)" />',
+                f'    <circle cx="56" cy="82.5" r="8" fill="{tone}"',
                 '      stroke="#ffffff" stroke-width="2" />',
                 "  </g>",
             ]
         )
     return "\n".join(
         [
-            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 120">',
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">',
             "  <defs>",
-            '    <filter id="s" x="-40%" y="-40%" width="180%" height="180%">',
-            '      <feDropShadow dx="0" dy="4" stdDeviation="4"',
-            '        flood-color="#1c2434" flood-opacity=".18" />',
-            '      <feDropShadow dx="0" dy="1" stdDeviation=".8"',
-            '        flood-color="#1c2434" flood-opacity=".10" />',
+            '    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">',
+            '      <stop offset="0" stop-color="#ffffff" />',
+            f'      <stop offset="1" stop-color="{tint}" />',
+            "    </linearGradient>",
+            '    <filter id="s" x="-30%" y="-30%" width="160%" height="160%">',
+            '      <feDropShadow dx="0" dy="3" stdDeviation="3.5"',
+            '        flood-color="#1c2434" flood-opacity=".16" />',
             "    </filter>",
             '    <linearGradient id="glass" x2=".8" y2="1">',
             '      <stop stop-color="#ffffff" />',
-            '      <stop offset=".5" stop-color="#ffffff" stop-opacity=".76" />',
-            '      <stop offset="1" stop-color="#f7fafe" stop-opacity=".55" />',
+            '      <stop offset=".5" stop-color="#ffffff" stop-opacity=".82" />',
+            '      <stop offset="1" stop-color="#f7fafe" stop-opacity=".62" />',
             "    </linearGradient>",
             "  </defs>",
+            '  <rect x="2" y="2" width="116" height="116" rx="27" fill="url(#bg)" />',
             body,
+            '  <rect x="2.5" y="2.5" width="115" height="115" rx="26.5" fill="none"',
+            '    stroke="#0f172a" stroke-opacity=".08" />',
             "</svg>",
             "",
         ]

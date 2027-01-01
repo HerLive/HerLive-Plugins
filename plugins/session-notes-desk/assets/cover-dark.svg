@@ -1,50 +1,21 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 120">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
   <defs>
-    <filter id="s" x="-40%" y="-40%" width="180%" height="180%">
-      <feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="#070f0d" flood-opacity=".35" />
-      <feDropShadow dx="0" dy="1" stdDeviation=".8" flood-color="#070f0d" flood-opacity=".22" />
-    </filter>
-    <linearGradient id="jade" x2=".6" y2="1">
-      <stop stop-color="#8ec9b6" />
-      <stop offset=".52" stop-color="#78b4a3" />
-      <stop offset="1" stop-color="#34695e" />
+    <linearGradient id="sn-head" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#F7BD36"/>
+      <stop offset="100%" stop-color="#E59F14"/>
     </linearGradient>
-    <linearGradient id="mint" x2=".8" y2="1">
-      <stop stop-color="#86bbaa" />
-      <stop offset=".55" stop-color="#548577" />
-      <stop offset="1" stop-color="#30594f" />
-    </linearGradient>
-    <linearGradient id="glass" x2=".65" y2="1">
-      <stop stop-color="#42665e" />
-      <stop offset=".6" stop-color="#243e38" stop-opacity=".94" />
-      <stop offset="1" stop-color="#1c322d" stop-opacity=".95" />
-    </linearGradient>
-    <linearGradient id="ribbon" x2="0" y2="1">
-      <stop stop-color="#24564d" />
-      <stop offset=".14" stop-color="#aedccc" />
-      <stop offset="1" stop-color="#78b4a3" />
-    </linearGradient>
+    <clipPath id="sn-sq"><rect width="120" height="120" rx="27"/></clipPath>
   </defs>
-  <g transform="rotate(-12 111 58)" filter="url(#s)">
-    <rect x="65" y="23" width="92" height="70" rx="9" fill="url(#jade)" stroke="#ffffff52" />
-    <path d="M71 33v50" stroke="#ffffff42" stroke-linecap="round" />
-  </g>
-  <g transform="rotate(-4 119 60)" filter="url(#s)">
-    <rect x="73" y="25" width="92" height="70" rx="9" fill="url(#mint)" stroke="#ffffff70" />
-  </g>
-  <g transform="rotate(6 129 65)">
-    <g filter="url(#s)">
-      <rect x="83" y="30" width="92" height="70" rx="9" fill="url(#glass)" stroke="#c5f3e488" />
-      <path d="M86 91q0 6 7 6h72" fill="none" stroke="#ffffff26" stroke-linecap="round" />
-    </g>
-    <path d="M151 30h12v20l-6-3.6-6 3.6z" fill="url(#ribbon)" stroke="#19473822" stroke-linejoin="round" />
-    <path d="M96 44h32" stroke="#c4e6da" stroke-width="5" stroke-linecap="round" />
-    <g fill="url(#jade)" stroke="#ffffff99">
-      <circle cx="100" cy="59" r="5.8" />
-      <circle cx="100" cy="72" r="5.8" />
-    </g>
-    <path d="M97.4 59l1.8 1.9 3.6-4M97.4 72l1.8 1.9 3.6-4" fill="none" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
-    <circle cx="100" cy="85" r="4.9" fill="none" stroke="#90bbae" stroke-width="1.6" />
-    <path d="M113 59h39m-39 13h48m-48 13h29" stroke="#bbd9d0" stroke-opacity=".68" stroke-width="3.6" stroke-linecap="round" />
+  <g clip-path="url(#sn-sq)">
+    <rect width="120" height="120" fill="#242832"/>
+    <rect x="0" y="0" width="120" height="32" fill="url(#sn-head)"/>
+    <line x1="0" y1="33" x2="120" y2="33" stroke="#D18D0A" stroke-opacity=".35" stroke-width="2"/>
+    <line x1="18" y1="64" x2="102" y2="64" stroke="#363C4A" stroke-width="1.5"/>
+    <line x1="18" y1="92" x2="102" y2="92" stroke="#363C4A" stroke-width="1.5"/>
+    <circle cx="29" cy="50" r="8.5" fill="#10B981"/>
+    <path d="M25.2 50.2 L28 53 L33.2 47.5" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="45" y="46.5" width="48" height="7" rx="3.5" fill="#E2E8F0"/>
+    <circle cx="29" cy="78" r="8" fill="none" stroke="#64748B" stroke-width="2.2"/>
+    <rect x="45" y="74.5" width="38" height="7" rx="3.5" fill="#64748B"/>
   </g>
 </svg>

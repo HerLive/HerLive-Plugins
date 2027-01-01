@@ -355,12 +355,16 @@ function element(tag, text, className) {
   return node;
 }
 
-function createOfficialBadge(label) {
+function createOfficialBadge(label, { iconOnly = false } = {}) {
   const badge = element("span", "", "official-badge");
+  if (iconOnly) {
+    badge.title = label;
+    badge.setAttribute("aria-label", label);
+  }
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   svg.setAttribute("class", "official-badge-icon");
-  svg.setAttribute("width", "12");
-  svg.setAttribute("height", "12");
+  svg.setAttribute("width", "13");
+  svg.setAttribute("height", "13");
   svg.setAttribute("viewBox", "0 0 24 24");
   svg.setAttribute("aria-hidden", "true");
   const shield = document.createElementNS(svg.namespaceURI, "path");
@@ -371,13 +375,14 @@ function createOfficialBadge(label) {
   const check = document.createElementNS(svg.namespaceURI, "path");
   check.setAttribute("d", "m9 12 2 2 4-4");
   svg.append(shield, check);
-  badge.append(svg, element("span", label));
+  badge.append(svg);
+  if (!iconOnly) badge.append(element("span", label));
   return badge;
 }
 
 function fallbackSvg(art) {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  svg.setAttribute("viewBox", "0 0 240 120");
+  svg.setAttribute("viewBox", "0 0 120 120");
   svg.setAttribute("aria-hidden", "true");
   const use = document.createElementNS(svg.namespaceURI, "use");
   use.setAttribute("href", "#" + art);
@@ -399,10 +404,14 @@ function artwork(plugin) {
     img.alt = "";
     img.loading = "lazy";
     img.decoding = "async";
-    img.onerror = () => cover.replaceChildren(fallbackSvg(plugin.art));
+    img.onerror = () => {
+      cover.classList.add("art-fallback");
+      cover.replaceChildren(fallbackSvg(plugin.art));
+    };
     cover.append(img);
     return cover;
   }
+  cover.classList.add("art-fallback");
   cover.append(fallbackSvg(plugin.art));
   return cover;
 }
@@ -475,16 +484,19 @@ function renderGallery() {
       history.pushState({ fromGallery: true }, "", card.href);
       syncDrawer();
     };
-    const caption = element("span", "", "caption");
-    const meta = element("span", "", "caption-meta");
-    meta.append(element("span", t[plugin.category], "cat-tag"));
+    const body = element("span", "", "card-body");
+    const head = element("span", "", "card-head");
+    const identity = element("span", "", "card-identity");
+    identity.append(element("strong", name));
     if (plugin.trust === "official" && !state.customFeed) {
-      meta.append(createOfficialBadge(t.official));
+      identity.append(createOfficialBadge(t.official, { iconOnly: true }));
     } else if (plugin.trust === "verified" && !state.customFeed) {
-      meta.append(element("span", t.verified, "trust-tag"));
+      identity.append(element("span", t.verified, "trust-tag"));
     }
-    caption.append(element("strong", name), meta, element("span", t.view, "view"));
-    card.append(artwork(plugin), caption);
+    identity.append(element("span", t[plugin.category], "cat-meta"));
+    head.append(identity, element("span", t.view, "view"));
+    body.append(head, element("p", description || plugin.id, "card-desc"));
+    card.append(artwork(plugin), body);
     grid.append(card);
   }
   if (grid.childElementCount) return;
