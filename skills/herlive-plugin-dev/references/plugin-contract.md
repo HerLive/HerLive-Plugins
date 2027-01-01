@@ -6,7 +6,7 @@ Authoritative wire and manifest reference synchronized with `server/contracts/pl
 
 ## 1. `herlive-plugin.toml` Top-Level Schema (`schema_version = 1`)
 
-All tables enforce strict keys (`extra = "forbid"`). All wire/disk identifiers are strictly ASCII.
+All tables enforce strict keys in `verify_plugin.py` (while the host runtime uses `extra="ignore"` on top-level manifest/contributes and per-entry tolerant registry parsing for forward compatibility). All wire/disk identifiers are strictly ASCII.
 
 | Field | Type | Constraints |
 | --- | --- | --- |
@@ -17,10 +17,11 @@ All tables enforce strict keys (`extra = "forbid"`). All wire/disk identifiers a
 | `description` | `str` | Optional, default `""` |
 | `author` | `str` | Optional, default `""` |
 | `readme` | `str \| null` | Optional relative `.md` path (top-level or under `docs/`, UTF-8, `<= 64 KB`, no symlinks) |
-| `min_core_protocol` | `int` | Optional, default `1`, must be `>= 1` |
-| `permissions` | `list[str]` | Subset of the 23 permissions below |
+| `min_core_protocol` | `int` | Optional, default `1`, must be `>= 1` (enforced at load, install, and auto-update) |
+| `min_host_api` | `int` | Optional, default `1`, must be `>= 1` (current host API = `2`; enforced at load, install, and auto-update) |
+| `permissions` | `list[str]` | Subset of the 25 permissions below |
 | `[settings]` | table | `mount_section` (`general \| appearance \| pointer \| desktop \| models \| plugins`, default `plugins`) + `[[settings.fields]]` |
-| `[contributes]` | table | `skins`, `pointer_packs`, `surfaces`, `personalization`, `talker_presets`, `external_tools`, `hooks`, `ui_actions`, `runtime` |
+| `[contributes]` | table | `skins`, `pointer_packs`, `surfaces`, `asr_providers`, `tts_providers`, `audio_bridges`, `personalization`, `talker_presets`, `external_tools`, `hooks`, `ui_actions`, `runtime` |
 
 ### `[[settings.fields]]`
 
@@ -33,15 +34,15 @@ All tables enforce strict keys (`extra = "forbid"`). All wire/disk identifiers a
 
 ---
 
-## 2. All 23 Permissions
+## 2. All 25 Permissions
 
 | Category | Exact Permission IDs |
 | --- | --- |
 | **Context Read** | `context:meta`, `context:transcript`, `context:notes`, `context:history`, `context:screen`, `context:debug_surface` |
 | **Slots** | `surface:provide`, `provider:register`, `skin:provide`, `pointer:provide`, `personalization:inject`, `tool:register` |
-| **Session & Hooks** | `session:inject_event`, `hook:lifecycle`, `hook:tool_gate`, `hook:observe` |
+| **Session & Hooks** | `session:inject_event`, `session:user_input`, `hook:lifecycle`, `hook:tool_gate`, `hook:observe` |
 | **Workspace UI** | `ui:header_action`, `ui:sidebar`, `ui:modal`, `ui:stage`, `ui:activity_tray` |
-| **Speech & Network** | `asr:lexicon`, `network:outbound` |
+| **Speech, Audio & Network** | `asr:lexicon`, `audio:bridge`, `network:outbound` |
 
 ### Mandatory Permission Coupling
 
@@ -49,7 +50,8 @@ All tables enforce strict keys (`extra = "forbid"`). All wire/disk identifiers a
 - `contributes.pointer_packs` -> requires `pointer:provide`
 - `contributes.surfaces` -> requires `surface:provide`
 - `contributes.personalization` -> requires `personalization:inject`
-- `contributes.talker_presets` -> requires `provider:register`
+- `contributes.talker_presets` / `contributes.asr_providers` / `contributes.tts_providers` -> requires `provider:register`
+- `contributes.audio_bridges` -> requires `audio:bridge`
 - `contributes.external_tools` -> requires `tool:register` **and** `[contributes.runtime]`
 - `contributes.hooks.lifecycle` -> requires `hook:lifecycle` **and** `[contributes.runtime]`
 - `contributes.hooks.tool_gate` -> requires `hook:tool_gate` **and** `[contributes.runtime]`
@@ -57,6 +59,7 @@ All tables enforce strict keys (`extra = "forbid"`). All wire/disk identifiers a
 - `contributes.ui_actions` -> requires `ui:header_action`, plus `ui:sidebar` for `mode = "sidebar"`, `ui:modal` for `mode = "modal"`, and `ui:stage` for `mode = "stage"`
 - `ui.update_activities` / `activity.action` -> requires `ui:activity_tray`
 - `asr.update_lexicon` -> requires `asr:lexicon`
+- `session.user_input` -> requires `session:user_input`
 
 ---
 
@@ -176,7 +179,7 @@ Every message is a single UTF-8 JSON object terminated by `\n`. Workers MUST flu
 
 | Method | Params | Expected Result |
 | --- | --- | --- |
-| `initialize` | `{"protocol_version": 1, "plugin_id": str, "locale": str, "data_dir"?: str, "settings": {...}, "permissions": [str]}` | `{"ok": true, ...}` |
+| `initialize` | `{"protocol_version": 1, "host_api_version": 2, "host_capabilities": [str], "plugin_id": str, "locale": str, "data_dir"?: str, "settings": {...}, "permissions": [str]}` | `{"ok": true, ...}` |
 | `settings.updated` (notification) | `{"settings": {...}}` | None (hot-reload settings live in-place without restarting worker or child subprocesses; push updated `ui.update_panel` if applicable) |
 | `tool.execute` | `{"tool": str, "action_id": str, "generation": int, "args": {...}}` | `{"status": "verified"\|"error"\|"not_sent"\|"unknown", "delivery": "delivered"\|"not_sent", "evidence": str, "error_code"?: str}` |
 | `hook.invoke` | `{"hook": str, "payload": {...}}` | For `onBeforeToolCall`: `{"decision": "allow"\|"deny"\|"require_approval", "reason"?: str, "args"?: {...}}`; `onSessionStart`: `{"custom_instructions"?: str}`; `onBeforeCompact`: `{"pinned_facts"?: [str]}`; `onAfterToolCall`: `{"append_evidence"?: str}`; others: `{"ok": true}` |
@@ -192,20 +195,32 @@ Every message is a single UTF-8 JSON object terminated by `\n`. Workers MUST flu
 | `ui.update_activities` | `{"items": [LiveActivityItem]}` (`id`, `plugin_id`, `title`, `badge`, `subtitle`, `icon` default `"plugins"`, `icon_path`, `status`, `stage_action_id`, `entries` with localized `entry.meta`, `pending_approval`, `can_reply` default `false`, `updated_at_ms`) | `ui:activity_tray` |
 | `asr.update_lexicon` | `{"entries": [AsrLexiconEntry]}` (max `2,000` entries: `canonical`, `aliases`, `blacklist`, `apps`, `pinned`, `phonetic`, `is_snippet`, `boost`) | `asr:lexicon` |
 | `session.external_event` | `{"event_id"?: str, "event_type"?: str, "content": str (<=2000 chars), "wake_policy": "idle_only"\|"next_turn"\|"urgent"}` | `session:inject_event` |
+| `session.user_input` | `{"text": str (<=1024 chars), "closed"?: bool}` (submits canonical user text turn) | `session:user_input` |
 | `context.read` | `{"scope": "context:meta"\|..., "params"?: {...}}` | Declared `context:*` permission |
 
 ### 7.2 Surface Plugin Worker (`[[contributes.surfaces]]`, `RpcSurfaceProvider`)
 
-**Host -> Worker requests**:
+**Host -> Worker requests & notifications**:
 
 | Method | Params | Expected Result |
 | --- | --- | --- |
-| `initialize` | `{"protocol_version": 1, "surface_id": str, "locale": str, "data_dir"?: str, "settings": {...}}` | `{"environment": {platform, os_label, modifier_key, form_factor, grounding_hint, os_habits, supports_menu_bar}, "capabilities": {surface, supports_ax, supports_windows, supports_menu_bar, supports_zoom}}` |
+| `initialize` | `{"protocol_version": 1, "host_api_version": 2, "host_capabilities": [str], "surface_id": str, "locale": str, "data_dir"?: str, "settings": {...}}` | `{"environment": {...}, "capabilities": {...}, "features"?: ["push_frames", "watch_stream"]}` |
 | `observe` | `{"include_frame": bool, "force_frame": bool, "query": str\|null, "max_depth": int\|null, "ax_timeout_ms": int, "wait_ms": int}` | `{"fg_label": str, "cursor_norm": [x, y]\|null, "frame_b64"?: str, "frame_mime"?: str, "frame_width"?: int, "frame_height"?: int, "view": {"window": str, "targets": [str]}}` |
-| `execute` | `{"order": {"op": str, "args": {...}}}` | `{"status": str, "delivery": str, "evidence": str, "await_vision": bool, "error_code"?: str, "executed_at_ms"?: int}` |
+| `execute` | `{"order": {"op": str, "args": {...}}}` | `{"status": str, "delivery": str, "evidence": str, "await_vision"?: bool, "needs_vision_refresh"?: bool, "settle_intent"?: str, "settle_hint_ms"?: int, "l2_images"?: [{"kind": "zoom", "crop_b64": str, "width": int, "height": int, "region": [x1,y1,x2,y2]}], "screen_update"?: {...}, "error_code"?: str, "executed_at_ms"?: int}` |
+| `surface.watch_stream` (notification) | `{"active": bool, "box_norm"?: [x1, y1, x2, y2]}` (sent only when worker advertises `"watch_stream"`) | None |
 | `shutdown` | `{}` | `{"ok": true}` (flush reply and exit `0`) |
 
+**Worker -> Host notifications**:
+
+- `surface.frame_dirty`: `{"fg_label"?: str, "frame_b64": str, "frame_width": int, "frame_height": int, "frame_mime"?: str, "captured_at_ms"?: int, "view"?: {...}}` — enables push-stream mode (`has_push_stream = True`), eliminates 1.2s polling, and feeds `watch` / `sync_live_frame_if_changed`.
+
 All coordinates (`cursor_norm`, `at`, `rect`) use top-left normalized `0..1000` integers.
+
+### 7.3 Speech Providers (`[[contributes.asr_providers]]`, `[[contributes.tts_providers]]`) & Audio Bridges (`[[contributes.audio_bridges]]`)
+
+- **ASR (`RpcAsrProvider`)**: Host calls `initialize` (`sample_rate: 16000`), notifies `audio.chunk` (`{pcm_b64, sample_rate}`), `turn.begin`, `turn.end`, `context.update` (`{context}`), and `shutdown`. Worker emits `asr.partial` (`{text, stable?, cues?}`) notifications.
+- **TTS (`RpcTtsProvider`)**: Host calls `initialize` (`sample_rate: 24000`), calls `synthesize` (`{stream_id, text, style?}` -> returns `{streamed: true}` or `{pcm_b64}`), and `shutdown`. Worker streams `tts.chunk` (`{stream_id, pcm_b64?, final?}`) notifications.
+- **Audio Bridge (`RpcAudioBridge`, permission `audio:bridge`)**: Host calls `initialize` (`uplink_sample_rate: 16000`, `downlink_sample_rate: 24000`, `supports_uplink`, `supports_downlink`, `downlink_mode`), notifies `audio.downlink` (`{answer_id, part, rate, start, final, pcm_b64}`), `audio.speak_text` (`{answer_id, part, text}` when `downlink_mode = "text"`), `audio.cancel`, and `shutdown`. Worker notifies `audio.uplink` (`{pcm_b64}` 16 kHz PCM16) and `audio.playback` (`{answer_id, part, status}`).
 
 ---
 
@@ -217,7 +232,7 @@ Every message uses `bridge: "HerLivePluginBridge"` over `window.parent.postMessa
 
 ### Host -> Iframe Messages
 
-- **Initial handshake**: `{"bridge": "HerLivePluginBridge", "type": "ready", "plugin_id": str, "action_id": str, "mode": "sidebar"|"modal"|"stage", "theme": {"theme": "light"|"dark", "skin": str, "locale": str, "reducedMotion": bool, "highContrast": bool, "tokens": {"--scene": "...", ...}}}`
+- **Initial handshake**: `{"bridge": "HerLivePluginBridge", "type": "ready", "protocol_version": 1, "capabilities": [str], "plugin_id": str, "action_id": str, "mode": "sidebar"|"modal"|"stage", "theme": {"theme": "light"|"dark", "skin": str, "locale": str, "reducedMotion": bool, "highContrast": bool, "tokens": {"--scene": "...", ...}}}`
 - **Theme sync**: `{"bridge": "HerLivePluginBridge", "type": "theme", "theme": {"theme": "light"|"dark", "skin": str, "locale": str, "reducedMotion": bool, "highContrast": bool, "tokens": {"--scene": "...", ...}}}`
 - **Panel state update**: `{"bridge": "HerLivePluginBridge", "type": "panel", "panel": PluginPanelState}`
 - **Host top-bar action click**: `{"bridge": "HerLivePluginBridge", "type": "chrome.action", "action_id": str}`

@@ -39,6 +39,7 @@ ALLOWED_ENTRY_KEYS = frozenset(
         "archive_url",
         "sha256",
         "min_core_protocol",
+        "min_host_api",
         "homepage",
         "readme_url",
         "i18n",
@@ -52,6 +53,7 @@ ALLOWED_SLOTS = frozenset(
         "skin",
         "pointer",
         "surface",
+        "audio",
         "personalization",
         "provider",
         "tool_pack",
@@ -133,6 +135,13 @@ def validate_registry_document(doc: Any) -> list[str]:
         min_proto = entry.get("min_core_protocol", 1)
         if isinstance(min_proto, bool) or not isinstance(min_proto, int) or min_proto < 1:
             errors.append(f"{label}.min_core_protocol must be an integer >= 1")
+        min_host_api = entry.get("min_host_api", 1)
+        if (
+            isinstance(min_host_api, bool)
+            or not isinstance(min_host_api, int)
+            or min_host_api < 1
+        ):
+            errors.append(f"{label}.min_host_api must be an integer >= 1")
 
         slots = entry.get("slots", [])
         if not isinstance(slots, list) or not all(

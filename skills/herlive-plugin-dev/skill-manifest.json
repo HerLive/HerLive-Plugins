@@ -1,14 +1,14 @@
 {
-  "version": "1.1.0",
+  "version": "1.2.1",
   "min_core_protocol": 1,
-  "changelog": "Sync 23 permissions (incl. asr:lexicon), 24 reserved built-in tools, pure custom_svg PointerPack with binds_to, settings.updated hot-reload, and generalized LiveActivityItem.",
+  "changelog": "Raise MAX_POINTER_PACKS_PER_PLUGIN from 8 to 16 on top of Host Plugin API v2 (min_host_api, 25 permissions, speech/audio bridge slots, RpcSurface push/watch/zoom).",
   "base_url": "https://herlive.github.io/HerLive-Plugins/skills/herlive-plugin-dev",
   "files": {
-    "SKILL.md": "a64c0e313ca6929e0c99f4409df786591200c1580907771e76a3b4d60d6e74b2",
+    "SKILL.md": "b76337d2134d5857894d46c452889d105078c9f681bff8b7632fd8e548b7ad3c",
     "references/artwork-guide.md": "c0066319b8544286256d22223d1738daf3f2df1778edc93a84453796643b2114",
-    "references/plugin-contract.md": "4a248b795278c5d0c3d5aecdc01207475639a13eaf6ea14db1669ffa2e78553c",
+    "references/plugin-contract.md": "1c3bb9690d580b5ba92c1f7305eb2932ff968621b89a9bf1de4d38471e62a54f",
     "scripts/check_update.py": "54d914cadf357e1654f9b5caae70bef2a5bf24184f37173dd7f880483ea0a759",
     "scripts/scaffold_plugin.py": "fefe94dc436171de082ac4b7b2519b159fc3e44c20a2296498be0684dd01a9b1",
-    "scripts/verify_plugin.py": "fe06ae2c0a2b2b1dc46d74e680f8a774d7f469a0f24f2eb23201069bde0be82b"
+    "scripts/verify_plugin.py": "2bd90bedbeb948647b8a785b482020b0c9eb46ca192d9d8e3453af20c4533709"
   }
 }
