@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+  <defs>
+    <radialGradient id="sdd-disc" cx="0.38" cy="0.34" r="0.64">
+      <stop offset="0%" stop-color="#E0F2FE" stop-opacity="0.20"/>
+      <stop offset="68%" stop-color="#7DD3FC" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0.26"/>
+    </radialGradient>
+    <linearGradient id="sdd-rim" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#F8FAFC" stop-opacity="0.56"/>
+      <stop offset="100%" stop-color="#7DD3FC" stop-opacity="0.36"/>
+    </linearGradient>
+    <radialGradient id="sdd-core" cx="0.35" cy="0.35" r="0.72">
+      <stop offset="0%" stop-color="#FFA99B"/>
+      <stop offset="100%" stop-color="#FF6B57"/>
+    </radialGradient>
+  </defs>
+  <circle cx="60" cy="60" r="41" fill="url(#sdd-disc)" stroke="url(#sdd-rim)" stroke-width="2"/>
+  <circle cx="60" cy="60" r="10.5" fill="url(#sdd-core)" stroke="#0F172A" stroke-opacity="0.75" stroke-width="2.2"/>
+  <circle cx="56.8" cy="56.8" r="2.6" fill="#FFFFFF" fill-opacity="0.94"/>
+</svg>

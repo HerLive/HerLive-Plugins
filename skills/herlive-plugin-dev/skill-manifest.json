@@ -1,14 +1,14 @@
 {
-  "version": "1.2.0",
+  "version": "1.2.1",
   "min_core_protocol": 1,
-  "changelog": "Host Plugin API v2: add min_host_api, 25 permissions (session:user_input & audio:bridge), asr_providers/tts_providers/audio_bridges slots, RpcSurface push/watch/zoom extensions, and HerLivePluginBridge protocol_version/capabilities.",
+  "changelog": "Raise MAX_POINTER_PACKS_PER_PLUGIN from 8 to 16 on top of Host Plugin API v2 (min_host_api, 25 permissions, speech/audio bridge slots, RpcSurface push/watch/zoom).",
   "base_url": "https://herlive.github.io/HerLive-Plugins/skills/herlive-plugin-dev",
   "files": {
     "SKILL.md": "b76337d2134d5857894d46c452889d105078c9f681bff8b7632fd8e548b7ad3c",
     "references/artwork-guide.md": "c0066319b8544286256d22223d1738daf3f2df1778edc93a84453796643b2114",
-    "references/plugin-contract.md": "90d582fa38c16a8bfe6499ddef13213f10903fb0960c2a01a069a743be26e493",
+    "references/plugin-contract.md": "1c3bb9690d580b5ba92c1f7305eb2932ff968621b89a9bf1de4d38471e62a54f",
     "scripts/check_update.py": "54d914cadf357e1654f9b5caae70bef2a5bf24184f37173dd7f880483ea0a759",
     "scripts/scaffold_plugin.py": "fefe94dc436171de082ac4b7b2519b159fc3e44c20a2296498be0684dd01a9b1",
-    "scripts/verify_plugin.py": "74b7847e26a4fa8d35f2152b92face9fc61d75fd9e77dce796d9a2272c2cd3ef"
+    "scripts/verify_plugin.py": "2bd90bedbeb948647b8a785b482020b0c9eb46ca192d9d8e3453af20c4533709"
   }
 }

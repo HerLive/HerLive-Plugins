@@ -82,7 +82,7 @@ CSS value safety rules: non-empty, max `128` chars, must not contain `;`, `{`, `
 
 ### `[[contributes.pointer_packs]]` (`PointerPackContribution`)
 
-Max `8` pointer packs per plugin, unique ASCII slug IDs (`^[a-z0-9][a-z0-9_-]{0,47}$`), requires `pointer:provide`. Plugin pointer packs are strictly declarative `custom_svg` packs (first-party sculpted styles live in HerLive core). Settings fields can bind directly to pointer-pack parameters using `binds_to` (`"pointer_pack.physics_preset"`, `"pointer_pack.tap_vfx_enabled"`, `"pointer_pack.applies_to"`).
+Max `16` pointer packs per plugin, unique ASCII slug IDs (`^[a-z0-9][a-z0-9_-]{0,47}$`), requires `pointer:provide`. Plugin pointer packs are strictly declarative `custom_svg` packs (first-party sculpted styles live in HerLive core). Settings fields can bind directly to pointer-pack parameters using `binds_to` (`"pointer_pack.physics_preset"`, `"pointer_pack.tap_vfx_enabled"`, `"pointer_pack.applies_to"`).
 
 | Field | Type / Default | Constraints |
 | --- | --- | --- |

@@ -1,0 +1,1033 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light" data-mode="stage">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>FluxMem Adaptive Memory</title>
+  <style>
+    :root {
+      --space-0: 0px;
+      --space-0-5: 2px;
+      --space-1: 4px;
+      --space-1-5: 6px;
+      --space-2: 8px;
+      --space-3: 12px;
+      --space-4: 16px;
+      --space-5: 20px;
+      --space-6: 24px;
+      --space-8: 32px;
+      --space-10: 40px;
+      --space-12: 48px;
+
+      --radius-xs: 6px;
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 20px;
+      --radius-pill: 999px;
+
+      --ctrl-xs: 28px;
+      --ctrl-sm: 36px;
+      --ctrl-md: 44px;
+
+      --fs-xs: 12px;
+      --fs-sm: 13px;
+      --fs-md: 14px;
+      --fs-body: 16px;
+      --fs-h3: 20px;
+      --fs-h2: 24px;
+
+      --scene: #f5f3ee;
+      --stage-base: #faf8f4;
+      --surface-inset: rgba(255, 255, 255, 0.76);
+      --ink: #222830;
+      --secondary: #565e68;
+      --muted: #68707a;
+      --line: rgba(34, 40, 48, 0.11);
+      --control-hover: rgba(34, 40, 48, 0.055);
+      --control-pressed: rgba(34, 40, 48, 0.095);
+      --call-fill: #3d4fb8;
+      --call-ink: #f8f9ff;
+      --danger-ink: #a33b32;
+      --font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Segoe UI", sans-serif;
+      --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    }
+
+    html[data-theme="dark"] {
+      --scene: #10151c;
+      --stage-base: #161d27;
+      --surface-inset: rgba(255, 255, 255, 0.045);
+      --ink: #f2f0ea;
+      --secondary: #aeb6c2;
+      --muted: #8f98a6;
+      --line: rgba(235, 240, 247, 0.10);
+      --control-hover: rgba(235, 240, 247, 0.065);
+      --control-pressed: rgba(235, 240, 247, 0.11);
+      --call-fill: #7f92f5;
+      --call-ink: #0d1224;
+      --danger-ink: #e5867e;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: var(--space-0);
+      padding: var(--space-0);
+      background: var(--scene);
+      color: var(--ink);
+      font-family: var(--font-ui);
+      font-size: var(--fs-md);
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    button, input, select, textarea {
+      font: inherit;
+      color: inherit;
+    }
+
+    .num {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .shell {
+      width: 100%;
+      max-width: 1248px;
+      margin: var(--space-0) auto;
+      padding: var(--space-6) var(--space-8) var(--space-12);
+    }
+
+    html[data-mode="sidebar"] .shell {
+      max-width: none;
+      padding: var(--space-4);
+    }
+
+    .summary-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: var(--space-4);
+      padding-bottom: var(--space-5);
+      margin-bottom: var(--space-6);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .summary-lead {
+      min-width: 0;
+    }
+
+    .summary-title {
+      margin: var(--space-0);
+      font-size: var(--fs-h2);
+      font-weight: 600;
+      line-height: 1.3;
+      text-wrap: balance;
+    }
+
+    html[data-mode="sidebar"] .summary-title {
+      font-size: var(--fs-h3);
+    }
+
+    .summary-sub {
+      margin: var(--space-1) var(--space-0) var(--space-0);
+      color: var(--secondary);
+      font-size: var(--fs-sm);
+      max-width: 44em;
+      text-wrap: pretty;
+    }
+
+    .metric-inline {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-4);
+      color: var(--secondary);
+      font-size: var(--fs-sm);
+    }
+
+    .metric-inline strong {
+      color: var(--ink);
+      font-weight: 600;
+    }
+
+    .workspace-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-8);
+      align-items: start;
+    }
+
+    @media (min-width: 1200px) {
+      html[data-mode="stage"] .workspace-grid {
+        grid-template-columns: minmax(0, 1fr) 336px;
+        gap: var(--space-8);
+      }
+    }
+
+    @media (min-width: 600px) and (max-width: 839px) {
+      html[data-mode="stage"] .shell {
+        padding: var(--space-5) var(--space-6) var(--space-10);
+      }
+    }
+
+    @media (max-width: 599px) {
+      html[data-mode="stage"] .shell {
+        padding: var(--space-4) var(--space-4) var(--space-8);
+      }
+    }
+
+    .toolbar-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-3);
+      margin-bottom: var(--space-4);
+    }
+
+    .seg-tabs {
+      display: inline-grid;
+      grid-auto-flow: column;
+      grid-auto-columns: max-content;
+      gap: var(--space-1);
+      padding: var(--space-1);
+      border-radius: var(--radius-md);
+      background: var(--control-hover);
+    }
+
+    .seg-tab {
+      height: var(--ctrl-sm);
+      padding: var(--space-0) var(--space-3);
+      border: 0;
+      border-radius: var(--radius-sm);
+      background: transparent;
+      color: var(--secondary);
+      font-size: var(--fs-sm);
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      text-align: center;
+      transition: background-color 140ms ease, color 140ms ease;
+    }
+
+    .seg-tab[aria-selected="true"] {
+      background: var(--stage-base);
+      color: var(--ink);
+      font-weight: 600;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-1-5);
+      height: var(--ctrl-sm);
+      padding: var(--space-0) var(--space-3);
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--line);
+      background: var(--stage-base);
+      color: var(--ink);
+      font-size: var(--fs-sm);
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .btn:hover {
+      background: var(--control-hover);
+    }
+
+    .btn-primary {
+      border-color: transparent;
+      background: var(--call-fill);
+      color: var(--call-ink);
+    }
+
+    .btn-primary:hover {
+      opacity: 0.92;
+      background: var(--call-fill);
+    }
+
+    .btn-ghost {
+      border-color: transparent;
+      background: transparent;
+      color: var(--secondary);
+      padding: var(--space-0) var(--space-2);
+      height: var(--ctrl-xs);
+      font-size: var(--fs-xs);
+    }
+
+    .btn-ghost:hover {
+      background: var(--control-hover);
+      color: var(--ink);
+    }
+
+    .btn-danger:hover {
+      color: var(--danger-ink);
+    }
+
+    .panel-card {
+      background: var(--stage-base);
+      border-radius: var(--radius-lg);
+      padding: var(--space-5);
+      border: 1px solid var(--line);
+    }
+
+    .side-stack {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-6);
+      min-width: 0;
+    }
+
+    .section-heading {
+      margin: var(--space-0) var(--space-0) var(--space-3);
+      font-size: var(--fs-body);
+      font-weight: 600;
+      line-height: 1.4;
+    }
+
+    .entry-list {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-3);
+    }
+
+    .entry-item {
+      padding: var(--space-4);
+      border-radius: var(--radius-md);
+      background: var(--surface-inset);
+      border: 1px solid var(--line);
+      min-width: 0;
+    }
+
+    .entry-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-2);
+      margin-bottom: var(--space-1-5);
+    }
+
+    .entry-meta {
+      color: var(--muted);
+      font-size: var(--fs-xs);
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .entry-meta strong {
+      color: var(--ink);
+      font-weight: 600;
+    }
+
+    .entry-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-1);
+      flex-shrink: 0;
+    }
+
+    .entry-body {
+      margin: var(--space-0);
+      color: var(--ink);
+      font-size: var(--fs-md);
+      line-height: 1.65;
+      text-wrap: pretty;
+      overflow-wrap: anywhere;
+    }
+
+    .entry-foot {
+      margin-top: var(--space-2);
+      color: var(--muted);
+      font-size: var(--fs-xs);
+      overflow-wrap: anywhere;
+    }
+
+    .struct-detail {
+      margin-top: var(--space-2);
+      padding-top: var(--space-2);
+      border-top: 1px solid var(--line);
+      font-size: var(--fs-xs);
+      color: var(--secondary);
+      overflow-wrap: anywhere;
+    }
+
+    .field-stack {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-3);
+    }
+
+    .field-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: var(--space-2);
+    }
+
+    .input-ctrl,
+    .select-ctrl,
+    .textarea-ctrl {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: var(--radius-sm);
+      background: var(--surface-inset);
+      padding: var(--space-2) var(--space-3);
+      font-size: var(--fs-sm);
+      min-width: 0;
+    }
+
+    .input-ctrl,
+    .select-ctrl {
+      height: var(--ctrl-sm);
+    }
+
+    .textarea-ctrl {
+      min-height: 72px;
+      resize: vertical;
+      line-height: 1.55;
+    }
+
+    .input-ctrl:focus,
+    .select-ctrl:focus,
+    .textarea-ctrl:focus {
+      outline: 2px solid var(--call-fill);
+      outline-offset: -1px;
+    }
+
+    .probe-results {
+      margin-top: var(--space-3);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-2);
+    }
+
+    .probe-hit {
+      padding: var(--space-3);
+      border-radius: var(--radius-sm);
+      background: var(--surface-inset);
+      border: 1px solid var(--line);
+      font-size: var(--fs-xs);
+      overflow-wrap: anywhere;
+    }
+
+    .empty-note {
+      padding: var(--space-6) var(--space-4);
+      color: var(--muted);
+      font-size: var(--fs-sm);
+      text-align: left;
+    }
+
+    .check-row {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-2);
+      font-size: var(--fs-xs);
+      color: var(--secondary);
+      cursor: pointer;
+      min-height: var(--ctrl-xs);
+    }
+
+    @media (max-width: 599px) {
+      .toolbar-row {
+        flex-direction: column;
+        align-items: stretch;
+      }
+
+      .seg-tabs {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        width: 100%;
+      }
+
+      .seg-tab {
+        padding: var(--space-0) var(--space-1-5);
+        font-size: var(--fs-xs);
+      }
+
+      .seg-tab,
+      .btn,
+      .btn-ghost,
+      .input-ctrl,
+      .select-ctrl,
+      .check-row {
+        min-height: var(--ctrl-md);
+      }
+
+      .field-row {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="summary-strip">
+      <div class="summary-lead">
+        <h1 class="summary-title" id="hdr-title">FluxMem 长期记忆</h1>
+        <p class="summary-sub" id="hdr-sub">按对话特征动态组织线性链、实体图与主题树，由 BMM 概率门控精准召回。</p>
+      </div>
+      <div class="metric-inline num" id="metrics-bar"></div>
+    </header>
+
+    <div class="workspace-grid">
+      <section class="primary-col" aria-labelledby="hdr-title">
+        <div class="toolbar-row">
+          <div class="seg-tabs" role="tablist" id="tier-tabs">
+            <button type="button" class="seg-tab" role="tab" data-tab="ltsm" aria-selected="true" id="tab-ltsm">长期记忆 LTSM</button>
+            <button type="button" class="seg-tab" role="tab" data-tab="mtem" aria-selected="false" id="tab-mtem">情景结构 MTEM</button>
+            <button type="button" class="seg-tab" role="tab" data-tab="stim" aria-selected="false" id="tab-stim">短期缓冲 STIM</button>
+          </div>
+          <button type="button" class="btn" id="btn-consolidate">立即巩固整理</button>
+        </div>
+
+        <div class="panel-card">
+          <div class="entry-list" id="tier-list"></div>
+        </div>
+      </section>
+
+      <aside class="side-stack">
+        <section class="panel-card" aria-labelledby="probe-heading">
+          <h2 class="section-heading" id="probe-heading">BMM 概率门控检索演练</h2>
+          <form class="field-stack" id="probe-form">
+            <input type="text" class="input-ctrl" id="probe-query" placeholder="输入项目、人物或习惯测试召回…" />
+            <div class="field-row">
+              <select class="select-ctrl" id="probe-structure" aria-label="检索结构">
+                <option value="auto">自动结构 (Auto)</option>
+                <option value="linear">线性链 (Linear)</option>
+                <option value="graph">实体图 (Graph)</option>
+                <option value="hierarchy">主题树 (Hierarchy)</option>
+              </select>
+              <button type="submit" class="btn btn-primary" id="btn-probe">测试检索</button>
+            </div>
+          </form>
+          <div class="probe-results" id="probe-results"></div>
+        </section>
+
+        <section class="panel-card" aria-labelledby="add-heading">
+          <h2 class="section-heading" id="add-heading">新增或修订长期记忆</h2>
+          <form class="field-stack" id="add-form">
+            <textarea class="textarea-ctrl" id="add-content" placeholder="记录长期偏好、项目事实或应用操作习惯…"></textarea>
+            <div class="field-row">
+              <select class="select-ctrl" id="add-category" aria-label="记忆类别">
+                <option value="fact">项目事实 (Fact)</option>
+                <option value="profile">个人偏好 (Profile)</option>
+                <option value="workflow">桌面习惯 (Workflow)</option>
+              </select>
+              <input type="text" class="input-ctrl" id="add-app" placeholder="关联应用 (可选)" />
+            </div>
+            <input type="text" class="input-ctrl" id="add-slot" placeholder="冲突修订槽位 key (可选，如 git_branch)" />
+            <label class="check-row">
+              <input type="checkbox" id="add-pinned" />
+              <span id="lbl-pin">置顶到会话首轮 L1 核心画像</span>
+            </label>
+            <button type="submit" class="btn btn-primary" id="btn-add">写入长期记忆</button>
+          </form>
+        </section>
+      </aside>
+    </div>
+  </main>
+
+  <script>
+    (() => {
+      const I18N = {
+        zh: {
+          title: "FluxMem 长期记忆",
+          sub: "按对话特征动态组织线性链、实体图与主题树，由 BMM 概率门控精准召回。",
+          tabLtsm: "长期记忆 LTSM",
+          tabMtem: "情景结构 MTEM",
+          tabStim: "短期缓冲 STIM",
+          tabLtsmShort: "长期记忆",
+          tabMtemShort: "情景结构",
+          tabStimShort: "短期缓冲",
+          consolidate: "立即巩固整理",
+          probeTitle: "BMM 概率门控检索演练",
+          probePlaceholder: "输入项目、人物或习惯测试召回…",
+          probeBtn: "测试检索",
+          addTitle: "新增或修订长期记忆",
+          addPlaceholder: "记录长期偏好、项目事实或应用操作习惯…",
+          appPlaceholder: "关联应用 (可选)",
+          slotPlaceholder: "冲突修订槽位 key (可选，如 git_branch)",
+          pinLabel: "置顶到会话首轮 L1 核心画像",
+          addBtn: "写入长期记忆",
+          pin: "置顶",
+          unpin: "取消置顶",
+          del: "删除",
+          emptyLtsm: "暂无长期记忆。可在右侧手动添加，或在对话中说“记住以后…”自动沉淀。",
+          emptyMtem: "暂无中期情景记忆。短期缓冲满页或点击“立即巩固整理”后将自动选择结构归档。",
+          emptyStim: "当前短期缓冲区为空，新的实时对话轮次将在此暂存。",
+          emptyProbe: "未命中通过 BMM 概率门控的记忆条目。",
+          catMap: { profile: "个人偏好", fact: "项目事实", workflow: "桌面习惯" },
+          structMap: { linear: "Linear 时间链", graph: "Graph 实体图", hierarchy: "Hierarchy 主题树" },
+        },
+        en: {
+          title: "FluxMem Adaptive Memory",
+          sub: "Dynamically routes Linear chains, Entity Graphs, and Topic Trees with BMM probabilistic gating.",
+          tabLtsm: "Long-Term LTSM",
+          tabMtem: "Episodic MTEM",
+          tabStim: "Buffer STIM",
+          tabLtsmShort: "LTSM",
+          tabMtemShort: "MTEM",
+          tabStimShort: "STIM",
+          consolidate: "Consolidate Now",
+          probeTitle: "BMM Gate Recall Probe",
+          probePlaceholder: "Query projects, entities, or habits…",
+          probeBtn: "Run Probe",
+          addTitle: "Add or Revise Long-Term Memory",
+          addPlaceholder: "Record durable preferences, project facts, or app workflows…",
+          appPlaceholder: "App scope (optional)",
+          slotPlaceholder: "Slot key for revision (optional, e.g. git_branch)",
+          pinLabel: "Pin into session-init L1 core digest",
+          addBtn: "Save Memory",
+          pin: "Pin",
+          unpin: "Unpin",
+          del: "Delete",
+          emptyLtsm: "No long-term memories yet. Add one manually or speak durable preferences during a session.",
+          emptyMtem: "No mid-term episodes yet. Consolidate or continue chatting to populate structure-adaptive episodes.",
+          emptyStim: "Short-term buffer is clear; incoming non-private turns stage here before structure selection.",
+          emptyProbe: "No memories passed the BMM posterior gate for this query.",
+          catMap: { profile: "Profile", fact: "Fact", workflow: "Workflow" },
+          structMap: { linear: "Linear Chain", graph: "Entity Graph", hierarchy: "Topic Hierarchy" },
+        },
+      };
+
+      let lang = "zh";
+      let activeTab = "ltsm";
+      let reqSeq = 1;
+      const pending = new Map();
+
+      let state = {
+        stats: {
+          ltsm_count: 0,
+          mtem_count: 0,
+          stim_count: 0,
+          stim_capacity: 6,
+          bmm_threshold: 0.65,
+          structure_counts: { linear: 0, graph: 0, hierarchy: 0 },
+        },
+        ltsm: [],
+        mtem: [],
+        stim: [],
+        last_probe: null,
+      };
+
+      function t() {
+        return I18N[lang] || I18N.zh;
+      }
+
+      function esc(str) {
+        return String(str ?? "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      function postHost(msg) {
+        if (window.parent && window.parent !== window) {
+          window.parent.postMessage({ bridge: "HerLivePluginBridge", ...msg }, "*");
+        }
+      }
+
+      function invokeWorker(event, payload = {}) {
+        const id = `fm_${reqSeq++}`;
+        postHost({ type: "plugin.invoke", id, event, payload });
+        return new Promise((resolve) => {
+          pending.set(id, resolve);
+          setTimeout(() => {
+            if (pending.has(id)) {
+              pending.delete(id);
+              resolve(null);
+            }
+          }, 6000);
+        });
+      }
+
+      function applyTheme(themeObj) {
+        if (!themeObj) return;
+        if (themeObj.theme === "dark" || themeObj.theme === "light") {
+          document.documentElement.setAttribute("data-theme", themeObj.theme);
+        }
+        if (typeof themeObj.locale === "string") {
+          lang = themeObj.locale.toLowerCase().startsWith("zh") ? "zh" : "en";
+          document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
+        }
+        if (themeObj.tokens && typeof themeObj.tokens === "object") {
+          const rootStyle = document.documentElement.style;
+          for (const [k, v] of Object.entries(themeObj.tokens)) {
+            if (typeof k === "string" && k.startsWith("--") && typeof v === "string") {
+              rootStyle.setProperty(k, v);
+            }
+          }
+        }
+      }
+
+      function syncHostChrome() {
+        const copy = t();
+        const total = (state.stats?.ltsm_count || 0) + (state.stats?.mtem_count || 0);
+        postHost({
+          type: "chrome.update",
+          title: copy.title,
+          badge: total > 0 ? String(total) : "",
+          actions: [{ id: "consolidate", label: copy.consolidate }],
+        });
+      }
+
+      function renderStaticLabels() {
+        const copy = t();
+        const compact =
+          window.innerWidth <= 599 ||
+          document.documentElement.getAttribute("data-mode") === "sidebar";
+        const ltsmLbl = compact ? copy.tabLtsmShort : copy.tabLtsm;
+        const mtemLbl = compact ? copy.tabMtemShort : copy.tabMtem;
+        const stimLbl = compact ? copy.tabStimShort : copy.tabStim;
+        document.getElementById("hdr-title").textContent = copy.title;
+        document.getElementById("hdr-sub").textContent = copy.sub;
+        document.getElementById("tab-ltsm").textContent = `${ltsmLbl} (${state.stats.ltsm_count || 0})`;
+        document.getElementById("tab-mtem").textContent = `${mtemLbl} (${state.stats.mtem_count || 0})`;
+        document.getElementById("tab-stim").textContent = `${stimLbl} (${state.stats.stim_count || 0}/${state.stats.stim_capacity || 6})`;
+        document.getElementById("btn-consolidate").textContent = copy.consolidate;
+        document.getElementById("probe-heading").textContent = copy.probeTitle;
+        document.getElementById("probe-query").placeholder = copy.probePlaceholder;
+        document.getElementById("btn-probe").textContent = copy.probeBtn;
+        document.getElementById("add-heading").textContent = copy.addTitle;
+        document.getElementById("add-content").placeholder = copy.addPlaceholder;
+        document.getElementById("add-app").placeholder = copy.appPlaceholder;
+        document.getElementById("add-slot").placeholder = copy.slotPlaceholder;
+        document.getElementById("lbl-pin").textContent = copy.pinLabel;
+        document.getElementById("btn-add").textContent = copy.addBtn;
+
+        const sc = state.stats.structure_counts || { linear: 0, graph: 0, hierarchy: 0 };
+        const tau = Number(state.stats.bmm_threshold || 0.65).toFixed(2);
+        document.getElementById("metrics-bar").innerHTML =
+          `<span>Linear <strong>${sc.linear || 0}</strong> · Graph <strong>${sc.graph || 0}</strong> · Hierarchy <strong>${sc.hierarchy || 0}</strong></span>` +
+          `<span>τ_BMM <strong>${tau}</strong></span>`;
+      }
+
+      function renderTierList() {
+        const copy = t();
+        const container = document.getElementById("tier-list");
+        if (activeTab === "ltsm") {
+          if (!state.ltsm.length) {
+            container.innerHTML = `<div class="empty-note">${esc(copy.emptyLtsm)}</div>`;
+            return;
+          }
+          container.innerHTML = state.ltsm
+            .map((item) => {
+              const catLabel = copy.catMap[item.category] || item.category;
+              const parts = [`<strong>${esc(catLabel)}</strong>`];
+              if (item.pinned) parts.push(lang === "zh" ? "L1 置顶" : "L1 Pinned");
+              if (item.app_scope) parts.push(esc(item.app_scope));
+              if (item.slot) parts.push(`slot: ${esc(item.slot)}`);
+              parts.push(`×${Number(item.use_count || 1)}`);
+              const revCount = Array.isArray(item.revision_history) ? item.revision_history.length : 0;
+              const foot = revCount > 0
+                ? `<div class="entry-foot num">${lang === "zh" ? `已自动修订旧冲突值 ${revCount} 次` : `Revised ${revCount} prior slot value(s)`}</div>`
+                : "";
+              return `
+                <article class="entry-item">
+                  <div class="entry-head">
+                    <div class="entry-meta num">${parts.join(" · ")}</div>
+                    <div class="entry-actions">
+                      <button type="button" class="btn-ghost" data-act="pin" data-id="${esc(item.entry_id)}" data-pinned="${item.pinned ? "1" : "0"}">${esc(item.pinned ? copy.unpin : copy.pin)}</button>
+                      <button type="button" class="btn-ghost btn-danger" data-act="del" data-id="${esc(item.entry_id)}">${esc(copy.del)}</button>
+                    </div>
+                  </div>
+                  <p class="entry-body">${esc(item.content)}</p>
+                  ${foot}
+                </article>`;
+            })
+            .join("");
+          return;
+        }
+
+        if (activeTab === "mtem") {
+          if (!state.mtem.length) {
+            container.innerHTML = `<div class="empty-note">${esc(copy.emptyMtem)}</div>`;
+            return;
+          }
+          container.innerHTML = state.mtem
+            .map((ep) => {
+              const stLabel = copy.structMap[ep.structure_type] || ep.structure_type;
+              const parts = [
+                `<strong>${esc(stLabel)}</strong>`,
+                `H ${Number(ep.heat_score || 1).toFixed(1)}`,
+                `${Number(ep.l_interaction || 1)}p`,
+              ];
+              if (ep.primary_app) parts.push(esc(ep.primary_app));
+              if (ep.promoted_to_ltsm) parts.push(lang === "zh" ? "已晋升 LTSM" : "Promoted");
+
+              let structHtml = "";
+              const si = ep.structure_index || {};
+              if (ep.structure_type === "graph" && Array.isArray(si.edges) && si.edges.length) {
+                const edgesText = si.edges.slice(0, 4).map((e) => `${esc(e.source)} ↔ ${esc(e.target)}`).join(" · ");
+                structHtml = `<div class="struct-detail">${edgesText}</div>`;
+              } else if (ep.structure_type === "hierarchy" && Array.isArray(si.branches) && si.branches.length) {
+                const brText = si.branches.slice(0, 3).map((b) => `${esc(b.label)} (${(b.page_ids || []).length})`).join(" · ");
+                structHtml = `<div class="struct-detail">${brText}</div>`;
+              } else if (Array.isArray(si.chain) && si.chain.length) {
+                const chText = si.chain.slice(0, 3).map((c) => `#${c.step} ${esc(c.headline)}`).join(" → ");
+                structHtml = `<div class="struct-detail">${chText}</div>`;
+              }
+
+              return `
+                <article class="entry-item">
+                  <div class="entry-head">
+                    <div class="entry-meta num">${parts.join(" · ")}</div>
+                    <div class="entry-actions">
+                      <button type="button" class="btn-ghost btn-danger" data-act="del" data-id="${esc(ep.episode_id)}">${esc(copy.del)}</button>
+                    </div>
+                  </div>
+                  <p class="entry-body">${esc(ep.summary)}</p>
+                  ${structHtml}
+                </article>`;
+            })
+            .join("");
+          return;
+        }
+
+        if (!state.stim.length) {
+          container.innerHTML = `<div class="empty-note">${esc(copy.emptyStim)}</div>`;
+          return;
+        }
+        container.innerHTML = state.stim
+          .map((p) => {
+            const meta = [p.foreground_app || "Desktop", ...(p.entities || []).slice(0, 3)].filter(Boolean).map(esc).join(" · ");
+            return `
+              <article class="entry-item">
+                <div class="entry-head">
+                  <div class="entry-meta">${meta}</div>
+                  <div class="entry-actions">
+                    <button type="button" class="btn-ghost btn-danger" data-act="del" data-id="${esc(p.page_id)}">${esc(copy.del)}</button>
+                  </div>
+                </div>
+                <p class="entry-body">${esc(p.user_input)}${p.agent_response ? ` → ${esc(p.agent_response.slice(0, 120))}` : ""}</p>
+              </article>`;
+          })
+          .join("");
+      }
+
+      function renderProbe() {
+        const box = document.getElementById("probe-results");
+        const probe = state.last_probe;
+        if (!probe || !probe.query) {
+          box.innerHTML = "";
+          return;
+        }
+        const hits = probe.hits || [];
+        if (!hits.length) {
+          box.innerHTML = `<div class="probe-hit">${esc(t().emptyProbe)}</div>`;
+          return;
+        }
+        box.innerHTML = hits
+          .map((h) => {
+            const head = `${esc(h.tier)} · ${esc(h.structure_type)} · P(high|x) ${Number(h.posterior).toFixed(2)}`;
+            return `<div class="probe-hit num"><div><strong>${head}</strong></div><div>${esc(h.content.slice(0, 160))}</div></div>`;
+          })
+          .join("");
+      }
+
+      function renderAll() {
+        renderStaticLabels();
+        renderTierList();
+        renderProbe();
+        syncHostChrome();
+      }
+
+      function ingestPanel(panel) {
+        if (panel && panel.data && typeof panel.data === "object") {
+          state = { ...state, ...panel.data };
+          window.addEventListener("resize", () => {
+        renderStaticLabels();
+      });
+
+      renderAll();
+        }
+      }
+
+      document.getElementById("tier-tabs").addEventListener("click", (ev) => {
+        const btn = ev.target.closest(".seg-tab");
+        if (!btn) return;
+        activeTab = btn.dataset.tab || "ltsm";
+        for (const el of document.querySelectorAll(".seg-tab")) {
+          el.setAttribute("aria-selected", el === btn ? "true" : "false");
+        }
+        renderTierList();
+      });
+
+      document.getElementById("tier-list").addEventListener("click", (ev) => {
+        const btn = ev.target.closest("button[data-act]");
+        if (!btn) return;
+        const act = btn.dataset.act;
+        const id = btn.dataset.id;
+        if (act === "pin" && id) {
+          const nextPin = btn.dataset.pinned !== "1";
+          void invokeWorker("toggle_pin", { entry_id: id, pinned: nextPin });
+        } else if (act === "del" && id) {
+          void invokeWorker("delete_item", { target: id });
+        }
+      });
+
+      document.getElementById("btn-consolidate").addEventListener("click", () => {
+        void invokeWorker("consolidate", {});
+      });
+
+      document.getElementById("probe-form").addEventListener("submit", (ev) => {
+        ev.preventDefault();
+        const query = document.getElementById("probe-query").value.trim();
+        const structure = document.getElementById("probe-structure").value;
+        if (!query) return;
+        void invokeWorker("probe_recall", { query, structure });
+      });
+
+      document.getElementById("add-form").addEventListener("submit", (ev) => {
+        ev.preventDefault();
+        const contentEl = document.getElementById("add-content");
+        const content = contentEl.value.trim();
+        if (!content) return;
+        const category = document.getElementById("add-category").value;
+        const app_scope = document.getElementById("add-app").value.trim();
+        const slot = document.getElementById("add-slot").value.trim();
+        const pinned = document.getElementById("add-pinned").checked;
+        contentEl.value = "";
+        document.getElementById("add-slot").value = "";
+        void invokeWorker("add_ltsm", { content, category, app_scope, slot, pinned });
+      });
+
+      window.addEventListener("message", (ev) => {
+        const msg = ev.data;
+        if (!msg || msg.bridge !== "HerLivePluginBridge") return;
+        if (msg.type === "ready") {
+          if (msg.mode === "sidebar" || msg.mode === "stage") {
+            document.documentElement.setAttribute("data-mode", msg.mode);
+          }
+          applyTheme(msg.theme);
+          void invokeWorker("snapshot", {});
+          window.addEventListener("resize", () => {
+        renderStaticLabels();
+      });
+
+      renderAll();
+        } else if (msg.type === "theme") {
+          applyTheme(msg.theme);
+          window.addEventListener("resize", () => {
+        renderStaticLabels();
+      });
+
+      renderAll();
+        } else if (msg.type === "panel") {
+          ingestPanel(msg.panel);
+        } else if (msg.type === "chrome.action" && msg.action_id === "consolidate") {
+          void invokeWorker("consolidate", {});
+        } else if (msg.type === "response" && msg.id && pending.has(msg.id)) {
+          const resolve = pending.get(msg.id);
+          pending.delete(msg.id);
+          if (msg.ok && msg.result) ingestPanel(msg.result);
+          resolve(msg.result);
+        }
+      });
+
+      // Standalone preview seed (used only when opened directly outside HerLive host iframe)
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("preview") === "1") {
+        if (params.get("theme") === "dark") {
+          document.documentElement.setAttribute("data-theme", "dark");
+        }
+        if (params.get("mode") === "sidebar") {
+          document.documentElement.setAttribute("data-mode", "sidebar");
+        }
+        state = {
+          stats: {
+            ltsm_count: 3,
+            mtem_count: 2,
+            stim_count: 1,
+            stim_capacity: 6,
+            bmm_threshold: 0.65,
+            structure_counts: { linear: 1, graph: 1, hierarchy: 0 },
+          },
+          ltsm: [
+            {
+              entry_id: "ltsm_01",
+              category: "workflow",
+              slot: "git_branch",
+              app_scope: "Terminal",
+              content: "提交 HerLive 代码变更时统一基于 mingfei 分支发 PR，不要直接推送到 main。",
+              use_count: 5,
+              pinned: true,
+              revision_history: [{ previous_content: "旧仓库 herdive 分支开发", revised_at_ms: 1 }],
+            },
+            {
+              entry_id: "ltsm_02",
+              category: "fact",
+              slot: "remote_gpu_host",
+              app_scope: "HerLive",
+              content: "远端单卡推理服务部署在 AutoDL 北京 B2 区，启用 live_prefix 与 ReSink 注意力保护。",
+              use_count: 3,
+              pinned: true,
+              revision_history: [],
+            },
+            {
+              entry_id: "ltsm_03",
+              category: "profile",
+              slot: "video_script_style",
+              app_scope: "",
+              content: "录制演示视频口播稿偏好口语化短句，不需要展开底层器官细节。",
+              use_count: 2,
+              pinned: false,
+              revision_history: [],
+            },
+          ],
+          mtem: [
+            {
+              episode_id: "mtem_01",
+              structure_type: "graph",
+              summary: "[HerLive] 升级插件市场 1:1 图标、创意矢量光标库与跨语种热词纠偏 (HerLive-Plugins, AutoDL, Qwen3-ASR)",
+              primary_app: "HerLive",
+              heat_score: 6.4,
+              l_interaction: 5,
+              promoted_to_ltsm: true,
+              structure_index: {
+                edges: [
+                  { source: "HerLive-Plugins", target: "custom_svg" },
+                  { source: "Qwen3-ASR", target: "PersonalDictionary" },
+                ],
+              },
+            },
+          ],
+          stim: [
+            {
+              page_id: "stim_01",
+              user_input: "基于本地 FluxMem 给插件市场加一套自适应长期记忆系统",
+              agent_response: "已接入 STIM/MTEM/LTSM 三层结构与 BMM 概率门控",
+              foreground_app: "VS Code",
+              entities: ["FluxMem", "BMM"],
+            },
+          ],
+          last_probe: {
+            query: "AutoDL 部署与分支规范",
+            hits: [
+              {
+                tier: "LTSM",
+                structure_type: "semantic",
+                posterior: 0.93,
+                content: "远端单卡推理服务部署在 AutoDL 北京 B2 区，启用 live_prefix 与 ReSink 注意力保护。",
+              },
+            ],
+          },
+        };
+      }
+
+      window.addEventListener("resize", () => {
+        renderStaticLabels();
+      });
+
+      renderAll();
+      postHost({ type: "ready" });
+    })();
+  </script>
+</body>
+</html>

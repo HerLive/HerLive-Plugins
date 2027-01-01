@@ -1,0 +1,239 @@
+schema_version = 1
+id = "herlive.fluxmem-memory"
+name = "FluxMem Adaptive Memory"
+version = "1.0.0"
+description = "Three-tier cognitive memory (STIM / MTEM / LTSM) with conversation-aware Linear, Graph, and Hierarchical structure selection, Beta Mixture Model probabilistic gating, slot-conflict revision, and KV-cache-safe recall."
+author = "HerLive Official"
+readme = "README.md"
+min_core_protocol = 1
+permissions = [
+  "hook:lifecycle",
+  "hook:observe",
+  "tool:register",
+  "session:inject_event",
+  "context:meta",
+  "context:transcript",
+  "context:notes",
+  "ui:header_action",
+  "ui:stage",
+  "ui:sidebar",
+  "network:outbound",
+]
+
+[artwork]
+cover = "assets/cover.svg"
+cover_dark = "assets/cover-dark.svg"
+tone = "#4A5899"
+tint = "#D4DCF7"
+
+[i18n.zh-CN]
+name = "FluxMem 长期记忆"
+description = "三层自适应认知记忆系统（短期 STIM · 中期线性/图/树多结构 MTEM · 长期画像与桌面习惯 LTSM），内置 BMM 概率分布门控、槽位冲突修订与零 KV 缓存破坏的双通道召回。"
+readme = "docs/README.zh-CN.md"
+
+[i18n.zh-CN.settings.auto_recall_mode]
+label = "记忆注入与召回模式"
+description = "控制会话启动画像注入、按需工具检索与切应用/换话题时的后台高置信静默召回。"
+options = { hybrid = "混合双通道（首轮画像 + 按需工具 + 高置信 next_turn 静默注入）", tool_only = "仅首轮画像与按需工具检索", off = "暂停自动注入（仅保留工具与手动管理）" }
+
+[i18n.zh-CN.settings.bmm_posterior_threshold]
+label = "BMM 概率门控阈值 (τ_BMM)"
+description = "Beta 混合模型高相关分量的后验概率下限（默认 0.65；后台自动静默注入会自动提高至 ≥ 0.78 防噪声）。"
+
+[i18n.zh-CN.settings.heat_promotion_threshold]
+label = "长期记忆热度晋升阈值 (H)"
+description = "中期情景簇热度分 H = α·访问次数 + β·交互页数 + γ·时间衰减 达到该值时自动提炼进长期记忆。"
+
+[i18n.zh-CN.settings.stim_capacity]
+label = "短期记忆缓冲页数 (STIM)"
+description = "短期缓冲达到多少轮问答后成批归档并自动选择 Linear / Graph / Hierarchy 结构存入中期记忆。"
+
+[i18n.zh-CN.settings.privacy_excluded_apps]
+label = "隐私跳过应用关键词"
+description = "当前台应用或窗口标题包含以下逗号分隔关键词时，自动跳过记忆采集。"
+placeholder = "1Password,Keychain,银行,支付宝,微信支付"
+
+[i18n.zh-CN.settings.api_base_url]
+label = "可选 OpenAI 兼容 API 地址"
+description = "留空则完全使用本地零配置 SQLite + NumPy + BM25 + BMM 引擎；填写后可用于远端稠密 Embedding 或子主题拆分。"
+placeholder = "可选，例如 https://api.openai.com/v1"
+
+[i18n.zh-CN.settings.api_key]
+label = "可选 API 密钥"
+description = "用于上述可选远端 Embedding / 提取接口的密钥（安全隔离存储于 0600 credentials.yaml）。"
+
+[i18n.zh-CN.settings.embedding_model]
+label = "可选远端 Embedding 模型"
+description = "配置 API 地址后可指定 Embedding 模型名（如 BAAI/bge-m3 或 text-embedding-3-small）；留空使用本地特征向量。"
+placeholder = "留空使用本地离线特征向量"
+
+[i18n.zh-CN.settings.extraction_model]
+label = "可选远端记忆提炼模型"
+description = "配置 API 地址后可指定轻量模型做子主题拆分与实体关系抽取；留空使用本地结构分析器。"
+placeholder = "留空使用本地结构与槽位提取器"
+
+[i18n.zh-CN.ui_actions.fluxmem-stage]
+label = "长期记忆"
+title = "FluxMem 长期记忆"
+
+[i18n.zh-CN.ui_actions.fluxmem-sidebar]
+label = "记忆侧栏"
+title = "FluxMem 记忆助手"
+
+[settings]
+mount_section = "plugins"
+
+[[settings.fields]]
+key = "auto_recall_mode"
+type = "enum"
+label = "Recall & Injection Mode"
+description = "Control session-init L1 profile lock, on-demand memory tools, and passive high-posterior next_turn recall."
+default = "hybrid"
+
+[[settings.fields.options]]
+id = "hybrid"
+label = "Hybrid Dual-Channel (L1 Profile + Tools + Passive next_turn)"
+
+[[settings.fields.options]]
+id = "tool_only"
+label = "L1 Profile + On-Demand Tools Only"
+
+[[settings.fields.options]]
+id = "off"
+label = "Manual & On-Demand Tools Only"
+
+[[settings.fields]]
+key = "bmm_posterior_threshold"
+type = "slider"
+label = "BMM Posterior Gate (tau_BMM)"
+description = "Posterior probability threshold P(high | x) for Beta Mixture Model retrieval filtering."
+default = 0.65
+min = 0.40
+max = 0.95
+step = 0.05
+
+[[settings.fields]]
+key = "heat_promotion_threshold"
+type = "number"
+label = "Heat Promotion Threshold (H)"
+description = "Mid-term episode heat score required before consolidating durable facts into Long-Term Memory."
+default = 5.0
+min = 2.0
+max = 20.0
+step = 0.5
+
+[[settings.fields]]
+key = "stim_capacity"
+type = "number"
+label = "Short-Term Buffer Capacity (STIM)"
+description = "Dialogue pages buffered in STIM before batch structure classification into MTEM."
+default = 6
+min = 2
+max = 20
+step = 1
+
+[[settings.fields]]
+key = "privacy_excluded_apps"
+type = "string"
+label = "Privacy-Excluded App Keywords"
+description = "Comma-separated foreground app or window keywords skipped during passive memory ingestion."
+default = "1Password,Keychain,Bitwarden,Bank,Stripe,银行,支付宝,微信支付"
+placeholder = "1Password,Keychain,Bank"
+
+[[settings.fields]]
+key = "api_base_url"
+type = "string"
+label = "Optional OpenAI-Compatible Base URL"
+description = "Leave blank for 100% local zero-config SQLite + NumPy + BM25 + BMM execution."
+default = ""
+placeholder = "Optional, e.g. https://api.openai.com/v1"
+
+[[settings.fields]]
+key = "api_key"
+type = "secret"
+label = "Optional API Key"
+description = "Stored strictly in 0600 credentials.yaml for optional remote embedding or extraction calls."
+
+[[settings.fields]]
+key = "embedding_model"
+type = "string"
+label = "Optional Remote Embedding Model"
+description = "Remote embedding model ID when Base URL is set; leave blank for local semantic hashing."
+default = ""
+placeholder = "Leave blank for local semantic vectors"
+
+[[settings.fields]]
+key = "extraction_model"
+type = "string"
+label = "Optional Remote Extraction Model"
+description = "Remote lightweight LLM for sub-topic splitting & entity extraction; leave blank for local analyzer."
+default = ""
+placeholder = "Leave blank for local rule/slot analyzer"
+
+[contributes.runtime]
+command = ["python3", "worker.py"]
+timeout_ms = 10000
+
+[contributes.hooks]
+lifecycle = ["onSessionStart", "onBeforeCompact", "onSessionEnd"]
+observe = ["onTranscriptUpdate", "onAssistantResponse", "onViewChanged", "onTurnBoundary"]
+sync_timeout_ms = 500
+gate_timeout_ms = 80
+
+[[contributes.external_tools]]
+name = "memory_recall"
+description = "Search cross-session FluxMem memory across Long-Term profile/facts/workflows (LTSM), adaptive Mid-Term episodes (MTEM: linear chains, entity graphs, topic hierarchies), and Short-Term buffer (STIM) using Beta Mixture Model probabilistic gating."
+is_read_only = true
+focus_impact = "unaffected"
+freshness_policy = "read_only_same_turn"
+visual_freshness_policy = "always"
+counts_toward_budget = false
+parks_pointer = false
+timeout_ms = 6000
+parameters = { type = "object", required = ["query"], additionalProperties = false, properties = { query = { type = "string", description = "Topic, entity, project name, preference, or past workflow to recall." }, structure = { type = "string", enum = ["auto", "linear", "graph", "hierarchy"], description = "Optional MTEM retrieval structure override (default 'auto' follows each episode's adaptive structure)." }, app_scope = { type = "string", description = "Optional application name to prioritize app-specific workflows." }, limit = { type = "integer", minimum = 1, maximum = 10, description = "Maximum memory items to return (default 5)." } } }
+
+[[contributes.external_tools]]
+name = "memory_remember"
+description = "Persist or update a durable user preference, project fact, or app-specific desktop workflow into FluxMem Long-Term Memory (LTSM). Supplying 'slot' automatically revises and supersedes any outdated value for that slot."
+is_read_only = true
+focus_impact = "unaffected"
+freshness_policy = "current_or_extended"
+visual_freshness_policy = "always"
+counts_toward_budget = false
+parks_pointer = false
+timeout_ms = 6000
+parameters = { type = "object", required = ["content"], additionalProperties = false, properties = { content = { type = "string", description = "Concise self-contained durable fact, preference, or desktop workflow to remember." }, category = { type = "string", enum = ["profile", "fact", "workflow"], description = "Memory category: 'profile' (persona/preference), 'fact' (project/domain knowledge), or 'workflow' (app-specific desktop habit)." }, slot = { type = "string", description = "Optional normalized slot key (e.g. 'git_branch', 'gpu_provider', 'editor_theme') so newer updates cleanly revise older conflicting facts." }, app_scope = { type = "string", description = "Optional foreground app scope for desktop workflows (e.g. 'Terminal', 'VS Code', 'Chrome')." }, pinned = { type = "boolean", description = "Pin into session-init L1 core memory digest when true." } } }
+
+[[contributes.external_tools]]
+name = "memory_forget"
+description = "Delete outdated or unwanted memories from FluxMem by memory ID (e.g. 'ltsm_...' or 'mtem_...'), slot key, or matching phrase when requested by the user."
+is_read_only = true
+focus_impact = "unaffected"
+freshness_policy = "current_only"
+visual_freshness_policy = "always"
+counts_toward_budget = false
+parks_pointer = false
+timeout_ms = 5000
+parameters = { type = "object", required = ["target"], additionalProperties = false, properties = { target = { type = "string", description = "Exact memory ID, slot name, or descriptive phrase to remove." } } }
+
+[[contributes.ui_actions]]
+id = "fluxmem-stage"
+label = "FluxMem"
+title = "FluxMem Adaptive Memory"
+icon = "plugins"
+icon_path = "M12 3L3 7.5 12 12l9-4.5L12 3zM3 12l9 4.5 9-4.5M3 16.5L12 21l9-4.5"
+mode = "stage"
+renderer = "iframe"
+entry = "ui/index.html"
+default_badge = ""
+
+[[contributes.ui_actions]]
+id = "fluxmem-sidebar"
+label = "Memory"
+title = "FluxMem Companion"
+icon = "plugins"
+icon_path = "M12 3L3 7.5 12 12l9-4.5L12 3zM3 12l9 4.5 9-4.5M3 16.5L12 21l9-4.5"
+mode = "sidebar"
+renderer = "iframe"
+entry = "ui/index.html"
+default_badge = ""
