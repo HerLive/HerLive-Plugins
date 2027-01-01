@@ -8,6 +8,7 @@ and mines privacy-safe auto-learn candidates from self-corrections and screen en
 
 from __future__ import annotations
 
+import itertools
 import json
 import os
 import re
@@ -37,6 +38,11 @@ _EXPLICIT_CORRECTION_PATTERNS: tuple[re.Pattern[str], ...] = (
         r"\s*[,，、;； ]*(?:而是|是)\s*[“\"「]?([A-Za-z0-9\u4e00-\u9fff\-_.+ ]{2,24})[”\"」]?"
     ),
     re.compile(
+        r"[“\"「]?([A-Za-z0-9\u4e00-\u9fff\-_ ]{2,18})[”\"」]?\s*[,， ]*"
+        r"(?:不对|啊不|口误|说错了)\s*[,， ]*(?:是|应该是)?\s*"
+        r"[“\"「]?([A-Za-z0-9\u4e00-\u9fff\-_.+ ]{2,24})[”\"」]?"
+    ),
+    re.compile(
         r"\bnot\s+([A-Za-z0-9\-_ ]{2,20})\s*[,; ]+(?:it'?s|but|i\s+meant)\s+"
         r"([A-Za-z0-9\-_.+ ]{2,24})",
         re.IGNORECASE,
@@ -44,11 +50,82 @@ _EXPLICIT_CORRECTION_PATTERNS: tuple[re.Pattern[str], ...] = (
 )
 _EXPLICIT_RESTATE_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(
-        r"(?:我是说|说错了[,， ]*是|不对[,， ]*是)\s*"
-        r"[“\"「]?([A-Za-z0-9\u4e00-\u9fff\-_.+ ]{2,20})[”\"」]?$"
+        r"(?:我是说|说错了[,， ]*是|不对[,， ]*是|也就是|拼作|写作)\s*"
+        r"[“\"「]?([A-Za-z0-9\u4e00-\u9fff\-_.+ ]{2,24})[”\"」]?$"
     ),
-    re.compile(r"\bi\s+meant\s+([A-Za-z0-9\-_.+ ]{2,24})$", re.IGNORECASE),
+    re.compile(r"\b(?:i\s+meant|spelled)\s+([A-Za-z0-9\-_.+ ]{2,24})$", re.IGNORECASE),
 )
+
+_VOWEL_CHARS = frozenset("aeiouy")
+_LETTER_PINYIN_VARIANTS: dict[str, tuple[tuple[str, ...], ...]] = {
+    "a": (("ei",), ("a",)),
+    "b": (("bi",),),
+    "c": (("xi",), ("sei",)),
+    "d": (("di",),),
+    "e": (("yi",),),
+    "f": (("ai", "fu"),),
+    "g": (("ji",),),
+    "h": (("ei", "chi"),),
+    "i": (("ai",),),
+    "j": (("jie",),),
+    "k": (("kei",),),
+    "l": (("ai", "ou"), ("ou",), ("le",)),
+    "m": (("ai", "mu"), ("mu",)),
+    "n": (("en",),),
+    "o": (("ou",),),
+    "p": (("pi",),),
+    "q": (("kiu",),),
+    "r": (("a",), ("er",)),
+    "s": (("ai", "si"), ("si",)),
+    "t": (("ti",),),
+    "u": (("you",),),
+    "v": (("wei",), ("vi",)),
+    "w": (("da", "bu", "liu"),),
+    "x": (("ai", "ke", "si"),),
+    "y": (("wai",),),
+    "z": (("zei",),),
+}
+_TECH_STEM_PINYIN: dict[str, tuple[tuple[str, ...], ...]] = {
+    "her": (("he",), ("he", "er")),
+    "live": (("lai", "fu"), ("li", "fu")),
+    "claude": (("ke", "lao", "de"), ("ke", "luo", "de")),
+    "cursor": (("ke", "se"), ("ka", "se")),
+    "codex": (("kou", "dai", "ke", "si"), ("ke", "de", "ke", "si")),
+    "strata": (("si", "te", "la", "ta"), ("si", "zhua", "ta")),
+    "qwen": (("qian", "wen"), ("ke", "wen")),
+    "deep": (("di", "pu"),),
+    "seek": (("xi", "ke"),),
+    "open": (("ou", "pen"),),
+    "chat": (("qia", "te"), ("cha", "te")),
+    "type": (("tai", "pu"),),
+    "script": (("si", "ke", "rui", "pu", "te"),),
+    "fast": (("fa", "si", "te"),),
+    "lang": (("lang",),),
+    "ollama": (("ou", "la", "ma"),),
+    "gemini": (("jie", "mi", "ni"),),
+    "supabase": (("su", "pa", "bei", "si"),),
+    "vercel": (("wei", "se", "er"),),
+    "docker": (("dao", "ke"), ("duo", "ke")),
+    "python": (("pai", "sen"),),
+    "rust": (("la", "si", "te"),),
+    "swift": (("si", "wei", "fu", "te"),),
+}
+_CODA_EPENTHETIC_PINYIN: dict[str, str] = {
+    "b": "bu",
+    "c": "ke",
+    "d": "de",
+    "f": "fu",
+    "g": "ge",
+    "k": "ke",
+    "l": "er",
+    "m": "mu",
+    "p": "pu",
+    "r": "er",
+    "s": "si",
+    "t": "te",
+    "v": "fu",
+    "z": "zi",
+}
 
 # Compact fallback homophone skeleton for standalone system Python without pypinyin.
 _FALLBACK_CJK_PINYIN: dict[str, str] = {
@@ -223,6 +300,8 @@ def _fuzzy_pinyin(syllable: str) -> str:
         s = "n" + s[1:]
     elif s.startswith("hu"):
         s = "fu" + s[2:]
+    elif s.startswith("r"):
+        s = "l" + s[1:]
     if s.endswith("iang"):
         s = s[:-4] + "ian"
     elif s.endswith("uang"):
@@ -301,25 +380,181 @@ def _edit_sim(a: str, b: str) -> float:
     return 1.0 - (prev[-1] / m)
 
 
+def _syllabify_english_word(word: str) -> tuple[tuple[str, ...], ...]:
+    low = word.lower()
+    if low in _TECH_STEM_PINYIN:
+        return _TECH_STEM_PINYIN[low]
+    if len(low) == 1 and low in _LETTER_PINYIN_VARIANTS:
+        return _LETTER_PINYIN_VARIANTS[low]
+    s = low
+    for src, dst in (
+        ("tion", "shen"),
+        ("sion", "zhen"),
+        ("ture", "che"),
+        ("ph", "f"),
+        ("ck", "k"),
+        ("qu", "ku"),
+        ("wh", "w"),
+        ("wr", "r"),
+        ("kn", "n"),
+    ):
+        s = s.replace(src, dst)
+    s = _DOUBLE_CONSONANT_RE.sub(r"\1", s)
+    if len(s) >= 4 and s.endswith("e") and s[-2] not in _VOWEL_CHARS:
+        s = s[:-2] + "er" if (s.endswith("le") and s[-3] not in _VOWEL_CHARS) else s[:-1]
+
+    syllables: list[str] = []
+    i, n = 0, len(s)
+    while i < n:
+        ch = s[i]
+        if ch == "x":
+            syllables.extend(("ke", "si"))
+            i += 1
+            continue
+        onset = ""
+        if ch not in _VOWEL_CHARS:
+            if s[i : i + 2] in ("sh", "ch", "zh", "th"):
+                dig = s[i : i + 2]
+                onset = "s" if dig == "th" else dig
+                i += 2
+            else:
+                onset = "k" if ch == "c" and s[i + 1 : i + 2] not in ("e", "i", "y") else ch
+                onset = {"c": "s", "v": "w", "r": "l"}.get(onset, onset)
+                i += 1
+            if i >= n or s[i] not in _VOWEL_CHARS:
+                syllables.append(_CODA_EPENTHETIC_PINYIN.get(onset, onset + "e"))
+                continue
+        v_start = i
+        while i < n and s[i] in _VOWEL_CHARS:
+            i += 1
+        v_raw = s[v_start:i]
+        if i < n and s[i] == "r" and (i + 1 == n or s[i + 1] not in _VOWEL_CHARS):
+            i += 1
+            nucleus = "a" if v_raw == "a" else ("e" if onset else "er")
+        elif v_raw in ("ee", "ea", "ie", "i", "y"):
+            nucleus = "i"
+        elif v_raw in ("ai", "ay", "ei", "ey"):
+            nucleus = "ei"
+        elif v_raw in ("oa", "ow", "o"):
+            nucleus = "ou" if v_raw in ("oa", "ow") else "o"
+        elif v_raw in ("au", "aw", "ou"):
+            nucleus = "ao"
+        elif v_raw in ("oo", "u"):
+            nucleus = "u"
+        else:
+            nucleus = "a" if v_raw == "a" else "e"
+        nasal = ""
+        if i < n and s[i] == "n":
+            if i + 1 < n and s[i + 1] == "g" and (i + 2 == n or s[i + 2] not in _VOWEL_CHARS):
+                nasal = "ng"
+                i += 2
+            elif i + 1 == n or s[i + 1] not in _VOWEL_CHARS:
+                nasal = "n"
+                i += 1
+        if nasal:
+            rime = (
+                ("ing" if nasal == "ng" else "in")
+                if nucleus == "i"
+                else ("ong" if nasal == "ng" else "un")
+                if nucleus in ("u", "o")
+                else ("eng" if nasal == "ng" else "en")
+                if nucleus in ("e", "ei")
+                else ("ang" if nasal == "ng" else "an")
+            )
+        else:
+            rime = nucleus
+        syllables.append(onset + rime)
+    return (tuple(syllables),) if syllables else ()
+
+
+def _project_cross_script_units(
+    surface: str,
+) -> list[list[tuple[int, int, str, str, str, str]]]:
+    if not any("A" <= c <= "Z" or "a" <= c <= "z" for c in surface):
+        return []
+    seg_opts: list[list[list[tuple[int, int, str, str, str, str]]]] = []
+    for match in _TOKEN_SCAN_RE.finditer(surface):
+        tok = match.group(0)
+        if "\u4e00" <= tok[0] <= "\u9fff":
+            py = _cjk_syllable(tok)
+            seg_opts.append([[(0, 0, tok, py, _fuzzy_pinyin(py), "cjk")]])
+        elif tok[0].isdigit():
+            seg_opts.append([[(0, 0, tok, tok, tok, "num")]])
+        else:
+            for sub in _LATIN_SUBWORD_RE.finditer(tok):
+                sw = sub.group(0)
+                opts: list[list[tuple[int, int, str, str, str, str]]] = []
+                if (sw.isupper() and 2 <= len(sw) <= 5) or len(sw) == 1:
+                    choices = [_LETTER_PINYIN_VARIANTS.get(c.lower(), ((c.lower(),),)) for c in sw]
+                    for combo in itertools.islice(itertools.product(*choices), 2):
+                        flat = [
+                            (0, 0, syl, syl, _fuzzy_pinyin(syl), "cjk")
+                            for grp in combo
+                            for syl in grp
+                        ]
+                        if flat:
+                            opts.append(flat)
+                    ek = _english_key(sw) or sw.lower()
+                    opts.append([(0, 0, sw, ek, ek, "latin")])
+                    if len(sw) >= 2:
+                        opts.append([(0, 0, c, c.lower(), c.lower(), "latin") for c in sw])
+                else:
+                    for py_seq in _syllabify_english_word(sw)[:2]:
+                        cjk_u = [(0, 0, syl, syl, _fuzzy_pinyin(syl), "cjk") for syl in py_seq]
+                        if cjk_u:
+                            opts.append(cjk_u)
+                    ek = _english_key(sw) or sw.lower()
+                    opts.append([(0, 0, sw, ek, ek, "latin")])
+                seg_opts.append(opts)
+    if not seg_opts or len(seg_opts) > 6:
+        return []
+    out: list[list[tuple[int, int, str, str, str, str]]] = []
+    seen: set[tuple[tuple[str, str], ...]] = set()
+    for prod in itertools.product(*seg_opts):
+        merged = [u for chunk in prod for u in chunk]
+        if len(merged) < 2 or all(u[5] == "latin" for u in merged):
+            continue
+        sig = tuple((u[5], u[3]) for u in merged)
+        if sig not in seen:
+            seen.add(sig)
+            out.append(merged)
+            if len(out) >= 6:
+                break
+    return out
+
+
 def _phrase_phonetic_similarity(left: str, right: str) -> float:
     u_left = _spoken_units(left)
-    u_right = _spoken_units(right)
-    if not u_left or len(u_left) != len(u_right):
+    if not u_left:
         return 0.0
-    total = 0.0
-    for (_, _, _, k1, f1, s1), (_, _, _, k2, f2, s2) in zip(u_left, u_right, strict=True):
-        if s1 != s2:
-            return 0.0
-        if k1 == k2:
-            sim = 1.0
-        elif f1 == f2:
-            sim = 0.94 if s1 == "cjk" else 0.92
-        else:
-            sim = _edit_sim(f1, f2)
-            if sim < 0.72:
-                return 0.0
-        total += sim
-    return total / len(u_left)
+    right_candidates = [_spoken_units(right), *_project_cross_script_units(right)]
+    left_candidates = [u_left, *_project_cross_script_units(left)]
+    best = 0.0
+    for cand_l in left_candidates:
+        for cand_r in right_candidates:
+            if not cand_l or not cand_r or len(cand_l) != len(cand_r):
+                continue
+            total = 0.0
+            ok = True
+            for (_, _, _, k1, f1, s1), (_, _, _, k2, f2, s2) in zip(
+                cand_l, cand_r, strict=True
+            ):
+                if s1 != s2:
+                    ok = False
+                    break
+                if k1 == k2:
+                    sim = 1.0
+                elif f1 == f2:
+                    sim = 0.94 if s1 == "cjk" else 0.92
+                else:
+                    sim = _edit_sim(f1, f2)
+                    if sim < 0.72:
+                        ok = False
+                        break
+                total += sim
+            if ok:
+                best = max(best, total / len(cand_l))
+    return best
 
 
 def parse_rule_line(line: str) -> dict[str, Any] | None:
@@ -582,11 +817,12 @@ class DictionaryWorker:
             if not entry["is_snippet"] and entry["phonetic"] and phonetic_global:
                 for surf in (canonical, *entry["aliases"]):
                     u = _spoken_units(surf)
-                    if not u:
-                        continue
-                    if len(u) == 1 and (u[0][5] != "latin" or len(u[0][2]) < 4):
-                        continue
-                    phonetic_targets.append((entry["pinned"], entry["boost"], canonical, u))
+                    if u and not (len(u) == 1 and (u[0][5] != "latin" or len(u[0][2]) < 4)):
+                        phonetic_targets.append((entry["pinned"], entry["boost"], canonical, u))
+                    for proj_u in _project_cross_script_units(surf):
+                        phonetic_targets.append(
+                            (entry["pinned"], entry["boost"], canonical, proj_u)
+                        )
 
         alias_rules.sort(key=lambda r: (r[0], r[1], r[2]))
         for _, _, _, pat, canonical in alias_rules:
@@ -952,28 +1188,29 @@ class DictionaryWorker:
         clean_ent = entity.strip()
         if not (2 <= len(clean_ent) <= 18) or clean_ent.lower() in utterance.lower():
             return False
-        ent_units = _spoken_units(clean_ent)
-        if len(ent_units) < 2:
-            return False
         utt_units = _spoken_units(utterance)
-        w = len(ent_units)
-        if w > len(utt_units):
+        if not utt_units:
             return False
-        threshold = 0.90 if w == 2 else 0.84
+        ent_variants = [_spoken_units(clean_ent), *_project_cross_script_units(clean_ent)]
         best: tuple[float, str] | None = None
-        for i in range(len(utt_units) - w + 1):
-            if any(
-                utterance[utt_units[i + k][1] : utt_units[i + k + 1][0]].strip(" -")
-                for k in range(w - 1)
-            ):
+        for ent_units in ent_variants:
+            if len(ent_units) < 2 or len(ent_units) > len(utt_units):
                 continue
-            cs, ce = utt_units[i][0], utt_units[i + w - 1][1]
-            span_text = utterance[cs:ce].strip()
-            if span_text == clean_ent or len(span_text) < 2:
-                continue
-            sim = DictionaryWorker._score_preview_units(utt_units[i : i + w], ent_units)
-            if sim >= threshold and (best is None or sim > best[0]):
-                best = (sim, span_text)
+            w = len(ent_units)
+            threshold = 0.88 if w == 2 else 0.84
+            for i in range(len(utt_units) - w + 1):
+                if any(
+                    utterance[utt_units[i + k][1] : utt_units[i + k + 1][0]].strip(" -")
+                    for k in range(w - 1)
+                ):
+                    continue
+                cs, ce = utt_units[i][0], utt_units[i + w - 1][1]
+                span_text = utterance[cs:ce].strip()
+                if span_text == clean_ent or len(span_text) < 2:
+                    continue
+                sim = DictionaryWorker._score_preview_units(utt_units[i : i + w], ent_units)
+                if sim >= threshold and (best is None or sim > best[0]):
+                    best = (sim, span_text)
         if best is not None:
             return self._record_candidate(
                 canonical=clean_ent,
@@ -992,6 +1229,18 @@ class DictionaryWorker:
                 self.screen_hotwords = [
                     str(x).strip() for x in raw_hw[:20] if isinstance(x, str) and str(x).strip()
                 ]
+            if self._last_user_turn is not None:
+                last_utt, last_ts = self._last_user_turn
+                if (_now_ms() - last_ts) <= 20_000:
+                    fg_tokens = [
+                        p.strip()
+                        for p in re.split(r"[\s\-—|:·/]+", self.foreground)
+                        if len(p.strip()) >= 2
+                    ]
+                    for ent in (*fg_tokens[:4], *self.screen_hotwords[:8]):
+                        self._align_entity_against_utterance(
+                            ent, last_utt, reason="screen_entity"
+                        )
             self.push_panels_to_host()
             return {"ok": True}
 

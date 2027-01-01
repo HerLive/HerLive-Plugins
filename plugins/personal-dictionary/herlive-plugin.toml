@@ -1,7 +1,7 @@
 schema_version = 1
 id = "herlive.personal-dictionary"
 name = "Personal Dictionary"
-version = "1.0.0"
+version = "1.0.1"
 description = "Personal speech dictionary with dynamic hotword biasing, sub-millisecond phonetic and alias correction, app-scoped vocabularies, shorthand snippets, and privacy-safe auto-learn."
 author = "HerLive Team"
 readme = "README.md"
