@@ -28,7 +28,7 @@
   - [`local-inference-presets`](plugins/local-inference-presets/README.zh-CN.md)：**本地模型预设**（Ollama、LM Studio、Apple Silicon MLX-LM、llama.cpp Server、硅基流动与 Groq 一键方言预设）。
   - [`amber-atelier-skin`](plugins/amber-atelier-skin/README.zh-CN.md)：**暖纸琥珀**（暖色纸白 / 深琥珀亮暗语义皮肤）。
   - [`nordic-slate-skin`](plugins/nordic-slate-skin/README.zh-CN.md)：**北欧冷灰**（冰川岩灰 / 深海黛蓝亮暗语义皮肤）。
-  - [`cartoon-hand-cursors`](plugins/cartoon-hand-cursors/docs/README.zh-CN.md)：**灵动小手光标**（悬浮魔术手套、长袖白手套、长袖糯米手三款精雕卡通小手光标包，带 Q 弹物理与星光/爱心点击特效，主舞台与桌面实时同步）。
+  - [`cartoon-hand-cursors`](plugins/cartoon-hand-cursors/docs/README.zh-CN.md)：**灵动创意光标库**（9 款双主题 `custom_svg` 创意矢量与像素光标合集：软萌猫爪、星光魔杖、像素小手、AI 协作名牌、滑翔纸飞机、像素黑猫爪、琥珀/冰白流体箭头与极简柔光圆点，主舞台与桌面实时同步）。
   - [`personal-dictionary`](plugins/personal-dictionary/docs/README.zh-CN.md)：**个人热词库**（前置动态热词偏置 + 毫秒级同音/平翘舌/前后鼻音纠错、防误伤语境黑名单、应用作用域词表与隐私安全的自学习推荐，支持主舞台与右侧栏双入口）。
 - `community/registry.json`：社区认证插件（`verified`）索引，外部开发者只需提 PR 修改此文件即可上架。
 - `skills/herlive-plugin-dev/`：支持 2 秒超时 + ETag + SHA-256 自动升级的 AI Agent 插件开发 Skill。

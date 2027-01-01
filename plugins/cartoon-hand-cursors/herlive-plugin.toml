@@ -1,8 +1,8 @@
 schema_version = 1
 id = "herlive.cartoon-hand-cursors"
-name = "Playful Vector Cursors"
-version = "2.0.0"
-description = "Three handcrafted SVG cursor packs (Soft Cat Paw, Starlight Wand, Retro Pixel Hand) with light/dark artwork, spring bounce physics, and celebratory tap effects synchronized across the Web Stage and desktop."
+name = "Creative Cursor Collection"
+version = "2.1.0"
+description = "Nine handcrafted light/dark SVG cursor packs—Soft Cat Paw, Starlight Wand, Retro Pixel Hand, AI Copilot Tag, Origami Paper Plane, Pixel Black Cat, Amber & Glacier Fluid Arrows, and Magnetic Soft Dot—with spring physics and tap effects synced across Stage and desktop."
 author = "HerLive Official"
 readme = "README.md"
 min_core_protocol = 1
@@ -15,27 +15,33 @@ tone = "#FF6B57"
 tint = "#FADCD6"
 
 [i18n."zh-CN"]
-name = "灵动矢量光标"
-description = "三款精绘矢量光标包（软萌猫爪、星光魔杖、像素小手），内置浅色/深色双主题 SVG、弹簧 Q 弹物理与星光/爱心点击特效，支持主舞台与桌面实时同步。"
+name = "灵动创意光标库"
+description = "9 款精绘双主题矢量与像素光标合集（软萌猫爪、星光魔杖、像素小手、AI 协作名牌、滑翔纸飞机、像素黑猫爪、琥珀/冰白流体箭头与极简柔光圆点），自带弹簧 Q 弹物理与点击粒子特效，支持主舞台与桌面实时同步。"
 readme = "docs/README.zh-CN.md"
 
 [i18n."zh-CN".pointer_packs]
 cat_paw = "软萌猫爪"
 magic_wand = "星光魔杖"
 pixel_hand = "像素小手"
+copilot_tag = "AI 协作名牌"
+paper_plane = "滑翔纸飞机"
+pixel_cat = "像素黑猫爪"
+fluid_amber = "琥珀流体箭头"
+fluid_ice = "冰白流体箭头"
+soft_dot = "极简柔光圆点"
 
 [i18n."zh-CN".settings.elasticity]
 label = "Q 弹手感"
-description = "实时调节三款矢量光标的弹簧刚度、阻尼与挤压弹性。"
+description = "实时调节 9 款创意矢量光标的弹簧刚度、阻尼与挤压弹性。"
 options = { soft = "柔和 Q 弹", balanced = "均衡手感", crisp = "清脆利落" }
 
 [i18n."zh-CN".settings.vfx_enabled]
 label = "点击粒子特效"
-description = "点击或轻触屏幕时触发星光与冒泡爱心庆祝特效。"
+description = "点击或轻触屏幕时触发星光、冒泡爱心或柔光水波纹特效。"
 
 [i18n."zh-CN".settings.applies_to]
 label = "生效范围"
-description = "选择将矢量光标应用于主舞台、桌面悬浮指针或两者同步。"
+description = "选择将创意光标应用于主舞台、桌面悬浮指针或两者同步。"
 options = { both = "主舞台与桌面同步", desktop = "仅桌面指针", stage = "仅主舞台" }
 
 [settings]
@@ -45,7 +51,7 @@ mount_section = "pointer"
 key = "elasticity"
 type = "enum"
 label = "Bounce Elasticity"
-description = "Tune spring stiffness, damping, and bounce squash across all three vector cursor packs."
+description = "Tune spring stiffness, damping, and bounce squash across all nine vector cursor packs."
 default = "balanced"
 binds_to = "pointer_pack.physics_preset"
 
@@ -65,7 +71,7 @@ label = "Crisp & Snappy"
 key = "vfx_enabled"
 type = "boolean"
 label = "Tap Particle Effects"
-description = "Show celebratory star-tap and pop-heart bursts on click and tap actions."
+description = "Show celebratory star-tap, pop-heart, and ripple effects on click and tap actions."
 default = true
 binds_to = "pointer_pack.tap_vfx_enabled"
 
@@ -73,7 +79,7 @@ binds_to = "pointer_pack.tap_vfx_enabled"
 key = "applies_to"
 type = "enum"
 label = "Apply Cursor Style To"
-description = "Choose whether vector cursors appear on the Web Stage, the native desktop overlay, or both."
+description = "Choose whether custom cursors appear on the Web Stage, the native desktop overlay, or both."
 default = "both"
 binds_to = "pointer_pack.applies_to"
 
@@ -89,6 +95,7 @@ label = "Desktop Overlay Only"
 id = "stage"
 label = "Web Stage Only"
 
+# 1. Soft Cat Paw
 [[contributes.pointer_packs]]
 id = "cat_paw"
 label = "Soft Cat Paw"
@@ -116,6 +123,7 @@ damping = 21.0
 mass = 0.82
 squash = 1.15
 
+# 2. Starlight Wand
 [[contributes.pointer_packs]]
 id = "magic_wand"
 label = "Starlight Wand"
@@ -143,6 +151,7 @@ damping = 26.0
 mass = 0.78
 squash = 0.90
 
+# 3. Retro Pixel Hand
 [[contributes.pointer_packs]]
 id = "pixel_hand"
 label = "Retro Pixel Hand"
@@ -169,3 +178,171 @@ stiffness = 720.0
 damping = 28.0
 mass = 0.75
 squash = 0.80
+
+# 4. AI Copilot Tag (Figma multiplayer pill style)
+[[contributes.pointer_packs]]
+id = "copilot_tag"
+label = "AI Copilot Tag"
+archetype = "custom_svg"
+applies_to = "both"
+hotspot = [0.18, 0.17]
+scale = 1.04
+tap_vfx = "ripple"
+
+[contributes.pointer_packs.svg]
+asset = "assets/copilot-tag.svg"
+dark_asset = "assets/copilot-tag-dark.svg"
+rotate_with_velocity = false
+
+[contributes.pointer_packs.palette]
+primary = "#FF7663"
+secondary = "#FFD8D1"
+shadow = "#1E1412"
+ink = "#1E2430"
+accent = "#FACC15"
+
+[contributes.pointer_packs.physics]
+stiffness = 650.0
+damping = 28.0
+mass = 0.78
+squash = 0.90
+
+# 5. Origami Paper Plane
+[[contributes.pointer_packs]]
+id = "paper_plane"
+label = "Origami Paper Plane"
+archetype = "custom_svg"
+applies_to = "both"
+hotspot = [0.17, 0.18]
+scale = 1.04
+tap_vfx = "star_tap"
+
+[contributes.pointer_packs.svg]
+asset = "assets/paper-plane.svg"
+dark_asset = "assets/paper-plane-dark.svg"
+rotate_with_velocity = true
+
+[contributes.pointer_packs.palette]
+primary = "#FFFFFF"
+secondary = "#DBEAFE"
+shadow = "#0F172A"
+ink = "#1E2430"
+accent = "#3B82F6"
+
+[contributes.pointer_packs.physics]
+stiffness = 540.0
+damping = 22.0
+mass = 0.75
+squash = 0.95
+
+# 6. Pixel Black Cat
+[[contributes.pointer_packs]]
+id = "pixel_cat"
+label = "Pixel Black Cat"
+archetype = "custom_svg"
+applies_to = "both"
+hotspot = [0.20, 0.24]
+scale = 1.02
+tap_vfx = "pop_heart"
+
+[contributes.pointer_packs.svg]
+asset = "assets/pixel-cat.svg"
+dark_asset = "assets/pixel-cat-dark.svg"
+rotate_with_velocity = false
+
+[contributes.pointer_packs.palette]
+primary = "#222834"
+secondary = "#F8FAFC"
+shadow = "#0E1118"
+ink = "#161A22"
+accent = "#FF759B"
+
+[contributes.pointer_packs.physics]
+stiffness = 560.0
+damping = 22.0
+mass = 0.80
+squash = 1.12
+
+# 7. Amber Fluid Arrow
+[[contributes.pointer_packs]]
+id = "fluid_amber"
+label = "Amber Fluid Arrow"
+archetype = "custom_svg"
+applies_to = "both"
+hotspot = [0.23, 0.19]
+scale = 0.98
+tap_vfx = "ripple"
+
+[contributes.pointer_packs.svg]
+asset = "assets/fluid-amber.svg"
+dark_asset = "assets/fluid-amber-dark.svg"
+rotate_with_velocity = false
+
+[contributes.pointer_packs.palette]
+primary = "#FBBF24"
+secondary = "#FEF08A"
+shadow = "#241606"
+ink = "#1E2430"
+accent = "#F59E0B"
+
+[contributes.pointer_packs.physics]
+stiffness = 640.0
+damping = 27.0
+mass = 0.80
+squash = 0.92
+
+# 8. Glacier Fluid Arrow
+[[contributes.pointer_packs]]
+id = "fluid_ice"
+label = "Glacier Fluid Arrow"
+archetype = "custom_svg"
+applies_to = "both"
+hotspot = [0.23, 0.19]
+scale = 0.98
+tap_vfx = "ripple"
+
+[contributes.pointer_packs.svg]
+asset = "assets/fluid-ice.svg"
+dark_asset = "assets/fluid-ice-dark.svg"
+rotate_with_velocity = false
+
+[contributes.pointer_packs.palette]
+primary = "#F8FAFC"
+secondary = "#CFE2FC"
+shadow = "#0F172A"
+ink = "#1E293B"
+accent = "#38BDF8"
+
+[contributes.pointer_packs.physics]
+stiffness = 660.0
+damping = 28.0
+mass = 0.78
+squash = 0.88
+
+# 9. Magnetic Soft Dot (iPadOS / GoogleDot style)
+[[contributes.pointer_packs]]
+id = "soft_dot"
+label = "Magnetic Soft Dot"
+archetype = "custom_svg"
+applies_to = "both"
+hotspot = [0.50, 0.50]
+scale = 0.96
+tap_vfx = "ripple"
+
+[contributes.pointer_packs.svg]
+asset = "assets/soft-dot.svg"
+dark_asset = "assets/soft-dot-dark.svg"
+rotate_with_velocity = false
+
+[contributes.pointer_packs.palette]
+primary = "#E0F2FE"
+secondary = "#94A3B8"
+shadow = "#0F172A"
+ink = "#1E293B"
+accent = "#FF6B57"
+
+[contributes.pointer_packs.physics]
+stiffness = 620.0
+damping = 26.0
+mass = 0.74
+squash = 1.15

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120">
+  <defs>
+    <linearGradient id="ppd-top" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#DBEAFE"/>
+    </linearGradient>
+    <linearGradient id="ppd-fold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#60A5FA"/>
+      <stop offset="100%" stop-color="#2563EB"/>
+    </linearGradient>
+    <linearGradient id="ppd-low" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#E2E8F0"/>
+      <stop offset="100%" stop-color="#94A3B8"/>
+    </linearGradient>
+  </defs>
+  <g transform="scale(1.875)">
+    <path d="M 10.5 11.2 L 53.0 25.0 L 35.6 33.4 Z" fill="url(#ppd-top)" stroke="#0F172A" stroke-width="2.1" stroke-linejoin="round"/>
+  <path d="M 10.5 11.2 L 35.6 33.4 L 31.8 47.4 L 25.8 37.8 Z" fill="url(#ppd-fold)" stroke="#0F172A" stroke-width="2.1" stroke-linejoin="round"/>
+  <path d="M 10.5 11.2 L 25.8 37.8 L 19.6 51.4 Z" fill="url(#ppd-low)" stroke="#0F172A" stroke-width="2.1" stroke-linejoin="round"/>
+  <path d="M 17.5 13.5 L 48.5 23.6" stroke="#FF7A69" stroke-width="2.3" stroke-linecap="round"/>
+  <path d="M 43 43 L 52 51 M 36 49 L 43 55" stroke="#7DD3FC" stroke-opacity="0.88" stroke-width="2.3" stroke-linecap="round"/>
+  </g>
+</svg>

@@ -15,10 +15,9 @@ import select
 import subprocess
 import sys
 import time
+import tomllib
 from pathlib import Path, PurePosixPath
 from typing import Any
-
-import tomllib
 
 try:
     from contracts.plugins import PluginManifest as _PydanticPluginManifest
@@ -37,7 +36,7 @@ SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 MAX_ARTWORK_SVG_BYTES = 64 * 1024
 MAX_ARTWORK_RASTER_BYTES = 256 * 1024
 MAX_PLUGIN_README_BYTES = 64 * 1024
-MAX_POINTER_PACKS_PER_PLUGIN = 8
+MAX_POINTER_PACKS_PER_PLUGIN = 16
 ARTWORK_ALLOWED_EXTS = (".svg", ".png", ".webp")
 README_FENCE_RE = re.compile(r"^\s*(`{3,}|~{3,})")
 README_ASSET_IMG_RE = re.compile(r"!\[[^\]]*\]\((?:\./)?assets/([^)\s]+)(?:\s[^)]*)?\)")
