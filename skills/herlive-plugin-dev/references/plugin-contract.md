@@ -18,7 +18,7 @@ All tables enforce strict keys (`extra = "forbid"`). All wire/disk identifiers a
 | `author` | `str` | Optional, default `""` |
 | `readme` | `str \| null` | Optional relative `.md` path (top-level or under `docs/`, UTF-8, `<= 64 KB`, no symlinks) |
 | `min_core_protocol` | `int` | Optional, default `1`, must be `>= 1` |
-| `permissions` | `list[str]` | Subset of the 22 permissions below |
+| `permissions` | `list[str]` | Subset of the 23 permissions below |
 | `[settings]` | table | `mount_section` (`general \| appearance \| pointer \| desktop \| models \| plugins`, default `plugins`) + `[[settings.fields]]` |
 | `[contributes]` | table | `skins`, `pointer_packs`, `surfaces`, `personalization`, `talker_presets`, `external_tools`, `hooks`, `ui_actions`, `runtime` |
 
@@ -32,12 +32,12 @@ All tables enforce strict keys (`extra = "forbid"`). All wire/disk identifiers a
 
 ---
 
-## 2. All 22 Permissions
+## 2. All 23 Permissions
 
 | Category | Exact Permission IDs |
 | --- | --- |
 | **Context Read** | `context:meta`, `context:transcript`, `context:notes`, `context:history`, `context:screen`, `context:debug_surface` |
-| **Slots** | `surface:provide`, `provider:register`, `skin:provide`, `pointer:provide`, `personalization:inject`, `tool:register` |
+| **Slots & Speech** | `surface:provide`, `provider:register`, `skin:provide`, `pointer:provide`, `personalization:inject`, `tool:register`, `asr:lexicon` |
 | **Session & Hooks** | `session:inject_event`, `hook:lifecycle`, `hook:tool_gate`, `hook:observe` |
 | **Workspace UI** | `ui:header_action`, `ui:sidebar`, `ui:modal`, `ui:stage`, `ui:activity_tray` |
 | **Network** | `network:outbound` |
@@ -55,6 +55,7 @@ All tables enforce strict keys (`extra = "forbid"`). All wire/disk identifiers a
 - `contributes.hooks.observe` -> requires `hook:observe` **and** `[contributes.runtime]`
 - `contributes.ui_actions` -> requires `ui:header_action`, plus `ui:sidebar` for `mode = "sidebar"`, `ui:modal` for `mode = "modal"`, and `ui:stage` for `mode = "stage"`
 - `ui.update_activities` / `activity.action` -> requires `ui:activity_tray`
+- `asr.update_lexicon` -> requires `asr:lexicon`
 
 ---
 
@@ -189,6 +190,7 @@ Every message is a single UTF-8 JSON object terminated by `\n`. Workers MUST flu
 | --- | --- | --- |
 | `ui.update_panel` | `PluginPanelState` (`action_id`, `title`, `badge`, `blocks`, `data` (optional JSON object <= 256 KB), `updated_at_ms`) | `ui:header_action` + (`ui:sidebar`, `ui:modal`, or `ui:stage`) |
 | `ui.update_activities` | `{"items": [LiveActivityItem]}` (`id`, `plugin_id`, `title`, `agent`, `subtitle`, `icon`, `icon_path`, `status`, `stage_action_id`, `entries`, `pending_approval`, `can_reply`, `updated_at_ms`) | `ui:activity_tray` |
+| `asr.update_lexicon` | `{"entries": [{"canonical": str, "aliases"?: [str], "blacklist"?: [str], "apps"?: [str], "pinned"?: bool, "phonetic"?: bool, "is_snippet"?: bool, "boost"?: float}]}` (<= 2000 entries) | `asr:lexicon` |
 | `session.external_event` | `{"event_id"?: str, "event_type"?: str, "content": str (<=2000 chars), "wake_policy": "idle_only"\|"next_turn"\|"urgent"}` | `session:inject_event` |
 | `context.read` | `{"scope": "context:meta"\|..., "params"?: {...}}` | Declared `context:*` permission |
 

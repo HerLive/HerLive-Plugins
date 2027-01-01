@@ -1,0 +1,130 @@
+schema_version = 1
+id = "herlive.personal-dictionary"
+name = "Personal Dictionary"
+version = "1.0.0"
+description = "Personal speech dictionary with dynamic hotword biasing, sub-millisecond phonetic and alias correction, app-scoped vocabularies, shorthand snippets, and privacy-safe auto-learn."
+author = "HerLive Team"
+readme = "README.md"
+min_core_protocol = 1
+permissions = [
+  "asr:lexicon",
+  "hook:observe",
+  "context:meta",
+  "context:transcript",
+  "ui:header_action",
+  "ui:stage",
+  "ui:sidebar",
+]
+
+[artwork]
+cover = "assets/cover.svg"
+cover_dark = "assets/cover-dark.svg"
+tone = "#497869"
+tint = "#c4ddd2"
+
+[i18n.zh-CN]
+name = "个人热词库"
+description = "专属语音词典：结合前置动态热词偏置、毫秒级拼音近音纠错、应用作用域词表、快捷短语展开与隐私安全的自学习推荐。"
+readme = "docs/README.zh-CN.md"
+
+[i18n.zh-CN.settings.phonetic_correction]
+label = "启用近音与模糊音自动纠错"
+description = "对当前发言尾部进行毫秒级同音词、平翘舌与前后鼻音自动替换，并遵守防误伤黑名单。"
+
+[i18n.zh-CN.settings.auto_learn_mode]
+label = "自学习模式"
+description = "从口头改口与屏幕点击目标对齐中发现新热词。"
+options = { suggest = "加入待确认列表", auto_promote = "达标后自动入库", off = "关闭" }
+
+[i18n.zh-CN.settings.auto_promote_threshold]
+label = "自动入库阈值"
+description = "在「达标后自动入库」模式下，同一纠错候选命中多少次后自动写入词典。"
+
+[i18n.zh-CN.settings.seed_starter_terms]
+label = "初始化示例词条"
+description = "首次创建空词典时预置常用双语科技词汇示例（可随时编辑或删除）。"
+
+[i18n.zh-CN.ui_actions.dictionary]
+label = "个人热词库"
+title = "个人热词库"
+
+[i18n.zh-CN.ui_actions.quick-dict]
+label = "快捷热词"
+title = "通话热词助手"
+
+[settings]
+mount_section = "plugins"
+
+[[settings.fields]]
+key = "phonetic_correction"
+type = "boolean"
+label = "Phonetic & Fuzzy-Pinyin Correction"
+description = "Rewrite homophones and common fuzzy-pinyin mishearings on the active utterance tail while honoring anti-false-positive blacklists."
+default = true
+
+[[settings.fields]]
+key = "auto_learn_mode"
+type = "enum"
+label = "Auto-Learn Mode"
+description = "Discover candidate hotwords from user self-corrections and screen target alignment."
+default = "suggest"
+
+[[settings.fields.options]]
+id = "suggest"
+label = "Queue for review"
+
+[[settings.fields.options]]
+id = "auto_promote"
+label = "Auto-add after threshold"
+
+[[settings.fields.options]]
+id = "off"
+label = "Off"
+
+[[settings.fields]]
+key = "auto_promote_threshold"
+type = "number"
+label = "Auto-Add Hit Threshold"
+description = "Occurrences required before auto-promoting a candidate when Auto-Learn is set to Auto-add."
+default = 2
+min = 1
+max = 5
+step = 1
+
+[[settings.fields]]
+key = "seed_starter_terms"
+type = "boolean"
+label = "Seed Starter Vocabulary"
+description = "Populate a few editable bilingual starter entries when initializing an empty dictionary."
+default = true
+
+[contributes.runtime]
+command = ["python3", "worker.py"]
+timeout_ms = 10000
+
+[contributes.hooks]
+observe = ["onTranscriptUpdate", "onTurnBoundary", "onViewChanged"]
+sync_timeout_ms = 500
+gate_timeout_ms = 80
+
+[[contributes.ui_actions]]
+id = "dictionary"
+label = "Dictionary"
+title = "Personal Dictionary"
+icon = "plugins"
+icon_path = "M5 5.5A2.5 2.5 0 0 1 7.5 3H19v18H7.5A2.5 2.5 0 0 1 5 18.5V5.5zM5 18.5A2.5 2.5 0 0 1 7.5 16H19M9 8h6M9 11.5h4"
+mode = "stage"
+renderer = "iframe"
+entry = "ui/index.html"
+default_badge = ""
+
+[[contributes.ui_actions]]
+id = "quick-dict"
+label = "Quick Hotwords"
+title = "Quick Hotwords"
+icon = "plugins"
+icon_path = "M4 12h2l2-4.5 3 9 2.5-6.5 1.5 2H17M19 6v4M17 8h4"
+mode = "sidebar"
+renderer = "iframe"
+entry = "ui/index.html"
+default_badge = ""

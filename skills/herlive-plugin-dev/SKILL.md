@@ -24,6 +24,8 @@ A single `herlive-plugin.toml` may combine multiple orthogonal slots. Pick the n
 | Goal | Slot / Manifest Key | Required Permission(s) | Runtime Subprocess? |
 | --- | --- | --- | --- |
 | Custom light/dark workspace palette | `[[contributes.skins]]` | `skin:provide` | No |
+| Cross-platform pointer pack & motion physics | `[[contributes.pointer_packs]]` | `pointer:provide` | No |
+| Personal ASR hotword & phonetic lexicon | `[contributes.runtime]` (`asr.update_lexicon`) | `asr:lexicon` | Yes (`[contributes.runtime]`) |
 | Remote Linux/SSH, VM, browser, or mobile desktop backend | `[[contributes.surfaces]]` | `surface:provide` | Yes (surface command via `RpcSurfaceProvider`) |
 | Session-init L1 persona / instructions template | `[contributes.personalization]` | `personalization:inject` | No |
 | Zero-code Talker provider preset / dialect | `[[contributes.talker_presets]]` | `provider:register` | No |
@@ -50,7 +52,7 @@ Supported `--slot` values: `skin`, `surface`, `personalization`, `tool_pack`, `u
 
 1. **Strict Schema v1**: Always set `schema_version = 1` and `min_core_protocol = 1`. Unknown keys are rejected (`extra = "forbid"`).
 2. **ASCII Wire Identifiers**: `id` must match `^[a-z0-9][a-z0-9._-]{0,63}$`. Option/skin/surface/action IDs match `^[a-z0-9][a-z0-9_-]{0,47}$`. Settings field keys match `^[a-zA-Z][a-zA-Z0-9_]{0,47}$`. External tool names match `^[a-z][a-z0-9_]{0,63}$` and must not collide with any of the 27 reserved built-in tool names.
-3. **Least-Privilege Permissions**: Declare only permissions your plugin actually uses (out of the 20 exact permission strings in `references/plugin-contract.md`). Missing permissions fail validation immediately; extra permissions increase user review friction during install.
+3. **Least-Privilege Permissions**: Declare only permissions your plugin actually uses (out of the 23 exact permission strings in `references/plugin-contract.md`). Missing permissions fail validation immediately; extra permissions increase user review friction during install.
 4. **Secret Isolation**: Declare API keys or tokens as `type = "secret"` under `[[settings.fields]]` with no `default`. HerLive routes secrets exclusively to `0600 credentials.yaml`, masks them in UI catalogs, excludes them from `{key}` personalization templates, and registers them with `.herlive` export redaction.
 5. **Safe Paths & CSS Tokens**: All `cwd`, `entry`, and artwork paths must be safe relative POSIX paths (no leading `/`, no `..`, no symlinks). `entry` for iframe UI actions must live under `ui/` and end in `.html` or `.htm`. Cover artwork under `[artwork]` must live under `assets/` (`.svg`/`.png`/`.webp`). Skins may override ONLY the 23 semantic tokens in `ALLOWED_SKIN_CSS_VARS` and never touch motion, layout, or pointer optics files.
 6. **Multilingual Display Strings (`[i18n.<locale>]`)**: Keep top-level `name`, `description`, and labels in clear default English (international fallback), and add optional `[i18n.zh-CN]` (or any BCP-47 locale tag, up to 16 locales) for localized marketplace cards, settings fields/options, skins, surfaces, and UI action titles. Never localize ASCII IDs or keys. Workers receive `"locale"` in `initialize`, and `iframe` panels receive `theme.locale` on `ready` and live language switches.
@@ -107,7 +109,7 @@ python3 <skill-dir>/scripts/verify_plugin.py ./my-plugin \
   --source-url https://github.com/your-org/herlive-my-plugin
 ```
 
-To test locally in HerLive, copy or install the validated directory into `<DataDir>/plugins/<id>/` (e.g., `~/.herlive-dev/data/plugins/<id>/` during `./scripts/dev.sh`), reload plugins in **Settings -> Plugins**, review permissions, and enable the plugin.
+To test locally in HerLive, copy or install the validated directory into `<DataDir>/plugins/<id>/` (e.g., `~/.herlive-dev/data/plugins/<id>/` during `./scripts/dev.sh`), open **Plugin Marketplace** from the left sidebar and click **Refresh**, review permissions, and enable the plugin.
 
 ## Copyable One-Line User Prompt
 

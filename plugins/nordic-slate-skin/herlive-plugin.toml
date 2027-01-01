@@ -1,7 +1,7 @@
 schema_version = 1
 id = "herlive.nordic-slate-skin"
 name = "Nordic Slate"
-version = "1.0.1"
+version = "1.0.2"
 description = "Crisp glacial-stone light and arctic-navy dark semantic palette inspired by Nordic mineral glass."
 author = "HerLive Team"
 readme = "README.md"

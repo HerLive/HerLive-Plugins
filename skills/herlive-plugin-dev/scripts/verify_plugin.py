@@ -79,6 +79,7 @@ ALLOWED_PERMISSIONS: frozenset[str] = frozenset(
         "ui:modal",
         "ui:stage",
         "ui:activity_tray",
+        "asr:lexicon",
         "network:outbound",
     }
 )

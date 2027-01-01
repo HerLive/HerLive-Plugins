@@ -18,6 +18,6 @@ A pure-declarative, cross-platform pointer pack bringing three sculpted cartoon 
 
 ## Quick Start
 
-1. Install and enable **Cartoon Hand Cursors** in **Settings -> Plugins**.
+1. Install and enable **Cartoon Hand Cursors** in **Plugin Marketplace** from the left sidebar.
 2. Open **Settings -> Pointer**.
-3. Pick **Floating Magic Glove**, **Sleeved White Glove**, or **Sleeved Mochi Hand** from the cursor style picker, and fine-tune elasticity or tap particle effects anytime without restarting.
+3. Pick **Floating Magic Glove**, **Sleeved White Glove**, or **Sleeved Mochi Hand** under **Cursor Style -> From Plugins**, and fine-tune elasticity or tap particle effects anytime without restarting.

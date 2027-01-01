@@ -1,7 +1,7 @@
 schema_version = 1
 id = "herlive.amber-atelier-skin"
 name = "Warm Amber"
-version = "1.0.1"
+version = "1.0.2"
 description = "Warm parchment and roasted-amber semantic palette for light and dark HerLive workspaces."
 author = "HerLive Team"
 readme = "README.md"

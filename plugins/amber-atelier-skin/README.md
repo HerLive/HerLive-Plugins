@@ -13,6 +13,6 @@ A warm studio theme for HerLive that pairs soft, sun-lit parchment in light mode
 
 ## Quick Start
 
-1. Install and enable **Warm Amber** in **Settings -> Plugins**.
+1. Install and enable **Warm Amber** in **Plugin Marketplace** from the left sidebar.
 2. Open **Settings -> Appearance**.
 3. Select **Warm Amber** in the **Theme** dropdown—your workspace switches immediately in both light and dark appearances.

@@ -1,7 +1,7 @@
 schema_version = 1
 id = "herlive.session-notes-desk"
 name = "Notes & Tasks"
-version = "1.0.1"
+version = "1.0.2"
 description = "Full-stage workspace for persistent meeting notes, checkable action items, live call transcript capture, and clean Markdown export."
 author = "HerLive Team"
 readme = "README.md"

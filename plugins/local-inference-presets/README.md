@@ -25,7 +25,7 @@ A zero-code provider preset pack that adds 6 pre-configured local and edge model
 
 ## Quick Start & Tips
 
-1. Install and enable **Local Model Presets** in **Settings -> Plugins**.
-2. Open **Settings -> Models -> Add Provider** and pick any of the 6 presets from the provider template dropdown.
+1. Install and enable **Local Model Presets** in **Plugin Marketplace** from the left sidebar.
+2. Open **Settings -> Models**, click **+ Add Connection**, and pick any of the 6 presets from the **Provider Preset** dropdown.
 3. For local servers (Ollama, LM Studio, MLX-LM, llama.cpp), start your local runtime first and leave **API Key** blank; for SiliconFlow or Groq Cloud, paste your API key.
 4. Click **Fetch Models** to verify connectivity and select a vision-capable model if you use live screen collaboration.
