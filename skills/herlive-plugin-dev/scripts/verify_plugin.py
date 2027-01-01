@@ -15,10 +15,9 @@ import select
 import subprocess
 import sys
 import time
+import tomllib
 from pathlib import Path, PurePosixPath
 from typing import Any
-
-import tomllib
 
 try:
     from contracts.plugins import PluginManifest as _PydanticPluginManifest
@@ -72,6 +71,7 @@ ALLOWED_PERMISSIONS: frozenset[str] = frozenset(
         "personalization:inject",
         "tool:register",
         "session:inject_event",
+        "session:user_input",
         "hook:lifecycle",
         "hook:tool_gate",
         "hook:observe",
@@ -81,6 +81,7 @@ ALLOWED_PERMISSIONS: frozenset[str] = frozenset(
         "ui:stage",
         "ui:activity_tray",
         "asr:lexicon",
+        "audio:bridge",
         "network:outbound",
     }
 )
@@ -542,6 +543,9 @@ def _validate_i18n(root: Path, i18n: Any, errors: list[str]) -> None:
                     "skins",
                     "pointer_packs",
                     "surfaces",
+                    "asr_providers",
+                    "tts_providers",
+                    "audio_bridges",
                     "settings",
                     "ui_actions",
                 }
@@ -555,7 +559,14 @@ def _validate_i18n(root: Path, i18n: Any, errors: list[str]) -> None:
                 errors.append(f"{label}.{text_key} must be a string")
         if table.get("readme") is not None:
             _validate_readme_file(root, table["readme"], label=f"{label}.readme", errors=errors)
-        for map_key in ("skins", "pointer_packs", "surfaces"):
+        for map_key in (
+            "skins",
+            "pointer_packs",
+            "surfaces",
+            "asr_providers",
+            "tts_providers",
+            "audio_bridges",
+        ):
             slot_map = table.get(map_key)
             if slot_map is None:
                 continue
@@ -644,6 +655,7 @@ def validate_plugin(plugin_dir: Path) -> tuple[dict[str, Any] | None, list[str]]
                 "author",
                 "readme",
                 "min_core_protocol",
+                "min_host_api",
                 "permissions",
                 "artwork",
                 "i18n",
@@ -670,6 +682,10 @@ def validate_plugin(plugin_dir: Path) -> tuple[dict[str, Any] | None, list[str]]
     min_proto = data.get("min_core_protocol", 1)
     if isinstance(min_proto, bool) or not isinstance(min_proto, int) or min_proto < 1:
         errors.append(f"min_core_protocol must be an integer >= 1: {min_proto!r}")
+
+    min_host_api = data.get("min_host_api", 1)
+    if isinstance(min_host_api, bool) or not isinstance(min_host_api, int) or min_host_api < 1:
+        errors.append(f"min_host_api must be an integer >= 1: {min_host_api!r}")
 
     raw_perms = data.get("permissions", [])
     if not isinstance(raw_perms, list):
@@ -707,6 +723,9 @@ def validate_plugin(plugin_dir: Path) -> tuple[dict[str, Any] | None, list[str]]
                 "skins",
                 "pointer_packs",
                 "surfaces",
+                "asr_providers",
+                "tts_providers",
+                "audio_bridges",
                 "personalization",
                 "talker_presets",
                 "external_tools",
@@ -969,6 +988,110 @@ def validate_plugin(plugin_dir: Path) -> tuple[dict[str, Any] | None, list[str]]
                 or not (1_000 <= s_timeout <= 60_000)
             ):
                 errors.append(f"{label}.timeout_ms must be 1000..60000")
+
+    for speech_key in ("asr_providers", "tts_providers"):
+        speech_items = contributes.get(speech_key, [])
+        if not speech_items:
+            continue
+        if "provider:register" not in perms:
+            errors.append(f"contributes.{speech_key} requires permission 'provider:register'")
+        seen_speech: set[str] = set()
+        for idx, item in enumerate(speech_items):
+            label = f"contributes.{speech_key}[{idx}]"
+            if not isinstance(item, dict):
+                errors.append(f"{label} must be a table")
+                continue
+            _check_extra_keys(
+                item, frozenset({"id", "label", "command", "cwd", "timeout_ms"}), label, errors
+            )
+            sid = str(item.get("id") or "").strip()
+            if not SLOT_OPTION_ID_RE.match(sid):
+                errors.append(f"{label}.id must be an ASCII slug")
+            elif sid in seen_speech:
+                errors.append(f"Duplicate {speech_key} id: {sid!r}")
+            else:
+                seen_speech.add(sid)
+            if not str(item.get("label") or "").strip():
+                errors.append(f"{label}.label must not be empty")
+            sp_cwd = root
+            if item.get("cwd") is not None:
+                checked = _check_safe_rel_path(
+                    root, item.get("cwd"), label=f"{label}.cwd", errors=errors
+                )
+                if checked is not None:
+                    if not checked.is_dir():
+                        errors.append(f"{label}.cwd does not exist: {item['cwd']!r}")
+                    else:
+                        sp_cwd = checked
+            _validate_command(root, item.get("command"), sp_cwd, label, errors)
+            sp_timeout = item.get("timeout_ms", 15_000)
+            if (
+                isinstance(sp_timeout, bool)
+                or not isinstance(sp_timeout, int)
+                or not (1_000 <= sp_timeout <= 60_000)
+            ):
+                errors.append(f"{label}.timeout_ms must be 1000..60000")
+
+    audio_bridges = contributes.get("audio_bridges", [])
+    if audio_bridges:
+        if "audio:bridge" not in perms:
+            errors.append("contributes.audio_bridges requires permission 'audio:bridge'")
+        seen_bridges: set[str] = set()
+        for idx, bridge in enumerate(audio_bridges):
+            label = f"contributes.audio_bridges[{idx}]"
+            if not isinstance(bridge, dict):
+                errors.append(f"{label} must be a table")
+                continue
+            _check_extra_keys(
+                bridge,
+                frozenset(
+                    {
+                        "id",
+                        "label",
+                        "command",
+                        "cwd",
+                        "timeout_ms",
+                        "supports_uplink",
+                        "supports_downlink",
+                        "mute_local_audio",
+                        "downlink_mode",
+                    }
+                ),
+                label,
+                errors,
+            )
+            bid = str(bridge.get("id") or "").strip()
+            if not SLOT_OPTION_ID_RE.match(bid):
+                errors.append(f"{label}.id must be an ASCII slug")
+            elif bid in seen_bridges:
+                errors.append(f"Duplicate audio_bridges id: {bid!r}")
+            else:
+                seen_bridges.add(bid)
+            if not str(bridge.get("label") or "").strip():
+                errors.append(f"{label}.label must not be empty")
+            ab_cwd = root
+            if bridge.get("cwd") is not None:
+                checked = _check_safe_rel_path(
+                    root, bridge.get("cwd"), label=f"{label}.cwd", errors=errors
+                )
+                if checked is not None:
+                    if not checked.is_dir():
+                        errors.append(f"{label}.cwd does not exist: {bridge['cwd']!r}")
+                    else:
+                        ab_cwd = checked
+            _validate_command(root, bridge.get("command"), ab_cwd, label, errors)
+            ab_timeout = bridge.get("timeout_ms", 10_000)
+            if (
+                isinstance(ab_timeout, bool)
+                or not isinstance(ab_timeout, int)
+                or not (1_000 <= ab_timeout <= 60_000)
+            ):
+                errors.append(f"{label}.timeout_ms must be 1000..60000")
+            for bkey in ("supports_uplink", "supports_downlink", "mute_local_audio"):
+                if bkey in bridge and not isinstance(bridge[bkey], bool):
+                    errors.append(f"{label}.{bkey} must be a boolean")
+            if "downlink_mode" in bridge and bridge["downlink_mode"] not in ("pcm", "text"):
+                errors.append(f"{label}.downlink_mode must be 'pcm' or 'text'")
 
     personalization = contributes.get("personalization")
     if personalization is not None:
@@ -1376,8 +1499,14 @@ def infer_slots(manifest: dict[str, Any]) -> list[str]:
         slots.append("surface")
     if contributes.get("personalization") is not None:
         slots.append("personalization")
-    if contributes.get("talker_presets"):
+    if (
+        contributes.get("talker_presets")
+        or contributes.get("asr_providers")
+        or contributes.get("tts_providers")
+    ):
         slots.append("provider")
+    if contributes.get("audio_bridges"):
+        slots.append("audio")
     if contributes.get("external_tools"):
         slots.append("tool_pack")
     if contributes.get("hooks") is not None:
@@ -1419,6 +1548,9 @@ def emit_registry_entry(
         "min_core_protocol": int(manifest.get("min_core_protocol", 1)),
         "homepage": homepage or source_url,
     }
+    min_host_api = int(manifest.get("min_host_api", 1))
+    if min_host_api > 1:
+        entry["min_host_api"] = min_host_api
     if readme_url and readme_url.strip():
         entry["readme_url"] = readme_url.strip()
     raw_i18n = manifest.get("i18n")
