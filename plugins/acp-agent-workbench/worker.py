@@ -3,9 +3,10 @@
 
 Coordinates parallel coding-agent threads across ACP (`opencode acp`, custom ACP
 servers) and native streaming CLIs (`claude`, `codex`, `gemini`) using pure Python
-3.9+ stdlib `asyncio`, pushing throttled `ui.update_panel` snapshots to both
-`workbench_sidebar` and `workbench_stage`, persisting bounded thread history,
-and emitting optional `session.external_event` voice progress updates.
+3.9+ stdlib `asyncio`, pushing throttled `ui.update_panel` snapshots to the active
+UI surface (`workbench_stage` or `workbench_sidebar`), hot-reloading live
+`settings.updated` notifications, persisting bounded thread history, and emitting
+optional `session.external_event` voice progress updates.
 """
 
 from __future__ import annotations
@@ -25,6 +26,7 @@ from projector import (
     ACTION_IDS,
     PLUGIN_ID,
     SIDEBAR_ACTION_ID,
+    STAGE_ACTION_ID,
     build_live_activities,
     build_panel,
     build_panel_data,
@@ -72,9 +74,11 @@ class AcpWorkbenchWorker:
     def __init__(self) -> None:
         self._locale = "en"
         self._permissions: set[str] | None = None
+        self.settings: dict[str, Any] = {}
         self._default_harness = "auto"
         self._harnesses: list[dict[str, Any]] = []
         self._event_seq = 0
+        self._active_action_id = STAGE_ACTION_ID
 
         self._store = ThreadStore()
         self._runner = AgentRunner(
@@ -100,7 +104,9 @@ class AcpWorkbenchWorker:
         self._store.threads = value
 
     def _build_live_activities(self, *, now_ms: int | None = None) -> list[dict[str, Any]]:
-        return build_live_activities(self._store.threads, now_ms_val=now_ms)
+        return build_live_activities(
+            self._store.threads, locale=self._locale, now_ms_val=now_ms
+        )
 
     # --- JSON-RPC stdio transport (single asyncio event loop writes stdout) ---
 
@@ -248,7 +254,7 @@ class AcpWorkbenchWorker:
         if not self._shutting_down and self._has_permission("ui:activity_tray"):
             self.notify("ui.update_activities", {"items": self._build_live_activities()})
 
-    def _broadcast_panels_now(self) -> None:
+    def _broadcast_panels_now(self, *, all_actions: bool = False) -> None:
         if self._shutting_down:
             return
         if self._throttle_task is not None and not self._throttle_task.done():
@@ -257,7 +263,10 @@ class AcpWorkbenchWorker:
         self._last_broadcast_mono = time.monotonic()
         shared_data = self._build_panel_data()
         ts_ms = self._next_panel_ts_ms()
-        for action_id in ACTION_IDS:
+        # Push once to the active UI surface during streaming ticks; HerLive shares the
+        # newest sibling iframe panel across `workbench_sidebar` and `workbench_stage`.
+        targets = ACTION_IDS if all_actions else (self._active_action_id,)
+        for action_id in targets:
             self.notify(
                 "ui.update_panel",
                 self._build_panel(action_id, shared_data=shared_data, updated_at_ms=ts_ms),
@@ -464,12 +473,13 @@ class AcpWorkbenchWorker:
         if isinstance(params.get("permissions"), list):
             self._permissions = {str(p) for p in params["permissions"]}
         if isinstance(params.get("settings"), dict):
-            self._apply_settings(params["settings"])
+            self.settings = dict(params["settings"])
+            self._apply_settings(self.settings)
         if isinstance(params.get("data_dir"), str) and params["data_dir"].strip():
             self._store.data_dir = Path(params["data_dir"].strip())
             self._store.load()
         self._refresh_harnesses()
-        self._broadcast_panels_now()
+        self._broadcast_panels_now(all_actions=True)
         return {
             "ok": True,
             "plugin_id": PLUGIN_ID,
@@ -482,10 +492,22 @@ class AcpWorkbenchWorker:
             "ui_actions": list(ACTION_IDS),
         }
 
+    async def handle_settings_updated(self, params: dict[str, Any]) -> dict[str, Any]:
+        raw_settings = params.get("settings")
+        if isinstance(raw_settings, dict):
+            prev_custom_cmd = self._runner.custom_acp_command
+            self.settings.update(raw_settings)
+            self._apply_settings(raw_settings)
+            if self._runner.custom_acp_command != prev_custom_cmd:
+                self._refresh_harnesses()
+        self._broadcast_panels_now()
+        return {"ok": True}
+
     async def handle_ui_action(self, params: dict[str, Any]) -> dict[str, Any]:
-        action_id = str(params.get("action_id") or SIDEBAR_ACTION_ID)
+        action_id = str(params.get("action_id") or self._active_action_id)
         if action_id not in ACTION_IDS:
             action_id = SIDEBAR_ACTION_ID
+        self._active_action_id = action_id
         event = str(params.get("event") or "refresh").strip()
         payload = params.get("payload") if isinstance(params.get("payload"), dict) else {}
 
@@ -506,12 +528,6 @@ class AcpWorkbenchWorker:
 
         shared_data = self._build_panel_data()
         ts_ms = self._next_panel_ts_ms()
-        for sibling_id in ACTION_IDS:
-            if sibling_id != action_id:
-                self.notify(
-                    "ui.update_panel",
-                    self._build_panel(sibling_id, shared_data=shared_data, updated_at_ms=ts_ms),
-                )
         self._broadcast_activities_now()
         return self._build_panel(action_id, shared_data=shared_data, updated_at_ms=ts_ms)
 
@@ -555,6 +571,7 @@ class AcpWorkbenchWorker:
 
         self._store.active_thread_id = thread["id"]
         self._store.persist()
+        self._active_action_id = STAGE_ACTION_ID
         self._broadcast_panels_now()
         return {"ok": True, "items": self._build_live_activities()}
 
@@ -595,6 +612,7 @@ class AcpWorkbenchWorker:
                 return False
             rpc_handlers = {
                 "initialize": self.handle_initialize,
+                "settings.updated": self.handle_settings_updated,
                 "ui.action": self.handle_ui_action,
                 "activity.action": self.handle_activity_action,
                 "tool.execute": self.handle_tool_execute,

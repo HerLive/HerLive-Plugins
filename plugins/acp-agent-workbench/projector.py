@@ -104,7 +104,10 @@ def build_panel(
     }
 
 
-def build_activity_entries(thread: dict[str, Any]) -> list[dict[str, Any]]:
+def build_activity_entries(
+    thread: dict[str, Any], *, locale: str = "en"
+) -> list[dict[str, Any]]:
+    is_zh = locale.lower().startswith("zh")
     entries: list[dict[str, Any]] = []
     for idx, msg in enumerate(thread.get("messages") or ()):
         if not isinstance(msg, dict):
@@ -139,12 +142,18 @@ def build_activity_entries(thread: dict[str, Any]) -> list[dict[str, Any]]:
                 if (title := str(tc.get("title") or "Tool call").strip() or "Tool call")
             ]
             if steps:
+                step_count = len(steps)
+                tool_meta = (
+                    f"已完成 {step_count} 步工具调用"
+                    if is_zh
+                    else f"Completed {step_count} tool steps"
+                )
                 entries.append(
                     {
                         "id": f"{msg_id}:tools",
                         "role": "tool_summary",
                         "text": ", ".join(steps[:3])[:1_200],
-                        "meta": "",
+                        "meta": tool_meta,
                         "steps": steps,
                         "ts_ms": ts_ms,
                     }
@@ -176,7 +185,10 @@ def build_activity_entries(thread: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def build_live_activities(
-    threads: list[dict[str, Any]], *, now_ms_val: int | None = None
+    threads: list[dict[str, Any]],
+    *,
+    locale: str = "en",
+    now_ms_val: int | None = None,
 ) -> list[dict[str, Any]]:
     now = now_ms_val if now_ms_val is not None else now_ms()
     active_candidates: list[tuple[int, tuple[int, str], dict[str, Any], str]] = []
@@ -222,7 +234,7 @@ def build_live_activities(
     items: list[dict[str, Any]] = []
     for thread, status in selected[:MAX_LIVE_ACTIVITIES]:
         harness_id = str(thread.get("harness") or "").strip().lower()
-        agent = _AGENT_SHORT_NAMES.get(harness_id, harness_id[:24] or "ACP")
+        badge = _AGENT_SHORT_NAMES.get(harness_id, harness_id[:24] or "ACP")
         raw_cwd = str(thread.get("cwd") or "").strip()
         subtitle = (Path(raw_cwd).name or raw_cwd)[:80] if raw_cwd else ""
         title = (str(thread.get("title") or "Untitled task").strip() or "Untitled task")[:80]
@@ -248,13 +260,13 @@ def build_live_activities(
                 "plugin_id": PLUGIN_ID,
                 "id": str(thread["id"])[:96],
                 "title": title,
-                "agent": agent[:24],
+                "badge": badge[:24],
                 "subtitle": subtitle,
                 "icon": ACTIVITY_ICON,
                 "icon_path": ACTIVITY_ICON_PATH,
                 "status": status,
                 "stage_action_id": STAGE_ACTION_ID,
-                "entries": build_activity_entries(thread),
+                "entries": build_activity_entries(thread, locale=locale),
                 "pending_approval": pending_approval,
                 "can_reply": True,
                 "updated_at_ms": int(thread.get("updated_at_ms") or now),

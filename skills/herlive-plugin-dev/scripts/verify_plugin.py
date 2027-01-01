@@ -15,9 +15,10 @@ import select
 import subprocess
 import sys
 import time
-import tomllib
 from pathlib import Path, PurePosixPath
 from typing import Any
+
+import tomllib
 
 try:
     from contracts.plugins import PluginManifest as _PydanticPluginManifest
@@ -114,33 +115,30 @@ ALLOWED_SKIN_CSS_VARS: frozenset[str] = frozenset(
 
 RESERVED_BUILTIN_TOOLS: frozenset[str] = frozenset(
     {
-        "inspect",
-        "zoom",
-        "lookback",
-        "watch",
-        "note",
-        "mark",
-        "point",
-        "draw",
-        "dismiss",
         "click",
-        "type",
-        "press",
-        "scroll",
+        "clipboard_read",
+        "clipboard_write",
+        "dismiss",
         "drag",
-        "open_app",
-        "switch_window",
-        "set_window_frame",
-        "invoke_menu",
-        "speak",
-        "render",
-        "silence",
-        "timer",
-        "wait",
+        "draw",
         "finish",
-        "move",
-        "focus",
-        "find_apps",
+        "inspect",
+        "invoke_menu",
+        "lookback",
+        "note",
+        "open_app",
+        "point",
+        "press",
+        "render",
+        "scroll",
+        "set_window_frame",
+        "speak",
+        "switch_window",
+        "timer",
+        "type",
+        "wait",
+        "watch",
+        "zoom",
     }
 )
 
@@ -149,6 +147,13 @@ ALLOWED_MOUNT_SECTIONS = frozenset(
 )
 ALLOWED_FIELD_TYPES = frozenset(
     {"boolean", "enum", "string", "number", "slider", "secret", "color", "path"}
+)
+ALLOWED_SETTING_BINDINGS = frozenset(
+    {
+        "pointer_pack.physics_preset",
+        "pointer_pack.tap_vfx_enabled",
+        "pointer_pack.applies_to",
+    }
 )
 ALLOWED_PROTOCOLS = frozenset({"openai_chat", "openai_responses", "anthropic", "google_genai"})
 ALLOWED_FOCUS_IMPACTS = frozenset({"unaffected", "takeover", "mutation"})
@@ -171,26 +176,16 @@ ALLOWED_OBSERVE_HOOKS = frozenset(
         "onSubagentEvent",
     }
 )
-ALLOWED_POINTER_ARCHETYPES = frozenset({"liquid_glass", "sculpted_hand", "custom_svg"})
+ALLOWED_POINTER_ARCHETYPES = frozenset({"custom_svg"})
 ALLOWED_POINTER_SCOPES = frozenset({"both", "desktop", "stage"})
-ALLOWED_POINTER_SLEEVE_MODES = frozenset({"floating", "border_tethered"})
-ALLOWED_POINTER_HAND_VARIANTS = frozenset({"glove", "mochi"})
-ALLOWED_POINTER_FLIGHT_STYLES = frozenset({"direct", "arc", "swoop", "hop"})
-ALLOWED_POINTER_TAP_VFX = frozenset({"none", "ripple", "star_tap", "pop_heart", "sparkle"})
-ALLOWED_POINTER_TAP_CHOREOGRAPHIES = frozenset({"pulse", "boop_4phase"})
+ALLOWED_POINTER_TAP_VFX = frozenset({"none", "ripple", "star_tap", "pop_heart"})
 ALLOWED_POINTER_PALETTE_KEYS = frozenset(
     {
         "primary",
         "secondary",
         "shadow",
         "ink",
-        "cuff_top",
-        "cuff_bottom",
-        "sleeve_hi",
-        "sleeve_mid",
-        "sleeve_lo",
         "accent",
-        "blush",
     }
 )
 
@@ -245,6 +240,7 @@ def _validate_settings(settings: Any, errors: list[str]) -> None:
         errors.append("[settings].fields must be a list of tables")
         return
     seen_keys: set[str] = set()
+    seen_bindings: set[str] = set()
     for idx, field in enumerate(fields):
         label = f"settings.fields[{idx}]"
         if not isinstance(field, dict):
@@ -264,6 +260,7 @@ def _validate_settings(settings: Any, errors: list[str]) -> None:
                     "max",
                     "step",
                     "placeholder",
+                    "binds_to",
                 }
             ),
             label,
@@ -276,6 +273,15 @@ def _validate_settings(settings: Any, errors: list[str]) -> None:
             errors.append(f"Duplicate settings field key: {key!r}")
         else:
             seen_keys.add(key)
+
+        binds_to = field.get("binds_to")
+        if binds_to is not None:
+            if not isinstance(binds_to, str) or binds_to not in ALLOWED_SETTING_BINDINGS:
+                errors.append(f"{label}.binds_to invalid: {binds_to!r}")
+            elif binds_to in seen_bindings:
+                errors.append(f"Duplicate settings binds_to target: {binds_to!r}")
+            else:
+                seen_bindings.add(binds_to)
 
         ftype = field.get("type")
         if ftype not in ALLOWED_FIELD_TYPES:
@@ -795,11 +801,9 @@ def validate_plugin(plugin_dir: Path) -> tuple[dict[str, Any] | None, list[str]]
                             "hotspot",
                             "scale",
                             "palette",
-                            "hand",
                             "svg",
                             "physics",
                             "tap_vfx",
-                            "tap_choreography",
                         }
                     ),
                     label,
@@ -814,9 +818,9 @@ def validate_plugin(plugin_dir: Path) -> tuple[dict[str, Any] | None, list[str]]
                     seen_packs.add(pack_id)
                 if not str(pack.get("label") or "").strip():
                     errors.append(f"{label}.label must not be empty")
-                archetype = pack.get("archetype", "sculpted_hand")
+                archetype = pack.get("archetype", "custom_svg")
                 if archetype not in ALLOWED_POINTER_ARCHETYPES:
-                    errors.append(f"{label}.archetype invalid: {archetype!r}")
+                    errors.append(f"{label}.archetype must be 'custom_svg', got: {archetype!r}")
                 applies_to = pack.get("applies_to", "both")
                 if applies_to not in ALLOWED_POINTER_SCOPES:
                     errors.append(f"{label}.applies_to invalid: {applies_to!r}")
@@ -843,9 +847,6 @@ def validate_plugin(plugin_dir: Path) -> tuple[dict[str, Any] | None, list[str]]
                 tap_vfx = pack.get("tap_vfx", "ripple")
                 if tap_vfx not in ALLOWED_POINTER_TAP_VFX:
                     errors.append(f"{label}.tap_vfx invalid: {tap_vfx!r}")
-                tap_choreo = pack.get("tap_choreography", "pulse")
-                if tap_choreo not in ALLOWED_POINTER_TAP_CHOREOGRAPHIES:
-                    errors.append(f"{label}.tap_choreography invalid: {tap_choreo!r}")
                 palette = pack.get("palette")
                 if palette is not None:
                     if not isinstance(palette, dict):
@@ -861,26 +862,6 @@ def validate_plugin(plugin_dir: Path) -> tuple[dict[str, Any] | None, list[str]]
                                 errors.append(
                                     f"{label}.palette.{pkey} must be a hex color: {pval!r}"
                                 )
-                hand = pack.get("hand")
-                if hand is not None:
-                    if not isinstance(hand, dict):
-                        errors.append(f"{label}.hand must be a table")
-                    else:
-                        _check_extra_keys(
-                            hand,
-                            frozenset(
-                                {"sleeve_mode", "style_variant", "slipstream", "goodbye_wave"}
-                            ),
-                            f"{label}.hand",
-                            errors,
-                        )
-                        if hand.get("sleeve_mode", "floating") not in ALLOWED_POINTER_SLEEVE_MODES:
-                            errors.append(f"{label}.hand.sleeve_mode invalid")
-                        if hand.get("style_variant", "glove") not in ALLOWED_POINTER_HAND_VARIANTS:
-                            errors.append(f"{label}.hand.style_variant invalid")
-                        for bkey in ("slipstream", "goodbye_wave"):
-                            if bkey in hand and not isinstance(hand[bkey], bool):
-                                errors.append(f"{label}.hand.{bkey} must be a boolean")
                 physics = pack.get("physics")
                 if physics is not None:
                     if not isinstance(physics, dict):
@@ -888,7 +869,7 @@ def validate_plugin(plugin_dir: Path) -> tuple[dict[str, Any] | None, list[str]]
                     else:
                         _check_extra_keys(
                             physics,
-                            frozenset({"stiffness", "damping", "mass", "squash", "flight_style"}),
+                            frozenset({"stiffness", "damping", "mass", "squash"}),
                             f"{label}.physics",
                             errors,
                         )
@@ -906,14 +887,9 @@ def validate_plugin(plugin_dir: Path) -> tuple[dict[str, Any] | None, list[str]]
                                     or not (lo <= float(val) <= hi)
                                 ):
                                     errors.append(f"{label}.physics.{pname} must be in {lo}..{hi}")
-                        if (
-                            physics.get("flight_style", "direct")
-                            not in ALLOWED_POINTER_FLIGHT_STYLES
-                        ):
-                            errors.append(f"{label}.physics.flight_style invalid")
                 svg = pack.get("svg")
-                if archetype == "custom_svg" and svg is None:
-                    errors.append(f"{label} with archetype='custom_svg' requires svg")
+                if svg is None:
+                    errors.append(f"{label} requires [svg] with 'asset'")
                 if svg is not None:
                     if not isinstance(svg, dict):
                         errors.append(f"{label}.svg must be a table")

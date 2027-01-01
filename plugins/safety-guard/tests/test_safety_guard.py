@@ -29,6 +29,8 @@ def _load_plugin_module(module_name: str, file_path: Path) -> Any:
 
 
 _RULES = _load_plugin_module("safety_guard_rules", PLUGIN_DIR / "rules.py")
+BUILTIN_ALL_OPS = _RULES.BUILTIN_ALL_OPS
+BUILTIN_MUTATING_OPS = _RULES.BUILTIN_MUTATING_OPS
 build_guard_config = _RULES.build_guard_config
 evaluate_action = _RULES.evaluate_action
 
@@ -72,6 +74,34 @@ class _StdioWorkerHarness:
                     err = self._proc.stderr.read(512).decode("utf-8", errors="replace")
                 raise RuntimeError(f"Worker exited unexpectedly: {err}")
             self._buf.extend(chunk)
+
+    def send_notification(self, method: str, params: dict[str, Any]) -> None:
+        assert self._proc.stdin is not None
+        wire = (
+            json.dumps(
+                {"jsonrpc": "2.0", "method": method, "params": params},
+                ensure_ascii=False,
+                separators=(",", ":"),
+            )
+            + "\n"
+        )
+        self._proc.stdin.write(wire.encode("utf-8"))
+        self._proc.stdin.flush()
+
+    def wait_for_notification(
+        self, predicate: Any, *, timeout_s: float = 4.0
+    ) -> dict[str, Any]:
+        deadline = time.monotonic() + timeout_s
+        while True:
+            for item in reversed(self.notifications):
+                if predicate(item):
+                    return item
+            rem = deadline - time.monotonic()
+            if rem <= 0:
+                raise TimeoutError("Timed out waiting for safety-guard notification")
+            msg = self._read_line(timeout_s=rem)
+            if "id" not in msg:
+                self.notifications.append(msg)
 
     def call(
         self, method: str, params: dict[str, Any], *, timeout_s: float = 4.0
@@ -130,7 +160,7 @@ def test_manifest_contract_and_permissions() -> None:
     assert manifest["schema_version"] == 1
     assert manifest["id"] == "herlive.safety-guard"
     assert manifest["name"] == "Safety Guard"
-    assert manifest["version"] == "1.0.2"
+    assert manifest["version"] == "1.0.3"
     assert manifest["i18n"]["zh-CN"]["name"] == "操作安全保护"
     assert manifest["contributes"]["ui_actions"][0]["label"] == "Safety"
     assert manifest["contributes"]["ui_actions"][0]["title"] == "Safety Guard"
@@ -184,17 +214,37 @@ def test_destructive_shell_commands_are_denied(text: str) -> None:
     assert verdict.rule == "destructive_shell"
     assert verdict.subrule != ""
 
-    # Also catches destructive prompts sent to external agent tools.
-    agent_verdict = evaluate_action(
-        "delegate_agent_task",
-        {"prompt": f"Please run: {text}"},
+    # Also catches destructive commands passed to neutral external plugin tools.
+    ext_verdict = evaluate_action(
+        "external_tool",
+        {"input": f"Please run: {text}"},
         is_read_only=False,
         risk_tier=2,
         foreground="VS Code",
         config=cfg,
     )
-    assert agent_verdict.decision == "deny"
-    assert agent_verdict.rule == "destructive_shell"
+    assert ext_verdict.decision == "deny"
+    assert ext_verdict.rule == "destructive_shell"
+
+
+def test_builtin_tool_sets_match_canonical_24_tools() -> None:
+    assert len(BUILTIN_ALL_OPS) == 24
+    assert "clipboard_write" in BUILTIN_MUTATING_OPS
+    assert "clipboard_write" in BUILTIN_ALL_OPS
+    assert "mark" not in BUILTIN_ALL_OPS
+    assert "find_apps" not in BUILTIN_ALL_OPS
+
+    cfg = build_guard_config(level="standard")
+    clip_verdict = evaluate_action(
+        "clipboard_write",
+        {"text": "secret-token"},
+        is_read_only=False,
+        risk_tier=None,
+        foreground="Chrome - Stripe Dashboard",
+        config=cfg,
+    )
+    assert clip_verdict.decision == "require_approval"
+    assert clip_verdict.rule == "protected_window"
 
 
 def test_read_only_fast_allow_even_on_protected_window_or_destructive_text() -> None:
@@ -658,3 +708,81 @@ def test_worker_audit_ring_stays_bounded_at_200_entries_across_restarts(
         assert opened["data"]["stats"]["allowed"] == 215
     finally:
         assert worker2.close() == 0
+
+
+def test_settings_updated_hot_reloads_rules_and_external_tool_simulator(
+    tmp_path: Path,
+) -> None:
+    worker = _StdioWorkerHarness(PLUGIN_DIR / "worker.py")
+    try:
+        worker.call(
+            "initialize",
+            {
+                "protocol_version": 1,
+                "plugin_id": "herlive.safety-guard",
+                "locale": "en",
+                "data_dir": str(tmp_path / "guard-live"),
+                "settings": {
+                    "level": "standard",
+                    "block_destructive_shell": True,
+                    "protect_sensitive_windows": True,
+                    "custom_blocked_patterns": "",
+                    "protected_window_keywords": "Bank",
+                },
+            },
+        )
+        worker.notifications.clear()
+
+        # Hot-update custom patterns, protected keywords, and level via notification.
+        worker.send_notification(
+            "settings.updated",
+            {
+                "settings": {
+                    "level": "strict",
+                    "custom_blocked_patterns": "deploy-prod",
+                    "protected_window_keywords": "Bank,Vault",
+                }
+            },
+        )
+        notif = worker.wait_for_notification(
+            lambda m: m.get("method") == "ui.update_panel"
+            and (m.get("params") or {}).get("data", {}).get("level") == "strict"
+        )
+        panel = notif["params"]
+        assert "deploy-prod" in panel["data"]["rules"]["custom_patterns"]
+        assert "Vault" in panel["data"]["rules"]["protected_keywords"]
+
+        # New rule takes effect immediately on the live gate without restarting.
+        gate_custom = worker.call(
+            "hook.invoke",
+            {
+                "hook": "onBeforeToolCall",
+                "payload": {
+                    "op": "external_tool",
+                    "action_id": "act-live-1",
+                    "args": {"input": "run deploy-prod now"},
+                    "risk_tier": 2,
+                    "is_read_only": False,
+                },
+            },
+        )
+        assert gate_custom["decision"] == "deny"
+
+        # Dry-run simulator uses neutral `external_tool` with `{"input": text}`.
+        dry_panel = worker.call(
+            "ui.action",
+            {
+                "action_id": "guard_modal",
+                "event": "test_rule",
+                "payload": {
+                    "op": "external_tool",
+                    "text": "harmless check",
+                    "foreground": "Notes",
+                },
+            },
+        )
+        assert dry_panel["data"]["dry_run"]["op"] == "external_tool"
+        assert dry_panel["data"]["dry_run"]["decision"] == "require_approval"
+        assert dry_panel["data"]["dry_run"]["subrule"] == "external_op"
+    finally:
+        assert worker.close() == 0

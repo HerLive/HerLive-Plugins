@@ -9,10 +9,11 @@ import select
 import subprocess
 import sys
 import time
-import tomllib
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
+
+import tomllib
 
 PLUGIN_DIR = Path(__file__).resolve().parents[1]
 WORKER_PATH = PLUGIN_DIR / "worker.py"
@@ -193,7 +194,7 @@ def test_manifest_matches_official_contract() -> None:
     assert manifest["schema_version"] == 1
     assert manifest["id"] == "herlive.session-notes-desk"
     assert manifest["name"] == "Notes & Tasks"
-    assert manifest["version"] == "1.0.1"
+    assert manifest["version"] == "1.0.2"
     assert manifest["author"] == "HerLive Team"
     assert manifest["min_core_protocol"] == 1
     assert set(manifest["permissions"]) == {
@@ -827,6 +828,85 @@ def test_observe_hook_respects_auto_capture_notes_setting() -> None:
             "ui.action", {"action_id": "notes_desk", "event": "pull_transcript", "payload": {}}
         )
         assert "Could not pull session context" in panel["data"]["notice"]
+        assert harness.shutdown_and_close() == 0
+    finally:
+        harness.shutdown_and_close()
+
+
+def test_settings_updated_hot_reloads_store_config_without_restart(tmp_path: Path) -> None:
+    harness = WorkerHarness()
+    try:
+        harness.call(
+            "initialize",
+            {
+                "protocol_version": 1,
+                "plugin_id": "herlive.session-notes-desk",
+                "locale": "en",
+                "data_dir": str(tmp_path / "notes-live"),
+                "settings": {
+                    "default_template": "meeting_minutes",
+                    "auto_capture_notes": False,
+                    "default_owner": "Alex",
+                },
+            },
+        )
+        # Before settings.updated, transcript auto-capture is off.
+        harness.call(
+            "hook.invoke",
+            {
+                "hook": "onTranscriptUpdate",
+                "payload": {"role": "user", "text": "Ignored before live reload"},
+            },
+        )
+        harness.notifications.clear()
+
+        # Push `settings.updated` notification (no id) live!
+        harness.send_raw(
+            {
+                "jsonrpc": "2.0",
+                "method": "settings.updated",
+                "params": {
+                    "settings": {
+                        "auto_capture_notes": True,
+                        "default_template": "standup_brief",
+                        "default_owner": "Taylor",
+                    }
+                },
+            }
+        )
+
+        # Follow up with hook & UI actions: all three new settings must apply live!
+        harness.call(
+            "hook.invoke",
+            {
+                "hook": "onTranscriptUpdate",
+                "payload": {"role": "user", "text": "Captured after live reload"},
+            },
+        )
+        assert any(n.get("method") == "ui.update_panel" for n in harness.notifications)
+
+        created = harness.call(
+            "ui.action",
+            {"action_id": "notes_desk", "event": "create_note", "payload": {}},
+        )
+        active = next(
+            n for n in created["data"]["notes"] if n["id"] == created["data"]["active_note_id"]
+        )
+        assert active["title"] == "Standup Brief"
+        assert "## Today's Focus" in active["body"]
+
+        added = harness.call(
+            "ui.action",
+            {
+                "action_id": "notes_desk",
+                "event": "add_action",
+                "payload": {"title": "Verify live owner"},
+            },
+        )
+        assert added["data"]["actions"][-1]["owner"] == "Taylor"
+        texts = [item["text"] for item in added["data"]["transcript_feed"]]
+        assert "Ignored before live reload" not in texts
+        assert "Captured after live reload" in texts
         assert harness.shutdown_and_close() == 0
     finally:
         harness.shutdown_and_close()

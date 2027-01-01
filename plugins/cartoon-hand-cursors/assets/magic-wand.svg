@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+  <defs>
+    <filter id="wand-shadow" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="1.5" dy="4" stdDeviation="3.4" flood-color="#13172b" flood-opacity=".24" />
+    </filter>
+    <radialGradient id="star-halo" cx=".5" cy=".5" r=".5">
+      <stop stop-color="#fde047" stop-opacity=".46" />
+      <stop offset=".6" stop-color="#facc15" stop-opacity=".14" />
+      <stop offset="1" stop-color="#facc15" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="shaft" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#7c3aed" />
+      <stop offset=".55" stop-color="#4c1d95" />
+      <stop offset="1" stop-color="#2e1065" />
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#fef9c3" />
+      <stop offset=".48" stop-color="#facc15" />
+      <stop offset="1" stop-color="#d97706" />
+    </linearGradient>
+    <linearGradient id="star-facet" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#ffffff" />
+      <stop offset=".42" stop-color="#fef08a" />
+      <stop offset="1" stop-color="#f59e0b" />
+    </linearGradient>
+  </defs>
+
+  <!-- Luminous halo around the starlight tip -->
+  <circle cx="30" cy="30" r="26" fill="url(#star-halo)" />
+
+  <g filter="url(#wand-shadow)">
+    <!-- Tapered faceted wand shaft extending from star head toward bottom-right -->
+    <path
+      d="M 42 35 L 104 94 C 107 97 107 102 103 105 C 100 108 95 108 92 105 L 34 43 Z"
+      fill="url(#shaft)"
+      stroke="#1e1b3a"
+      stroke-width="3"
+      stroke-linejoin="round"
+    />
+    <!-- Sleek specular highlight along the upper edge of the shaft -->
+    <path
+      d="M 47 43 L 96 91"
+      fill="none"
+      stroke="#ddd6fe"
+      stroke-opacity=".62"
+      stroke-width="2.4"
+      stroke-linecap="round"
+    />
+
+    <!-- Metallic gold collar bands -->
+    <path
+      d="M 44 52 L 54 42 L 60 48 L 50 58 Z"
+      fill="url(#gold)"
+      stroke="#1e1b3a"
+      stroke-width="2.4"
+      stroke-linejoin="round"
+    />
+    <path
+      d="M 85 93 L 95 83 L 100 88 L 90 98 Z"
+      fill="url(#gold)"
+      stroke="#1e1b3a"
+      stroke-width="2.2"
+      stroke-linejoin="round"
+    />
+
+    <!-- Faceted 4-point star head whose sharp upper-left tip reaches hotspot (12, 12) -->
+    <path
+      d="M 12 12 L 32 21 L 52 14 L 41 33 L 50 50 L 31 41 L 14 52 L 21 32 Z"
+      fill="url(#star-facet)"
+      stroke="#1e1b3a"
+      stroke-width="3"
+      stroke-linejoin="round"
+    />
+    <!-- Inner diamond highlight core -->
+    <path
+      d="M 21 21 L 31.5 26 L 40 23 L 35.5 32.5 L 39 40 L 30.5 35.5 L 22 40 L 26 31 Z"
+      fill="#ffffff"
+      fill-opacity=".72"
+    />
+    <circle cx="30.5" cy="30.5" r="3.4" fill="#ffffff" />
+
+    <!-- Companion floating starlight sparkles -->
+    <path
+      d="M 62 14 L 64.2 19.6 L 69.8 21.8 L 64.2 24 L 62 29.6 L 59.8 24 L 54.2 21.8 L 59.8 19.6 Z"
+      fill="url(#gold)"
+      stroke="#1e1b3a"
+      stroke-width="1.6"
+      stroke-linejoin="round"
+    />
+    <path
+      d="M 19 64 L 20.6 68.2 L 24.8 69.8 L 20.6 71.4 L 19 75.6 L 17.4 71.4 L 13.2 69.8 L 17.4 68.2 Z"
+      fill="url(#gold)"
+      stroke="#1e1b3a"
+      stroke-width="1.5"
+      stroke-linejoin="round"
+    />
+    <circle cx="71" cy="36" r="2.6" fill="#fef08a" stroke="#1e1b3a" stroke-width="1.2" />
+  </g>
+</svg>

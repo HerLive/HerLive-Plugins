@@ -340,6 +340,19 @@ class NotesDeskStore:
     def storage_path(self) -> Path | None:
         return self._path
 
+    def update_settings(
+        self,
+        *,
+        default_template: str | None = None,
+        default_owner: str | None = None,
+    ) -> None:
+        if default_template is not None:
+            candidate = default_template.strip()
+            if candidate in ALLOWED_TEMPLATES:
+                self._default_template = candidate
+        if default_owner is not None:
+            self._default_owner = _clean_single_line(default_owner, max_chars=MAX_OWNER_CHARS)
+
     def _note_not_found(self) -> None:
         self.set_notice("未找到目标笔记。" if is_zh_locale(self._locale) else "Note not found.")
 

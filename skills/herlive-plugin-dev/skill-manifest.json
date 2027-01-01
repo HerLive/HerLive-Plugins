@@ -1,14 +1,14 @@
 {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "min_core_protocol": 1,
-  "changelog": "Initial release of herlive-plugin-dev skill, contract reference, and tooling.",
+  "changelog": "Sync 23 permissions (incl. asr:lexicon), 24 reserved built-in tools, pure custom_svg PointerPack with binds_to, settings.updated hot-reload, and generalized LiveActivityItem.",
   "base_url": "https://herlive.github.io/HerLive-Plugins/skills/herlive-plugin-dev",
   "files": {
-    "SKILL.md": "09058786502a36d26795a765f91f87420b8466c7f912f30eb1cc96ad141bbb8e",
+    "SKILL.md": "a64c0e313ca6929e0c99f4409df786591200c1580907771e76a3b4d60d6e74b2",
     "references/artwork-guide.md": "c0066319b8544286256d22223d1738daf3f2df1778edc93a84453796643b2114",
-    "references/plugin-contract.md": "0561cdc2d589c51914a2e0c4533a43791713abe5e5bea8c4db5098414813835e",
+    "references/plugin-contract.md": "0de0bf0e64b4d042e2d66fa643ed4e5497f53c7097de56c023d660652d14c883",
     "scripts/check_update.py": "54d914cadf357e1654f9b5caae70bef2a5bf24184f37173dd7f880483ea0a759",
     "scripts/scaffold_plugin.py": "fefe94dc436171de082ac4b7b2519b159fc3e44c20a2296498be0684dd01a9b1",
-    "scripts/verify_plugin.py": "ffcdaa72899d3d41d8efd8bbfe4f1ffb3c43e925d2191a884adb187fa875f127"
+    "scripts/verify_plugin.py": "44a25c5b5236ac8d0212577ce56d408ec4ae7625d2c9697d6c692f620ee464c0"
   }
 }

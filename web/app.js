@@ -123,7 +123,7 @@ const PERMISSIONS = {
   },
   "context:notes": { risk: "medium", zh: "读取会话笔记与摘要", en: "Read session notes and summaries" },
   "context:history": {
-    risk: "medium",
+    risk: "high",
     zh: "读取隐去敏感信息的会话操作记录",
     en: "Read session activity with sensitive details removed",
   },
@@ -133,7 +133,7 @@ const PERMISSIONS = {
     en: "Request screen images, excluding password and private windows",
   },
   "context:debug_surface": {
-    risk: "medium",
+    risk: "high",
     zh: "在开发者模式下查看会话调试信息",
     en: "View session diagnostics in developer mode",
   },
@@ -164,7 +164,7 @@ const PERMISSIONS = {
     en: "Add tools that run in the plugin process",
   },
   "session:inject_event": {
-    risk: "medium",
+    risk: "high",
     zh: "向当前会话发送外部事件",
     en: "Send external events into the current session",
   },

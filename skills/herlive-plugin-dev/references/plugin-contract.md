@@ -27,6 +27,7 @@ All tables enforce strict keys (`extra = "forbid"`). All wire/disk identifiers a
 - `key`: regex `^[a-zA-Z][a-zA-Z0-9_]{0,47}$` (unique within plugin)
 - `type`: `"boolean" | "enum" | "string" | "number" | "slider" | "secret" | "color" | "path"`
 - `label`: non-empty, max `80` chars; optional `description`, `placeholder`, `default`, `min`, `max`, `step`
+- `binds_to`: optional declarative host binding target (unique within plugin): `"pointer_pack.physics_preset" | "pointer_pack.tap_vfx_enabled" | "pointer_pack.applies_to"`
 - `enum` requires non-empty `options = [{id, label}]` with unique ASCII slug IDs (`^[a-z0-9][a-z0-9_-]{0,47}$`); `default` defaults to first option ID.
 - `secret` fields ignore/forbid hardcoded defaults (`default = None`), persist exclusively in `0600 credentials.yaml`, and are excluded from `{key}` personalization templates.
 
@@ -37,10 +38,10 @@ All tables enforce strict keys (`extra = "forbid"`). All wire/disk identifiers a
 | Category | Exact Permission IDs |
 | --- | --- |
 | **Context Read** | `context:meta`, `context:transcript`, `context:notes`, `context:history`, `context:screen`, `context:debug_surface` |
-| **Slots & Speech** | `surface:provide`, `provider:register`, `skin:provide`, `pointer:provide`, `personalization:inject`, `tool:register`, `asr:lexicon` |
+| **Slots** | `surface:provide`, `provider:register`, `skin:provide`, `pointer:provide`, `personalization:inject`, `tool:register` |
 | **Session & Hooks** | `session:inject_event`, `hook:lifecycle`, `hook:tool_gate`, `hook:observe` |
 | **Workspace UI** | `ui:header_action`, `ui:sidebar`, `ui:modal`, `ui:stage`, `ui:activity_tray` |
-| **Network** | `network:outbound` |
+| **Speech & Network** | `asr:lexicon`, `network:outbound` |
 
 ### Mandatory Permission Coupling
 
@@ -78,21 +79,19 @@ CSS value safety rules: non-empty, max `128` chars, must not contain `;`, `{`, `
 
 ### `[[contributes.pointer_packs]]` (`PointerPackContribution`)
 
-Max `8` pointer packs per plugin, unique ASCII slug IDs (`^[a-z0-9][a-z0-9_-]{0,47}$`), requires `pointer:provide`.
+Max `8` pointer packs per plugin, unique ASCII slug IDs (`^[a-z0-9][a-z0-9_-]{0,47}$`), requires `pointer:provide`. Plugin pointer packs are strictly declarative `custom_svg` packs (first-party sculpted styles live in HerLive core). Settings fields can bind directly to pointer-pack parameters using `binds_to` (`"pointer_pack.physics_preset"`, `"pointer_pack.tap_vfx_enabled"`, `"pointer_pack.applies_to"`).
 
 | Field | Type / Default | Constraints |
 | --- | --- | --- |
-| `id`, `label` | `str` | Unique ASCII slug `id`, non-empty `label` |
-| `archetype` | `"liquid_glass" \| "sculpted_hand" \| "custom_svg"` (`"sculpted_hand"`) | `"custom_svg"` requires `[svg]` |
+| `id`, `label` | `str` | Unique ASCII slug `id` (never collide with built-ins), non-empty `label` |
+| `archetype` | `"custom_svg"` (`"custom_svg"`) | Only `"custom_svg"` is valid for plugin pointer packs |
 | `applies_to` | `"both" \| "desktop" \| "stage"` (`"both"`) | Surface scope |
-| `hotspot` | `[float, float]` | Optional `[x, y]` in `[0.0, 1.0]` |
+| `hotspot` | `[float, float]` (`[0.04, 0.04]`) | Normalized `[x, y]` in `[0.0, 1.0]` |
 | `scale` | `float` (`1.0`) | Range `0.6..1.6` |
-| `tap_vfx` | `"none" \| "ripple" \| "star_tap" \| "pop_heart" \| "sparkle"` (`"ripple"`) | Tap visual effect |
-| `tap_choreography` | `"pulse" \| "boop_4phase"` (`"pulse"`) | Tap motion curve |
-| `palette` | table | Optional hex color overrides (`primary`, `secondary`, `shadow`, `ink`, `cuff_top`, `cuff_bottom`, `sleeve_hi`, `sleeve_mid`, `sleeve_lo`, `accent`, `blush`) |
-| `hand` | table | Optional `{sleeve_mode: "floating"\|"border_tethered", style_variant: "glove"\|"mochi", slipstream: bool, goodbye_wave: bool}` |
-| `physics` | table | Optional `{stiffness: 180..1200, damping: 10..60, mass: 0.4..2.0, squash: 0..1.8, flight_style: "direct"\|"arc"\|"swoop"\|"hop"}` |
-| `svg` | table | `{asset: "assets/*.svg", dark_asset?: "assets/*.svg", rotate_with_velocity?: bool}`; self-contained UTF-8 SVG `<= 64 KB` with `viewBox` |
+| `tap_vfx` | `"none" \| "ripple" \| "star_tap" \| "pop_heart"` (`"ripple"`) | Tap visual effect |
+| `palette` | table | Optional 5-color hex overrides (`primary`, `secondary`, `shadow`, `ink`, `accent`) |
+| `physics` | table | Optional `{stiffness: 180..1200, damping: 10..60, mass: 0.4..2.0, squash: 0..1.8}` |
+| `svg` | table (required) | `{asset: "assets/*.svg", dark_asset?: "assets/*.svg", rotate_with_velocity?: bool}`; self-contained UTF-8 SVG `<= 64 KB` with `viewBox` |
 
 ---
 
@@ -113,7 +112,7 @@ Max `64` tools per plugin, unique names, requires `[contributes.runtime]` and `t
 | `parks_pointer` | `bool` (`false`) | Whether pointer parks during execution |
 | `timeout_ms` | `int` (`7500`) | Range `1000..60000` |
 
-Reserved built-in tool names (27, forbidden for external tools): `inspect`, `zoom`, `lookback`, `watch`, `note`, `mark`, `point`, `draw`, `dismiss`, `click`, `type`, `press`, `scroll`, `drag`, `open_app`, `switch_window`, `set_window_frame`, `invoke_menu`, `speak`, `render`, `silence`, `timer`, `wait`, `finish`, `move`, `focus`, `find_apps`.
+Reserved built-in tool names (24, forbidden for external tools): `click`, `clipboard_read`, `clipboard_write`, `dismiss`, `drag`, `draw`, `finish`, `inspect`, `invoke_menu`, `lookback`, `note`, `open_app`, `point`, `press`, `render`, `scroll`, `set_window_frame`, `speak`, `switch_window`, `timer`, `type`, `wait`, `watch`, `zoom`.
 
 ---
 
@@ -173,11 +172,12 @@ Every message is a single UTF-8 JSON object terminated by `\n`. Workers MUST flu
 
 ### 7.1 Runtime Plugin Worker (`[contributes.runtime]`)
 
-**Host -> Worker requests** (`{"jsonrpc":"2.0","id":N,"method":...,"params":{...}}`):
+**Host -> Worker requests & notifications** (`{"jsonrpc":"2.0","id":N,"method":...,"params":{...}}`; notifications omit `"id"`):
 
 | Method | Params | Expected Result |
 | --- | --- | --- |
 | `initialize` | `{"protocol_version": 1, "plugin_id": str, "locale": str, "data_dir"?: str, "settings": {...}, "permissions": [str]}` | `{"ok": true, ...}` |
+| `settings.updated` (notification) | `{"settings": {...}}` | None (hot-reload settings live in-place without restarting worker or child subprocesses; push updated `ui.update_panel` if applicable) |
 | `tool.execute` | `{"tool": str, "action_id": str, "generation": int, "args": {...}}` | `{"status": "verified"\|"error"\|"not_sent"\|"unknown", "delivery": "delivered"\|"not_sent", "evidence": str, "error_code"?: str}` |
 | `hook.invoke` | `{"hook": str, "payload": {...}}` | For `onBeforeToolCall`: `{"decision": "allow"\|"deny"\|"require_approval", "reason"?: str, "args"?: {...}}`; `onSessionStart`: `{"custom_instructions"?: str}`; `onBeforeCompact`: `{"pinned_facts"?: [str]}`; `onAfterToolCall`: `{"append_evidence"?: str}`; others: `{"ok": true}` |
 | `ui.action` | `{"action_id": str, "event": str, "payload": {...}}` | `PluginPanelState` object (or `{"panel": PluginPanelState}`) or `null` |
@@ -189,8 +189,8 @@ Every message is a single UTF-8 JSON object terminated by `\n`. Workers MUST flu
 | Method | Params | Required Permission |
 | --- | --- | --- |
 | `ui.update_panel` | `PluginPanelState` (`action_id`, `title`, `badge`, `blocks`, `data` (optional JSON object <= 256 KB), `updated_at_ms`) | `ui:header_action` + (`ui:sidebar`, `ui:modal`, or `ui:stage`) |
-| `ui.update_activities` | `{"items": [LiveActivityItem]}` (`id`, `plugin_id`, `title`, `agent`, `subtitle`, `icon`, `icon_path`, `status`, `stage_action_id`, `entries`, `pending_approval`, `can_reply`, `updated_at_ms`) | `ui:activity_tray` |
-| `asr.update_lexicon` | `{"entries": [{"canonical": str, "aliases"?: [str], "blacklist"?: [str], "apps"?: [str], "pinned"?: bool, "phonetic"?: bool, "is_snippet"?: bool, "boost"?: float}]}` (<= 2000 entries) | `asr:lexicon` |
+| `ui.update_activities` | `{"items": [LiveActivityItem]}` (`id`, `plugin_id`, `title`, `badge`, `subtitle`, `icon` default `"plugins"`, `icon_path`, `status`, `stage_action_id`, `entries` with localized `entry.meta`, `pending_approval`, `can_reply` default `false`, `updated_at_ms`) | `ui:activity_tray` |
+| `asr.update_lexicon` | `{"entries": [AsrLexiconEntry]}` (max `2,000` entries: `canonical`, `aliases`, `blacklist`, `apps`, `pinned`, `phonetic`, `is_snippet`, `boost`) | `asr:lexicon` |
 | `session.external_event` | `{"event_id"?: str, "event_type"?: str, "content": str (<=2000 chars), "wake_policy": "idle_only"\|"next_turn"\|"urgent"}` | `session:inject_event` |
 | `context.read` | `{"scope": "context:meta"\|..., "params"?: {...}}` | Declared `context:*` permission |
 

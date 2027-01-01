@@ -343,6 +343,25 @@ class SafetyGuardWorker:
             "ui_actions": [ACTION_ID],
         }
 
+    def handle_settings_updated(self, params: dict[str, Any]) -> dict[str, Any]:
+        raw_settings = params.get("settings")
+        if not isinstance(raw_settings, dict):
+            return {"ok": True}
+        with self._lock:
+            prev_level = str(self._settings.get("level") or DEFAULT_LEVEL)
+            merged_raw = {**self._settings, **raw_settings}
+            incoming = _normalize_settings(merged_raw)
+            if incoming["level"] != prev_level:
+                self._level = str(incoming["level"])
+            self._settings = dict(incoming)
+            self._settings_fp = _settings_fingerprint(incoming)
+            self._config = self._compile_config_locked()
+            self._last_dry_run = None
+            self._save_state_locked()
+            panel = self._build_panel_locked()
+        self.notify("ui.update_panel", panel)
+        return {"ok": True}
+
     def handle_hook(self, params: dict[str, Any]) -> dict[str, Any]:
         hook = str(params.get("hook") or "")
         raw_payload = params.get("payload")
@@ -438,8 +457,8 @@ class SafetyGuardWorker:
             synth_args = {"keys": text}
         elif op == "open_app":
             synth_args = {"app": text}
-        elif op == "delegate_agent_task":
-            synth_args = {"prompt": text}
+        elif op == "external_tool":
+            synth_args = {"input": text}
         elif op == "click":
             synth_args = {"target": text, "at": [500, 500]}
         else:
@@ -536,6 +555,8 @@ class SafetyGuardWorker:
             try:
                 if method == "initialize":
                     result: Any = self.handle_initialize(params)
+                elif method == "settings.updated":
+                    result = self.handle_settings_updated(params)
                 elif method == "hook.invoke":
                     result = self.handle_hook(params)
                 elif method == "ui.action":

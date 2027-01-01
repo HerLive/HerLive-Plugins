@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" shape-rendering="crispEdges">
+  <defs>
+    <filter id="px-dark-shadow" x="-25%" y="-25%" width="150%" height="150%">
+      <feDropShadow dx="2" dy="4" stdDeviation="2.8" flood-color="#020617" flood-opacity=".55" />
+      <feDropShadow dx="0" dy="0" stdDeviation="1.4" flood-color="#7dd3fc" flood-opacity=".34" />
+    </filter>
+  </defs>
+
+  <g filter="url(#px-dark-shadow)">
+    <!-- Bold retro pixel outline (6px grid; index fingertip at hotspot 17, 10) -->
+    <path
+      fill="#0f172a"
+      d="M 12 6 H 24 V 12 H 30 V 36 H 48 V 42 H 66 V 48 H 84 V 84 H 78 V 108 H 24 V 96 H 18 V 84 H 12 V 78 H 6 V 54 H 12 V 48 H 18 V 48 H 12 V 12 H 12 Z"
+    />
+    <!-- Extended index finger & thumb outline cap -->
+    <rect x="12" y="6" width="12" height="6" fill="#0f172a" />
+    <rect x="6" y="12" width="6" height="42" fill="#0f172a" />
+    <rect x="0" y="54" width="6" height="24" fill="#0f172a" />
+    <rect x="6" y="78" width="6" height="6" fill="#0f172a" />
+    <rect x="12" y="84" width="6" height="6" fill="#0f172a" />
+    <rect x="18" y="90" width="6" height="18" fill="#0f172a" />
+    <rect x="24" y="108" width="54" height="6" fill="#0f172a" />
+
+    <!-- Luminous pure white hand fill -->
+    <rect x="12" y="12" width="12" height="48" fill="#ffffff" />
+    <rect x="6" y="54" width="12" height="24" fill="#ffffff" />
+    <rect x="18" y="42" width="24" height="48" fill="#ffffff" />
+    <rect x="42" y="48" width="18" height="42" fill="#ffffff" />
+    <rect x="60" y="54" width="18" height="30" fill="#ffffff" />
+    <rect x="12" y="78" width="6" height="6" fill="#ffffff" />
+    <rect x="18" y="84" width="54" height="6" fill="#ffffff" />
+
+    <!-- Inner finger separator pixels -->
+    <rect x="24" y="36" width="6" height="24" fill="#0f172a" />
+    <rect x="42" y="42" width="6" height="24" fill="#0f172a" />
+    <rect x="60" y="48" width="6" height="24" fill="#0f172a" />
+
+    <!-- Crisp icy-slate shading -->
+    <rect x="72" y="54" width="6" height="30" fill="#cbd5e1" />
+    <rect x="66" y="78" width="6" height="12" fill="#cbd5e1" />
+    <rect x="24" y="84" width="48" height="6" fill="#cbd5e1" />
+
+    <!-- Luminous cyan pixel cuff + gold pixel button -->
+    <rect x="24" y="90" width="48" height="6" fill="#0f172a" />
+    <rect x="24" y="96" width="48" height="12" fill="#7dd3fc" />
+    <rect x="60" y="96" width="12" height="12" fill="#0ea5e9" />
+    <rect x="30" y="96" width="12" height="6" fill="#e0f2fe" />
+    <rect x="54" y="96" width="6" height="6" fill="#fde047" />
+    <rect x="72" y="90" width="6" height="18" fill="#0f172a" />
+  </g>
+</svg>

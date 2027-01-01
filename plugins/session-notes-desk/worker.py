@@ -2,7 +2,8 @@
 """JSON-RPC 2.0 stdio runtime worker for `herlive.session-notes-desk` (stdlib only).
 
 Handles:
-- Host -> Worker: `initialize`, `tool.execute`, `hook.invoke`, `ui.action`, `shutdown`.
+- Host -> Worker: `initialize`, `settings.updated`, `tool.execute`, `hook.invoke`, `ui.action`,
+  and `shutdown`.
 - Worker -> Host: `ui.update_panel` notifications, correlated `context.read` requests, and
   correlated `session.external_event` requests without deadlocking on interleaved host traffic.
 """
@@ -166,6 +167,24 @@ class SessionNotesWorker:
             ],
             "ui_actions": [ACTION_ID],
         }
+
+    def handle_settings_updated(self, params: dict[str, Any]) -> dict[str, Any]:
+        settings = params.get("settings")
+        if not isinstance(settings, dict):
+            return {"ok": True}
+        with self._state_lock:
+            auto_capture = settings.get("auto_capture_notes")
+            if isinstance(auto_capture, bool):
+                self._auto_capture_notes = auto_capture
+            raw_template = settings.get("default_template")
+            raw_owner = settings.get("default_owner")
+            self._store.update_settings(
+                default_template=raw_template if isinstance(raw_template, str) else None,
+                default_owner=raw_owner if isinstance(raw_owner, str) else None,
+            )
+            panel = self._build_panel_locked()
+        self._push_panel(panel)
+        return {"ok": True}
 
     def handle_tool_execute(self, params: dict[str, Any]) -> dict[str, Any]:
         tool_name = str(params.get("tool") or params.get("name") or "").strip()
@@ -555,6 +574,8 @@ class SessionNotesWorker:
                 try:
                     if method == "initialize":
                         result = self.handle_initialize(params)
+                    elif method == "settings.updated":
+                        result = self.handle_settings_updated(params)
                     elif method == "tool.execute":
                         result = self.handle_tool_execute(params)
                     elif method == "hook.invoke":

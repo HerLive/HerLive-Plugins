@@ -32,12 +32,10 @@ READ_ONLY_OPS: frozenset[str] = frozenset(
         "lookback",
         "watch",
         "note",
-        "mark",
         "wait",
         "finish",
         "timer",
         "clipboard_read",
-        "find_apps",
     }
 )
 VISUAL_HINT_OPS: frozenset[str] = frozenset({"point", "draw", "dismiss", "speak", "render"})
@@ -52,6 +50,7 @@ BUILTIN_MUTATING_OPS: frozenset[str] = frozenset(
         "switch_window",
         "set_window_frame",
         "invoke_menu",
+        "clipboard_write",
     }
 )
 BUILTIN_ALL_OPS: frozenset[str] = READ_ONLY_OPS | VISUAL_HINT_OPS | BUILTIN_MUTATING_OPS
@@ -324,7 +323,7 @@ def summarize_action_args(op: str, args: dict[str, Any]) -> str:
     if op == "press":
         raw = str(args.get("keys") or args.get("key") or args.get("text") or "").strip()
         return raw[:120] if raw else "press"
-    for preferred in ("text", "prompt", "command", "app", "target", "menu", "query"):
+    for preferred in ("text", "input", "prompt", "command", "app", "target", "menu", "query"):
         val = args.get(preferred)
         if isinstance(val, str) and val.strip():
             single = " ".join(val.split())

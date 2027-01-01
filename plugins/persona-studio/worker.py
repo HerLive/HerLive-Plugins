@@ -255,6 +255,24 @@ class PersonaStudioWorker:
             "ui_actions": [ACTION_ID],
         }
 
+    def handle_settings_updated(self, params: dict[str, Any]) -> dict[str, Any]:
+        raw_settings = params.get("settings")
+        if not isinstance(raw_settings, dict):
+            return {"ok": True}
+        with self._lock:
+            merged_raw = {**self._last_settings, **raw_settings}
+            incoming = normalize_profile(merged_raw)
+            incoming_fp = compute_settings_fingerprint(incoming)
+            for key in PROFILE_KEYS:
+                if incoming[key] != self._last_settings[key]:
+                    self._profile[key] = incoming[key]
+            self._last_settings = dict(incoming)
+            self._settings_fingerprint = incoming_fp
+            self._save_state_locked()
+            panel = self._build_panel_locked()
+        self.notify("ui.update_panel", panel)
+        return {"ok": True}
+
     def handle_hook(self, params: dict[str, Any]) -> dict[str, Any]:
         hook = str(params.get("hook") or "")
         if hook == "onSessionStart":
@@ -374,6 +392,8 @@ class PersonaStudioWorker:
             try:
                 if method == "initialize":
                     result: Any = self.handle_initialize(params)
+                elif method == "settings.updated":
+                    result = self.handle_settings_updated(params)
                 elif method == "hook.invoke":
                     result = self.handle_hook(params)
                 elif method == "ui.action":

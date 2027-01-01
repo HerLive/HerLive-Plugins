@@ -77,6 +77,34 @@ class _StdioWorkerHarness:
                 raise RuntimeError(f"Worker exited unexpectedly: {err}")
             self._buf.extend(chunk)
 
+    def send_notification(self, method: str, params: dict[str, Any]) -> None:
+        assert self._proc.stdin is not None
+        wire = (
+            json.dumps(
+                {"jsonrpc": "2.0", "method": method, "params": params},
+                ensure_ascii=False,
+                separators=(",", ":"),
+            )
+            + "\n"
+        )
+        self._proc.stdin.write(wire.encode("utf-8"))
+        self._proc.stdin.flush()
+
+    def wait_for_notification(
+        self, predicate: Any, *, timeout_s: float = 4.0
+    ) -> dict[str, Any]:
+        deadline = time.monotonic() + timeout_s
+        while True:
+            for item in reversed(self.notifications):
+                if predicate(item):
+                    return item
+            rem = deadline - time.monotonic()
+            if rem <= 0:
+                raise TimeoutError("Timed out waiting for persona-studio notification")
+            msg = self._read_line(timeout_s=rem)
+            if "id" not in msg:
+                self.notifications.append(msg)
+
     def call(
         self, method: str, params: dict[str, Any], *, timeout_s: float = 4.0
     ) -> dict[str, Any]:
@@ -134,7 +162,7 @@ def test_manifest_contract_and_personalization_header_alignment() -> None:
     assert manifest["schema_version"] == 1
     assert manifest["id"] == "herlive.persona-studio"
     assert manifest["name"] == "Assistant Personas"
-    assert manifest["version"] == "1.0.1"
+    assert manifest["version"] == "1.0.2"
     assert manifest["i18n"]["zh-CN"]["name"] == "助手人设"
     assert manifest["settings"]["mount_section"] == "general"
     assert manifest["contributes"]["personalization"]["template"] == STATIC_PERSONALIZATION_HEADER
@@ -418,5 +446,68 @@ def test_worker_zh_locale_in_memory_mode_and_preset_payload_schema() -> None:
             assert len(item["traits_zh"]) == 3
             assert item["proactivity"] in ("low", "balanced", "high")
             assert item["verbosity"] in ("terse", "balanced", "detailed")
+    finally:
+        assert worker.close() == 0
+
+
+def test_settings_updated_hot_reloads_profile_and_pushes_panel(tmp_path: Path) -> None:
+    worker = _StdioWorkerHarness(PLUGIN_DIR / "worker.py")
+    try:
+        worker.call(
+            "initialize",
+            {
+                "protocol_version": 1,
+                "plugin_id": "herlive.persona-studio",
+                "locale": "en",
+                "data_dir": str(tmp_path / "persona-live"),
+                "settings": {
+                    "preset": "careful_copilot",
+                    "user_name": "",
+                    "proactivity": "preset_default",
+                    "verbosity": "preset_default",
+                    "custom_prompt": "",
+                },
+            },
+        )
+        # Apply a modal override for `user_name`.
+        worker.call(
+            "ui.action",
+            {
+                "action_id": "persona_modal",
+                "event": "update_profile",
+                "payload": {"user_name": "Kermit"},
+            },
+        )
+        worker.notifications.clear()
+
+        # Hot-update Settings via JSON-RPC notification without restarting worker.
+        worker.send_notification(
+            "settings.updated",
+            {
+                "settings": {
+                    "preset": "pair_programmer",
+                    "verbosity": "terse",
+                    "custom_prompt": "Always keep edits concise.",
+                }
+            },
+        )
+        notif = worker.wait_for_notification(
+            lambda m: m.get("method") == "ui.update_panel"
+            and (m.get("params") or {}).get("data", {}).get("active_preset")
+            == "pair_programmer"
+        )
+        panel = notif["params"]
+        assert panel["title"] == "Assistant Personas · Pair Programmer"
+        assert panel["data"]["user_name"] == "Kermit"
+        assert panel["data"]["verbosity"] == "terse"
+        assert "Always keep edits concise." in panel["data"]["compiled_prompt"]
+
+        hook_res = worker.call(
+            "hook.invoke",
+            {"hook": "onSessionStart", "payload": {"session_id": "sess-live"}},
+        )
+        assert "Pair Programmer (pair_programmer)" in hook_res["custom_instructions"]
+        assert "Kermit" in hook_res["custom_instructions"]
+        assert "Always keep edits concise." in hook_res["custom_instructions"]
     finally:
         assert worker.close() == 0

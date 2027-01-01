@@ -467,6 +467,19 @@ class WorkerHarness:
             if line:
                 self.stderr_lines.append(line)
 
+    def send_notification(self, method: str, params: dict[str, Any]) -> None:
+        assert self._proc.stdin is not None
+        wire = (
+            json.dumps(
+                {"jsonrpc": "2.0", "method": method, "params": params},
+                ensure_ascii=False,
+                separators=(",", ":"),
+            )
+            + "\n"
+        )
+        self._proc.stdin.write(wire.encode("utf-8"))
+        self._proc.stdin.flush()
+
     def call(
         self, method: str, params: dict[str, Any], *, timeout_s: float = 8.0
     ) -> dict[str, Any]:
@@ -589,7 +602,7 @@ def test_manifest_schema_and_contract() -> None:
     assert data["schema_version"] == 1
     assert data["id"] == "herlive.acp-agent-workbench"
     assert data["name"] == "Background Agents"
-    assert data["version"] == "1.1.1"
+    assert data["version"] == "1.1.2"
     assert data["author"] == "HerLive Team"
     assert data["readme"] == "README.md"
     assert data["min_core_protocol"] == 1
@@ -729,6 +742,7 @@ def test_acp_full_handshake_and_streaming(tmp_path: Path) -> None:
         )
         assert init_res["ok"] is True
 
+        worker.panel_updates.clear()
         panel = worker.call(
             "ui.action",
             {
@@ -740,21 +754,26 @@ def test_acp_full_handshake_and_streaming(tmp_path: Path) -> None:
         thread_id = panel["data"]["active_thread_id"]
         assert thread_id is not None
 
+        # Streaming ticks push once to the active UI surface (`workbench_sidebar`),
+        # avoiding duplicate 180 KB panel broadcasts to `workbench_stage`.
         done_panel = worker.wait_for_panel(
-            lambda p: p.get("action_id") == "workbench_stage"
-            and any(
-                t["id"] == thread_id and t["status"] == "done"
-                for t in (p.get("data") or {}).get("threads", [])
-            )
-        )
-        sidebar_done = worker.wait_for_panel(
             lambda p: p.get("action_id") == "workbench_sidebar"
             and any(
                 t["id"] == thread_id and t["status"] == "done"
                 for t in (p.get("data") or {}).get("threads", [])
             )
         )
-        assert sidebar_done["data"]["active_thread_id"] == thread_id
+        assert done_panel["data"]["active_thread_id"] == thread_id
+        assert all(p.get("action_id") == "workbench_sidebar" for p in worker.panel_updates)
+
+        # Switching to `workbench_stage` immediately receives the latest state and
+        # makes `workbench_stage` the active push target.
+        stage_panel = worker.call(
+            "ui.action",
+            {"action_id": "workbench_stage", "event": "open", "payload": {}},
+        )
+        assert stage_panel["action_id"] == "workbench_stage"
+        assert stage_panel["data"]["active_thread_id"] == thread_id
 
         thread = next(t for t in done_panel["data"]["threads"] if t["id"] == thread_id)
         assert thread["harness"] == "custom_acp"
@@ -2524,14 +2543,14 @@ def test_approve_agent_permission_disabled_enabled_and_ambiguous(tmp_path: Path)
         assert tid1 in allow_res["evidence"]
         assert "decision=allow_once" in allow_res["evidence"]
 
-        d1_stage = worker_on.wait_for_panel(
-            lambda p: p.get("action_id") == "workbench_stage"
+        d1_sidebar = worker_on.wait_for_panel(
+            lambda p: p.get("action_id") == "workbench_sidebar"
             and any(
                 t["id"] == tid1 and t["status"] == "done"
                 for t in (p.get("data") or {}).get("threads", [])
             )
         )
-        t1_done = next(t for t in d1_stage["data"]["threads"] if t["id"] == tid1)
+        t1_done = next(t for t in d1_sidebar["data"]["threads"] if t["id"] == tid1)
         assert "Approved and executed!" in t1_done["messages"][-1]["text"]
 
         # 2) Reject path via approve_agent_permission.
@@ -2838,7 +2857,8 @@ def test_build_live_activities_projection() -> None:
     wait_item = items[0]
     assert wait_item["plugin_id"] == "herlive.acp-agent-workbench"
     assert wait_item["status"] == "waiting_approval"
-    assert wait_item["agent"] == "Claude"
+    assert wait_item["badge"] == "Claude"
+    assert "agent" not in wait_item
     assert wait_item["subtitle"] == "billing-api"
     assert wait_item["icon"] == "agents"
     assert wait_item["icon_path"] == stage_icon_path
@@ -2850,14 +2870,16 @@ def test_build_live_activities_projection() -> None:
         "detail": "python3 migrate.py --apply",
     }
     assert [e["role"] for e in wait_item["entries"]] == ["user", "tool_summary"]
+    assert wait_item["entries"][1]["meta"] == "Completed 1 tool steps"
     assert wait_item["entries"][1]["steps"] == ["Run migration script [pending]"]
 
     run_item = items[1]
     assert run_item["status"] == "running"
-    assert run_item["agent"] == "Codex"
+    assert run_item["badge"] == "Codex"
     assert run_item["subtitle"] == "herlive-core"
     assert run_item["pending_approval"] is None
     assert [e["role"] for e in run_item["entries"]] == ["user", "tool_summary", "assistant"]
+    assert run_item["entries"][1]["meta"] == "Completed 2 tool steps"
     assert run_item["entries"][1]["steps"] == [
         "Read lexer.py [completed]",
         "Run pytest [in_progress]",
@@ -2866,13 +2888,20 @@ def test_build_live_activities_projection() -> None:
 
     done_item = items[2]
     assert done_item["status"] == "done"
-    assert done_item["agent"] == "OpenCode"
+    assert done_item["badge"] == "OpenCode"
 
     fail_item = items[3]
     assert fail_item["status"] == "failed"
-    assert fail_item["agent"] == "ACP"
+    assert fail_item["badge"] == "ACP"
     assert fail_item["entries"][-1]["role"] == "system"
     assert "Remote host unreachable" in fail_item["entries"][-1]["text"]
+
+    # Localized zh-CN tool-step meta copy lives inside the plugin projector.
+    worker._locale = "zh-CN"
+    zh_items = worker._build_live_activities(now_ms=now_ms)
+    assert zh_items[0]["entries"][1]["meta"] == "已完成 1 步工具调用"
+    assert zh_items[1]["entries"][1]["meta"] == "已完成 2 步工具调用"
+    worker._locale = "en"
 
     # Validate every emitted dict against HerLive's canonical LiveActivityItem if available.
     try:
@@ -2940,7 +2969,8 @@ def test_live_activity_actions_approve_deny_reply_and_focus(tmp_path: Path) -> N
             )
         )
         item1 = next(item for item in wait_act1["items"] if item["id"] == tid1)
-        assert item1["agent"] == "ACP"
+        assert item1["badge"] == "ACP"
+        assert "agent" not in item1
         assert item1["subtitle"] == "demo-repo"
         assert item1["stage_action_id"] == "workbench_stage"
         approval_id_1 = item1["pending_approval"]["id"]
@@ -3065,3 +3095,121 @@ def test_live_activity_actions_approve_deny_reply_and_focus(tmp_path: Path) -> N
     for entry in _read_trace(trace_file):
         if entry.get("event") == "started":
             assert _wait_pid_dead(entry["pid"])
+
+
+def test_settings_updated_hot_reloads_without_killing_active_agent(tmp_path: Path) -> None:
+    acp_cmd, trace_file = _write_mock_acp_server(tmp_path)
+    dir_a = tmp_path / "repo-a"
+    dir_b = tmp_path / "repo-b"
+    dir_a.mkdir()
+    dir_b.mkdir()
+
+    worker = WorkerHarness()
+    try:
+        worker.call(
+            "initialize",
+            {
+                "protocol_version": 1,
+                "plugin_id": "herlive.acp-agent-workbench",
+                "locale": "en",
+                "settings": {
+                    "default_harness": "custom_acp",
+                    "default_cwd": str(dir_a),
+                    "custom_acp_command": acp_cmd,
+                    "auto_report_voice": False,
+                    "allow_voice_approval": False,
+                    "max_history_threads": 20,
+                },
+                "permissions": [
+                    "tool:register",
+                    "session:inject_event",
+                    "ui:header_action",
+                    "ui:sidebar",
+                    "ui:stage",
+                    "ui:activity_tray",
+                ],
+            },
+        )
+
+        # Start an active ACP turn that blocks awaiting permission so a subprocess is live.
+        p1 = worker.call(
+            "ui.action",
+            {
+                "action_id": "workbench_stage",
+                "event": "send_prompt",
+                "payload": {"prompt": "need_permission live reload"},
+            },
+        )
+        tid = p1["data"]["active_thread_id"]
+        assert tid is not None
+        worker.wait_for_panel(
+            lambda p: any(
+                t["id"] == tid and t["status"] == "waiting_approval" and t["pending_permissions"]
+                for t in (p.get("data") or {}).get("threads", [])
+            )
+        )
+
+        started_pids = [
+            e["pid"] for e in _read_trace(trace_file) if e.get("event") == "started"
+        ]
+        assert len(started_pids) == 1
+        assert _pid_alive(started_pids[0])
+
+        # Voice approval is initially disabled.
+        blocked = worker.call(
+            "tool.execute",
+            {"tool": "approve_agent_permission", "args": {"decision": "allow_once"}},
+        )
+        assert blocked["error_code"] == "voice_approval_disabled"
+
+        # Push JSON-RPC notification `settings.updated` live without restarting worker!
+        worker.panel_updates.clear()
+        worker.send_notification(
+            "settings.updated",
+            {
+                "settings": {
+                    "allow_voice_approval": True,
+                    "auto_report_voice": True,
+                    "default_cwd": str(dir_b),
+                    "max_history_threads": 10,
+                }
+            },
+        )
+        updated_panel = worker.wait_for_panel(
+            lambda p: (p.get("data") or {}).get("allow_voice_approval") is True
+            and (p.get("data") or {}).get("auto_report_voice") is True
+            and (p.get("data") or {}).get("default_cwd") == str(dir_b)
+        )
+        assert updated_panel["action_id"] == "workbench_stage"
+
+        # The active ACP subprocess MUST remain alive with the same PID!
+        assert _pid_alive(started_pids[0])
+        assert [
+            e["pid"] for e in _read_trace(trace_file) if e.get("event") == "started"
+        ] == started_pids
+
+        # Newly enabled `allow_voice_approval` immediately permits approving the waiting turn.
+        allowed = worker.call(
+            "tool.execute",
+            {"tool": "approve_agent_permission", "args": {"decision": "allow_once"}},
+        )
+        assert allowed["status"] == "verified"
+
+        worker.wait_for_panel(
+            lambda p: any(
+                t["id"] == tid and t["status"] == "done"
+                for t in (p.get("data") or {}).get("threads", [])
+            )
+        )
+        voice_ev = worker.wait_for_event(
+            lambda ev: ev.get("event_type") == "agent_task_completed"
+        )
+        assert "Approved and executed!" in voice_ev["content"]
+
+        assert worker.shutdown() == 0
+    finally:
+        if worker._proc.poll() is None:
+            worker.shutdown()
+
+    for pid in [e["pid"] for e in _read_trace(trace_file) if e.get("event") == "started"]:
+        assert _wait_pid_dead(pid)
