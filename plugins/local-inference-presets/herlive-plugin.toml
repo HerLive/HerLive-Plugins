@@ -1,7 +1,7 @@
 schema_version = 1
 id = "herlive.local-inference-presets"
 name = "Local Model Presets"
-version = "1.0.1"
+version = "1.0.2"
 description = "Zero-code Talker presets for Ollama, LM Studio, Apple Silicon MLX-LM, llama.cpp Server, SiliconFlow, and Groq Cloud—ready in Settings -> Models."
 author = "HerLive Team"
 readme = "README.md"
@@ -16,7 +16,7 @@ tint = "#cbd4e9"
 
 [i18n.zh-CN]
 name = "本地模型预设"
-description = "开箱即用的 Talker 方言预设包，覆盖 Ollama、LM Studio、Apple Silicon MLX-LM、llama.cpp Server、硅基流动与 Groq，启用后直接出现在设置 -> 模型服务商列表。"
+description = "开箱即用的 Talker 方言预设包，覆盖 Ollama、LM Studio、Apple Silicon MLX-LM、llama.cpp Server、硅基流动与 Groq，启用后直接出现在设置 -> 模型与服务。"
 readme = "README.zh-CN.md"
 
 [[contributes.talker_presets]]

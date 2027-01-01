@@ -18,7 +18,7 @@ All tables enforce strict keys (`extra = "forbid"`). All wire/disk identifiers a
 | `author` | `str` | Optional, default `""` |
 | `readme` | `str \| null` | Optional relative `.md` path (top-level or under `docs/`, UTF-8, `<= 64 KB`, no symlinks) |
 | `min_core_protocol` | `int` | Optional, default `1`, must be `>= 1` |
-| `permissions` | `list[str]` | Subset of the 22 permissions below |
+| `permissions` | `list[str]` | Subset of the 23 permissions below |
 | `[settings]` | table | `mount_section` (`general \| appearance \| pointer \| desktop \| models \| plugins`, default `plugins`) + `[[settings.fields]]` |
 | `[contributes]` | table | `skins`, `pointer_packs`, `surfaces`, `personalization`, `talker_presets`, `external_tools`, `hooks`, `ui_actions`, `runtime` |
 
@@ -32,12 +32,12 @@ All tables enforce strict keys (`extra = "forbid"`). All wire/disk identifiers a
 
 ---
 
-## 2. All 22 Permissions
+## 2. All 23 Permissions
 
 | Category | Exact Permission IDs |
 | --- | --- |
 | **Context Read** | `context:meta`, `context:transcript`, `context:notes`, `context:history`, `context:screen`, `context:debug_surface` |
-| **Slots** | `surface:provide`, `provider:register`, `skin:provide`, `pointer:provide`, `personalization:inject`, `tool:register` |
+| **Slots & Speech** | `surface:provide`, `provider:register`, `skin:provide`, `pointer:provide`, `personalization:inject`, `tool:register`, `asr:lexicon` |
 | **Session & Hooks** | `session:inject_event`, `hook:lifecycle`, `hook:tool_gate`, `hook:observe` |
 | **Workspace UI** | `ui:header_action`, `ui:sidebar`, `ui:modal`, `ui:stage`, `ui:activity_tray` |
 | **Network** | `network:outbound` |
@@ -55,6 +55,7 @@ All tables enforce strict keys (`extra = "forbid"`). All wire/disk identifiers a
 - `contributes.hooks.observe` -> requires `hook:observe` **and** `[contributes.runtime]`
 - `contributes.ui_actions` -> requires `ui:header_action`, plus `ui:sidebar` for `mode = "sidebar"`, `ui:modal` for `mode = "modal"`, and `ui:stage` for `mode = "stage"`
 - `ui.update_activities` / `activity.action` -> requires `ui:activity_tray`
+- `asr.update_lexicon` -> requires `asr:lexicon`
 
 ---
 
@@ -189,6 +190,7 @@ Every message is a single UTF-8 JSON object terminated by `\n`. Workers MUST flu
 | --- | --- | --- |
 | `ui.update_panel` | `PluginPanelState` (`action_id`, `title`, `badge`, `blocks`, `data` (optional JSON object <= 256 KB), `updated_at_ms`) | `ui:header_action` + (`ui:sidebar`, `ui:modal`, or `ui:stage`) |
 | `ui.update_activities` | `{"items": [LiveActivityItem]}` (`id`, `plugin_id`, `title`, `agent`, `subtitle`, `icon`, `icon_path`, `status`, `stage_action_id`, `entries`, `pending_approval`, `can_reply`, `updated_at_ms`) | `ui:activity_tray` |
+| `asr.update_lexicon` | `{"entries": [{"canonical": str, "aliases"?: [str], "blacklist"?: [str], "apps"?: [str], "pinned"?: bool, "phonetic"?: bool, "is_snippet"?: bool, "boost"?: float}]}` (<= 2000 entries) | `asr:lexicon` |
 | `session.external_event` | `{"event_id"?: str, "event_type"?: str, "content": str (<=2000 chars), "wake_policy": "idle_only"\|"next_turn"\|"urgent"}` | `session:inject_event` |
 | `context.read` | `{"scope": "context:meta"\|..., "params"?: {...}}` | Declared `context:*` permission |
 
@@ -277,7 +279,7 @@ Every message uses `bridge: "HerLivePluginBridge"` over `window.parent.postMessa
 
 ## 10. Optional `[artwork]`, `[i18n.<locale>]` & Markdown READMEs
 
-- **`[artwork]`**: `{ cover?: "assets/*.svg|png|webp", cover_dark?: "assets/*.svg|png|webp", tone?: "#hex", tint?: "#hex" }`. SVG covers must be UTF-8, `<= 64 KB`, include `viewBox` (recommended `0 0 240 120`), and contain zero active elements (`<script>`, `<foreignObject>`, `on*=`, external URLs). Raster PNG/WebP covers are capped at `256 KB`. See [`artwork-guide.md`](artwork-guide.md).
+- **`[artwork]`**: `{ cover?: "assets/*.svg|png|webp", cover_dark?: "assets/*.svg|png|webp", tone?: "#hex", tint?: "#hex" }`. SVG covers must be UTF-8, `<= 64 KB`, include `viewBox` (recommended `0 0 120 120` `1:1` App Squircle), and contain zero active elements (`<script>`, `<foreignObject>`, `on*=`, external URLs). Raster PNG/WebP covers are capped at `256 KB`. See [`artwork-guide.md`](artwork-guide.md).
 - **`[i18n.<locale>]`**: Optional BCP-47 locale map (up to 16 locales, e.g. `[i18n.zh-CN]`) with keys `name`, `description`, `readme`, `skins` (`{ <skin_id> = "..." }`), `pointer_packs` (`{ <pack_id> = "..." }`), `surfaces` (`{ <surface_id> = "..." }`), `settings.<field_key>` (`{ label, description, placeholder, options }`), and `ui_actions.<action_id>` (`{ label, title }`). Missing fields fall back to top-level defaults.
 - **Bilingual Markdown READMEs (`readme`, `[i18n.<locale>].readme`, `readme_url`)**: Plugins may ship a default Markdown README (`readme = "README.md"` or `"docs/README.md"`, or an implicit root `README.md`) plus per-locale overrides under `[i18n.<locale>].readme` (e.g. `"docs/README.zh-CN.md"`). Every README path must be a top-level `.md` file or a relative `.md` file under `docs/`, UTF-8 encoded, `<= 64 KB`, and symlink-free. Resolution checks locale-matched `[i18n.<locale>].readme` (exact tag, case-insensitive tag, then language prefix), then top-level `readme`, then root `README.md`.
 - **Inline README Screenshots (`assets/*.webp|png|svg`)**: README files may reference local screenshots using plugin-root-relative Markdown image links `![alt](assets/preview.webp)` (or `./assets/...`). Targets must reside under `assets/`, avoid symlinks, and pass artwork validation (`<= 256 KB` for `.webp`/`.png`, `<= 64 KB` self-contained `.svg`); the host rewrites verified references to `/plugins/<plugin_id>/assets/...` and leaves broken or unsafe links unrewritten.

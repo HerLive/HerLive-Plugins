@@ -1,51 +1,26 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 120">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
   <defs>
-    <filter id="s" x="-40%" y="-40%" width="180%" height="180%">
-      <feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="#0b0907" flood-opacity=".35" />
-      <feDropShadow dx="0" dy="1" stdDeviation=".8" flood-color="#0b0907" flood-opacity=".22" />
-    </filter>
-    <radialGradient id="metal" cx=".36" cy=".24" r=".8">
-      <stop stop-color="#ffffff" />
-      <stop offset=".5" stop-color="#eac695" />
-      <stop offset="1" stop-color="#856040" />
-    </radialGradient>
+    <clipPath id="am-sq"><rect width="120" height="120" rx="27"/></clipPath>
+    <clipPath id="am-dark"><polygon points="120,0 120,120 0,120"/></clipPath>
   </defs>
-  <g transform="translate(120 93)">
-    <g transform="rotate(-45)" filter="url(#s)">
-      <rect x="-18" y="-81" width="36" height="90" rx="6" fill="#514238" stroke="#ffffff33" />
-      <rect x="-15" y="-78" width="30" height="19" rx="2" fill="#f7d6a8" />
-      <rect x="-15" y="-58" width="30" height="19" fill="#d59560" />
-      <rect x="-15" y="-38" width="30" height="19" fill="#8d5836" />
-      <circle r="4" fill="#00000033" />
-      <circle r="3" fill="url(#metal)" />
-      <circle r="1.2" fill="#644c3690" />
+  <g clip-path="url(#am-sq)">
+    <rect width="120" height="120" fill="#F7F1E6"/>
+    <rect x="14" y="18" width="92" height="84" rx="13" fill="#FFFDF9" stroke="#E4D6C3" stroke-width="1.5"/>
+    <rect x="14" y="18" width="28" height="84" rx="13" fill="#EFE4D2"/>
+    <rect x="30" y="18" width="12" height="84" fill="#EFE4D2"/>
+    <circle cx="24" cy="30" r="3" fill="#C9A882"/>
+    <rect x="20" y="42" width="16" height="5" rx="2.5" fill="#D5C2A8"/>
+    <rect x="20" y="52" width="13" height="5" rx="2.5" fill="#E1D2BC"/>
+    <rect x="52" y="36" width="40" height="7" rx="3.5" fill="#6E4E32" fill-opacity=".22"/>
+    <rect x="52" y="49" width="28" height="6" rx="3" fill="#6E4E32" fill-opacity=".14"/>
+    <rect x="56" y="74" width="36" height="14" rx="7" fill="#9A5B25"/>
+    <g clip-path="url(#am-dark)">
+      <rect width="120" height="120" fill="#18130F"/>
+      <rect x="14" y="18" width="92" height="84" rx="13" fill="#241D17" stroke="#3B2F25" stroke-width="1.5"/>
+      <rect x="52" y="36" width="40" height="7" rx="3.5" fill="#F3E5D0" fill-opacity=".25"/>
+      <rect x="52" y="49" width="28" height="6" rx="3" fill="#F3E5D0" fill-opacity=".15"/>
+      <rect x="56" y="74" width="36" height="14" rx="7" fill="#E5A55D"/>
     </g>
-    <g transform="rotate(-15)" filter="url(#s)">
-      <rect x="-18" y="-81" width="36" height="90" rx="6" fill="#514238" stroke="#ffffff33" />
-      <rect x="-15" y="-78" width="30" height="19" rx="2" fill="#b89172" />
-      <rect x="-15" y="-58" width="30" height="19" fill="#855f40" />
-      <rect x="-15" y="-38" width="30" height="19" fill="#513122" />
-      <circle r="4" fill="#00000033" />
-      <circle r="3" fill="url(#metal)" />
-      <circle r="1.2" fill="#644c3690" />
-    </g>
-    <g transform="rotate(15)" filter="url(#s)">
-      <rect x="-18" y="-81" width="36" height="90" rx="6" fill="#514238" stroke="#ffffff33" />
-      <rect x="-15" y="-78" width="30" height="19" rx="2" fill="#775d4c" />
-      <rect x="-15" y="-58" width="30" height="19" fill="#513d31" />
-      <rect x="-15" y="-38" width="30" height="19" fill="#2b2118" />
-      <circle r="4" fill="#00000033" />
-      <circle r="3" fill="url(#metal)" />
-      <circle r="1.2" fill="#644c3690" />
-    </g>
-    <g transform="rotate(45)" filter="url(#s)">
-      <rect x="-18" y="-81" width="36" height="90" rx="6" fill="#514238" stroke="#ffffff33" />
-      <rect x="-15" y="-78" width="30" height="19" rx="2" fill="#523827" />
-      <rect x="-15" y="-58" width="30" height="19" fill="#38271d" />
-      <rect x="-15" y="-38" width="30" height="19" fill="#201a15" />
-      <circle r="4" fill="#00000033" />
-      <circle r="3" fill="url(#metal)" />
-      <circle r="1.2" fill="#644c3690" />
-    </g>
+    <line x1="0" y1="120" x2="120" y2="0" stroke="#FFFFFF" stroke-opacity=".5" stroke-width="1.5"/>
   </g>
 </svg>

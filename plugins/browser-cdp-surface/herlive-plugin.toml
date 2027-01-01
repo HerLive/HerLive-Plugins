@@ -1,7 +1,7 @@
 schema_version = 1
 id = "herlive.browser-cdp-surface"
 name = "Browser Control (CDP)"
-version = "1.0.1"
+version = "1.0.2"
 description = "Operate a Chrome/Chromium tab directly over Chrome DevTools Protocol (CDP) with real viewport screenshots, DOM links, clicks, typing, scrolling, and navigation—without hijacking your host cursor."
 author = "HerLive Team"
 readme = "README.md"

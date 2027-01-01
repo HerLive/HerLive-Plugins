@@ -39,7 +39,7 @@ def test_manifest_fields_packs_settings_and_i18n() -> None:
     assert data["schema_version"] == 1
     assert data["id"] == "herlive.cartoon-hand-cursors"
     assert data["name"] == "Cartoon Hand Cursors"
-    assert data["version"] == "1.0.0"
+    assert data["version"] == "1.0.1"
     assert data["author"] == "HerLive Official"
     assert data["readme"] == "README.md"
     assert data["min_core_protocol"] == 1
@@ -175,7 +175,7 @@ def test_artwork_safety_and_verify_plugin() -> None:
         assert len(raw) <= 64 * 1024
         text = raw.decode("utf-8")
         assert "<svg" in text.lower()
-        assert 'viewBox="0 0 240 120"' in text
+        assert 'viewBox="0 0 120 120"' in text
         assert not _SVG_FORBIDDEN_TAG_RE.search(text)
         assert not _SVG_EVENT_HANDLER_RE.search(text)
         assert not _SVG_UNSAFE_SCHEME_RE.search(text)

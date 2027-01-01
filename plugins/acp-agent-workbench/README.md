@@ -28,7 +28,7 @@ Run **Claude Code**, **Codex CLI**, **Gemini CLI**, **OpenCode (ACP)**, or any c
 ## Quick Start & Tips
 
 1. Install at least one supported coding CLI (such as `claude`, `codex`, `gemini`, or `opencode`) on your `PATH`, or enter a custom stdio command in **Custom ACP Command** (for example, `opencode acp`).
-2. Open **Settings -> Plugins -> Background Agents** to set your **Default Agent Harness**, **Default Workspace Directory**, **Voice Progress Updates**, and—optionally—**Allow Voice Permission Approval**.
+2. Open **Plugin Marketplace -> Background Agents -> Settings** to set your **Default Agent Harness**, **Default Workspace Directory**, **Voice Progress Updates**, and—optionally—**Allow Voice Permission Approval**.
 3. Open **Agents** from the workspace header (sidebar view) or **Background Agents** from the left navigation bar (full-stage view).
 4. During a live voice session, try saying:
    - *"Delegate a task to run the test suite and summarize any failures in this repo."*

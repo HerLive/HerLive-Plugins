@@ -13,6 +13,6 @@ A calm, low-saturation workspace theme inspired by Nordic mineral glass—pairin
 
 ## Quick Start
 
-1. Install and enable **Nordic Slate** in **Settings -> Plugins**.
+1. Install and enable **Nordic Slate** in **Plugin Marketplace** from the left sidebar.
 2. Open **Settings -> Appearance**.
 3. Select **Nordic Slate** in the **Theme** dropdown—the workspace updates immediately in both light and dark modes.

@@ -1,0 +1,1590 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light" data-mode="stage">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Personal Dictionary</title>
+  <style>
+    :root {
+      /* DESIGN.md closed 4px/8px spacing scale */
+      --space-0: 0px;
+      --space-0-5: 2px;
+      --space-1: 4px;
+      --space-1-5: 6px;
+      --space-2: 8px;
+      --space-3: 12px;
+      --space-4: 16px;
+      --space-5: 20px;
+      --space-6: 24px;
+      --space-8: 32px;
+      --space-10: 40px;
+      --space-12: 48px;
+
+      /* DESIGN.md concentric corner radii */
+      --radius-xs: 6px;
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 20px;
+      --radius-pill: 999px;
+
+      /* DESIGN.md control height ramp */
+      --ctrl-xs: 28px;
+      --ctrl-sm: 36px;
+      --ctrl-md: 44px;
+
+      /* DESIGN.md typography scale */
+      --fs-xs: 11px;
+      --fs-sm: 12px;
+      --fs-md: 14px;
+      --fs-body: 16px;
+      --fs-h3: 20px;
+
+      /* 60-30-10 calm warm-paper neutral defaults (overridden by HerLive host theme tokens) */
+      --scene: #f5f3ee;
+      --stage-base: #faf8f4;
+      --surface-inset: rgba(255, 255, 255, 0.78);
+      --ink: #222830;
+      --secondary: #5c636b;
+      --muted: #6c727a;
+      --line: rgba(36, 44, 54, 0.11);
+      --control-hover: rgba(36, 44, 54, 0.055);
+      --control-pressed: rgba(36, 44, 54, 0.095);
+      --call-fill: #2f5d50;
+      --call-ink: #f8fbf9;
+      --danger-ink: #a13a32;
+      --font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Segoe UI", sans-serif;
+      --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    }
+
+    html[data-theme="dark"] {
+      --scene: #10151c;
+      --stage-base: #171e27;
+      --surface-inset: rgba(255, 255, 255, 0.045);
+      --ink: #f2f0ea;
+      --secondary: #a8b0ba;
+      --muted: #8e97a3;
+      --line: rgba(235, 240, 247, 0.10);
+      --control-hover: rgba(235, 240, 247, 0.065);
+      --control-pressed: rgba(235, 240, 247, 0.11);
+      --call-fill: #6ca693;
+      --call-ink: #0d1815;
+      --danger-ink: #e4837b;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: var(--space-0);
+      padding: var(--space-0);
+      background: var(--scene);
+      color: var(--ink);
+      font-family: var(--font-ui);
+      font-size: var(--fs-md);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    button, input, select, textarea {
+      font: inherit;
+      color: inherit;
+    }
+
+    .num {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Main responsive container */
+    .shell {
+      width: 100%;
+      max-width: 1248px;
+      margin: var(--space-0) auto;
+      padding: var(--space-6) var(--space-8) var(--space-12);
+    }
+
+    html[data-mode="sidebar"] .shell {
+      max-width: none;
+      padding: var(--space-4);
+    }
+
+    /* M3 Canonical Supporting Pane grid (>= 1200px in stage mode) */
+    .workspace-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-8);
+      align-items: start;
+    }
+
+    @media (min-width: 1200px) {
+      html[data-mode="stage"] .workspace-grid {
+        grid-template-columns: minmax(0, 1fr) 336px;
+        gap: var(--space-8);
+      }
+    }
+
+    @media (min-width: 600px) and (max-width: 839px) {
+      html[data-mode="stage"] .shell {
+        padding: var(--space-5) var(--space-6) var(--space-10);
+      }
+    }
+
+    @media (max-width: 599px) {
+      html[data-mode="stage"] .shell {
+        padding: var(--space-4) var(--space-4) var(--space-8);
+      }
+    }
+
+    .primary-col,
+    .side-col {
+      display: grid;
+      gap: var(--space-6);
+      min-width: 0;
+    }
+
+    html[data-mode="sidebar"] .workspace-grid {
+      gap: var(--space-4);
+    }
+
+    html[data-mode="sidebar"] .primary-col,
+    html[data-mode="sidebar"] .side-col {
+      gap: var(--space-4);
+    }
+
+    /* Calm surface cards: concentric R_outer = 20px, padding = 16px/12px, R_inner = 8px */
+    .panel-surface {
+      background: var(--stage-base);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-lg);
+      padding: var(--space-5);
+      display: grid;
+      gap: var(--space-4);
+      min-width: 0;
+    }
+
+    html[data-mode="sidebar"] .panel-surface {
+      padding: var(--space-4);
+      border-radius: var(--radius-md);
+      gap: var(--space-3);
+    }
+
+    .section-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: var(--space-3);
+      flex-wrap: wrap;
+    }
+
+    .section-title {
+      margin: var(--space-0);
+      font-size: var(--fs-body);
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      text-wrap: balance;
+    }
+
+    .section-meta {
+      color: var(--secondary);
+      font-size: var(--fs-sm);
+    }
+
+    /* Quick composer */
+    .composer-bar {
+      display: flex;
+      gap: var(--space-2);
+      align-items: center;
+    }
+
+    @media (max-width: 599px) {
+      .composer-bar {
+        flex-direction: column;
+        align-items: stretch;
+      }
+    }
+
+    html[data-mode="sidebar"] .composer-bar {
+      flex-direction: row;
+      align-items: center;
+    }
+
+    .field-input,
+    .field-select,
+    .field-textarea {
+      width: 100%;
+      min-width: 0;
+      min-height: var(--ctrl-sm);
+      padding: var(--space-2) var(--space-3);
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--line);
+      background: var(--surface-inset);
+      color: var(--ink);
+      outline: none;
+      transition: border-color 140ms ease;
+    }
+
+    .field-textarea {
+      min-height: 96px;
+      resize: vertical;
+      line-height: 1.6;
+      font-family: var(--font-mono);
+      font-size: var(--fs-sm);
+    }
+
+    .field-input::placeholder,
+    .field-textarea::placeholder {
+      color: var(--muted);
+    }
+
+    .field-input:focus,
+    .field-select:focus,
+    .field-textarea:focus {
+      border-color: var(--call-fill);
+    }
+
+    .syntax-hint {
+      color: var(--secondary);
+      font-size: var(--fs-sm);
+      line-height: 1.6;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-3);
+      flex-wrap: wrap;
+    }
+
+    .syntax-code {
+      font-family: var(--font-mono);
+      font-size: var(--fs-xs);
+      color: var(--ink);
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-1-5);
+      min-height: var(--ctrl-sm);
+      padding: var(--space-0) var(--space-4);
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--line);
+      background: transparent;
+      color: var(--ink);
+      font-size: var(--fs-md);
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 120ms ease, border-color 120ms ease;
+    }
+
+    .btn:hover {
+      background: var(--control-hover);
+    }
+
+    .btn:active {
+      background: var(--control-pressed);
+    }
+
+    .btn-primary {
+      background: var(--call-fill);
+      color: var(--call-ink);
+      border-color: transparent;
+    }
+
+    .btn-primary:hover {
+      opacity: 0.92;
+      background: var(--call-fill);
+    }
+
+    .btn-quiet {
+      border-color: transparent;
+      color: var(--secondary);
+      padding: var(--space-0) var(--space-2);
+      min-height: var(--ctrl-xs);
+      font-size: var(--fs-sm);
+    }
+
+    .btn-quiet:hover {
+      color: var(--ink);
+      background: var(--control-hover);
+    }
+
+    .btn-danger:hover {
+      color: var(--danger-ink);
+    }
+
+    /* Advanced form drawer inside composer */
+    .advanced-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-3);
+      padding-top: var(--space-3);
+      border-top: 1px solid var(--line);
+    }
+
+    @media (max-width: 599px) {
+      .advanced-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+
+    html[data-mode="sidebar"] .advanced-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .field-group {
+      display: grid;
+      gap: var(--space-1);
+      min-width: 0;
+    }
+
+    .field-group.full {
+      grid-column: 1 / -1;
+    }
+
+    .field-label {
+      font-size: var(--fs-sm);
+      color: var(--secondary);
+      font-weight: 500;
+    }
+
+    .check-row {
+      display: flex;
+      gap: var(--space-4);
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .check-label {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-2);
+      font-size: var(--fs-sm);
+      color: var(--secondary);
+      cursor: pointer;
+      min-height: var(--ctrl-xs);
+    }
+
+    /* Auto-learn review queue */
+    .candidate-list {
+      display: grid;
+      gap: var(--space-2);
+    }
+
+    .candidate-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-3);
+      padding: var(--space-3);
+      border-radius: var(--radius-md);
+      background: var(--surface-inset);
+      border: 1px solid var(--line);
+      flex-wrap: wrap;
+    }
+
+    .candidate-main {
+      display: grid;
+      gap: var(--space-0-5);
+      min-width: 0;
+    }
+
+    .candidate-pair {
+      display: flex;
+      align-items: baseline;
+      gap: var(--space-2);
+      flex-wrap: wrap;
+      font-size: var(--fs-md);
+    }
+
+    .candidate-misheard {
+      color: var(--secondary);
+      text-decoration: line-through;
+    }
+
+    .candidate-target {
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .candidate-sub {
+      font-size: var(--fs-sm);
+      color: var(--secondary);
+      overflow-wrap: anywhere;
+    }
+
+    .row-actions {
+      display: flex;
+      align-items: center;
+      gap: var(--space-1-5);
+      flex-shrink: 0;
+    }
+
+    /* Filter tabs & search */
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-3);
+      flex-wrap: wrap;
+    }
+
+    .seg-tabs {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-1);
+      padding: var(--space-1);
+      border-radius: var(--radius-md);
+      background: var(--surface-inset);
+      border: 1px solid var(--line);
+      flex-wrap: wrap;
+    }
+
+    .seg-tab {
+      min-height: var(--ctrl-xs);
+      padding: var(--space-0) var(--space-3);
+      border-radius: var(--radius-sm);
+      border: none;
+      background: transparent;
+      color: var(--secondary);
+      font-size: var(--fs-sm);
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .seg-tab[aria-selected="true"] {
+      background: var(--stage-base);
+      color: var(--ink);
+      font-weight: 600;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+    }
+
+    .search-box {
+      flex: 1 1 200px;
+      max-width: 280px;
+      min-width: 160px;
+    }
+
+    @media (max-width: 599px) {
+      .search-box {
+        max-width: none;
+        width: 100%;
+      }
+    }
+
+    /* Lexicon rows: clean single left reading axis, hairline dividers, zero pill clutter */
+    .entry-list {
+      display: grid;
+      border-top: 1px solid var(--line);
+    }
+
+    .entry-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: var(--space-4);
+      padding: var(--space-4) var(--space-0);
+      border-bottom: 1px solid var(--line);
+      min-width: 0;
+    }
+
+    @media (max-width: 599px) {
+      .entry-row {
+        flex-direction: column;
+        gap: var(--space-1-5);
+      }
+
+      .entry-row .row-actions {
+        margin-left: calc(-1 * var(--space-2));
+      }
+    }
+
+    .entry-body {
+      display: grid;
+      gap: var(--space-1);
+      min-width: 0;
+      flex: 1;
+    }
+
+    .entry-head {
+      display: flex;
+      align-items: baseline;
+      gap: var(--space-2);
+      flex-wrap: wrap;
+    }
+
+    .entry-canonical {
+      font-size: var(--fs-body);
+      font-weight: 600;
+      color: var(--ink);
+      overflow-wrap: anywhere;
+    }
+
+    .entry-pin-mark {
+      font-size: var(--fs-xs);
+      font-weight: 600;
+      color: var(--call-fill);
+    }
+
+    .entry-detail {
+      font-size: var(--fs-sm);
+      color: var(--secondary);
+      line-height: 1.6;
+      overflow-wrap: anywhere;
+    }
+
+    .empty-state {
+      padding: var(--space-8) var(--space-4);
+      text-align: left;
+      color: var(--secondary);
+      font-size: var(--fs-md);
+    }
+
+    /* Supporting pane: Test sandbox & Active context */
+    .test-result {
+      padding: var(--space-3);
+      border-radius: var(--radius-sm);
+      background: var(--surface-inset);
+      border: 1px solid var(--line);
+      display: grid;
+      gap: var(--space-1-5);
+      font-size: var(--fs-sm);
+    }
+
+    .test-output {
+      font-size: var(--fs-md);
+      font-weight: 600;
+      color: var(--ink);
+      overflow-wrap: anywhere;
+    }
+
+    .sample-links {
+      display: flex;
+      gap: var(--space-2);
+      flex-wrap: wrap;
+    }
+
+    .context-terms {
+      font-size: var(--fs-sm);
+      color: var(--secondary);
+      line-height: 1.7;
+      overflow-wrap: anywhere;
+    }
+
+    .context-terms strong {
+      color: var(--ink);
+      font-weight: 600;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    /* Mobile & coarse-pointer Fitts's Law: >= 44px hit targets with >= 8px gap */
+    @media (max-width: 599px), (hover: none) and (pointer: coarse) {
+      .btn,
+      .btn-quiet,
+      .seg-tab,
+      .field-input,
+      .field-select,
+      .check-label {
+        min-height: var(--ctrl-md);
+      }
+
+      .row-actions {
+        gap: var(--space-2);
+      }
+
+      .seg-tabs {
+        gap: var(--space-2);
+      }
+    }
+
+    /* Sidebar companion mode simplifications */
+    html[data-mode="sidebar"] .stage-only {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <div class="workspace-grid">
+      <div class="primary-col">
+        <!-- 1. Quick Add & Structured Composer -->
+        <section class="panel-surface" aria-labelledby="composer-heading">
+          <div class="section-head">
+            <h2 id="composer-heading" class="section-title" data-i18n="composerTitle">添加个人热词</h2>
+            <button id="btn-toggle-advanced" type="button" class="btn btn-quiet" aria-expanded="false">
+              <span data-i18n="advancedToggle">高级选项</span>
+            </button>
+          </div>
+
+          <form id="quick-form" class="composer-bar" autocomplete="off">
+            <input
+              id="input-quick-line"
+              class="field-input"
+              type="text"
+              placeholder="目标词 | 常见误听 ~~~ 排除黑名单（如：傅平 | 胡平 ~~~ 扶贫办）"
+              aria-label="Hotword rule"
+            />
+            <button id="btn-quick-submit" type="submit" class="btn btn-primary">
+              <span data-i18n="addBtn">添加</span>
+            </button>
+          </form>
+
+          <div class="syntax-hint">
+            <span id="syntax-caption">支持 <code class="syntax-code">目标词 | 别名 ~~~ 黑名单 @应用</code> 一行录入</span>
+            <label class="check-label">
+              <input id="chk-scope-current" type="checkbox" />
+              <span id="lbl-scope-current" data-i18n="scopeCurrentApp">仅当前前台应用生效</span>
+            </label>
+          </div>
+
+          <div id="advanced-pane" class="advanced-grid" hidden>
+            <input id="edit-id" type="hidden" value="" />
+            <div class="field-group">
+              <label class="field-label" for="edit-canonical" data-i18n="fieldCanonical">标准目标词 / 展开文本</label>
+              <input id="edit-canonical" class="field-input" type="text" placeholder="HerLive" />
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="edit-category" data-i18n="fieldCategory">类型</label>
+              <select id="edit-category" class="field-select">
+                <option value="term" data-i18n="catTerm">专有名词 / 品牌</option>
+                <option value="person" data-i18n="catPerson">人名 / 称呼</option>
+                <option value="code" data-i18n="catCode">代码 / 技术术语</option>
+                <option value="snippet" data-i18n="catSnippet">口语快捷短语</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="edit-aliases" data-i18n="fieldAliases">口语别名 / 常见误听（| 分隔）</label>
+              <input id="edit-aliases" class="field-input" type="text" placeholder="和来福 | 荷来福" />
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="edit-blacklist" data-i18n="fieldBlacklist">防误伤语境黑名单（| 分隔）</label>
+              <input id="edit-blacklist" class="field-input" type="text" placeholder="扶贫办 | 脱贫" />
+            </div>
+            <div class="field-group full">
+              <label class="field-label" for="edit-apps" data-i18n="fieldApps">限定应用（留空为全局，逗号分隔如 Cursor, Chrome）</label>
+              <input id="edit-apps" class="field-input" type="text" placeholder="Cursor, VS Code" />
+            </div>
+            <div class="field-group full">
+              <div class="check-row">
+                <label class="check-label">
+                  <input id="edit-pinned" type="checkbox" />
+                  <span data-i18n="fieldPinned">置顶优先注入语音提示词</span>
+                </label>
+                <label class="check-label">
+                  <input id="edit-phonetic" type="checkbox" checked />
+                  <span data-i18n="fieldPhonetic">启用同音与平翘舌/前后鼻音模糊匹配</span>
+                </label>
+              </div>
+            </div>
+            <div class="field-group full" style="display: flex; justify-content: flex-end; gap: var(--space-2);">
+              <button id="btn-cancel-edit" type="button" class="btn" data-i18n="cancelBtn">取消</button>
+              <button id="btn-save-edit" type="button" class="btn btn-primary" data-i18n="saveBtn">保存词条</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. Auto-Learn Pending Suggestions (shown when candidates > 0) -->
+        <section id="candidates-section" class="panel-surface" aria-labelledby="candidates-heading" hidden>
+          <div class="section-head">
+            <div>
+              <h2 id="candidates-heading" class="section-title">
+                <span data-i18n="candidatesTitle">自学习待确认</span>
+                <span id="candidates-count" class="section-meta num"></span>
+              </h2>
+            </div>
+            <button id="btn-approve-all" type="button" class="btn btn-quiet" data-i18n="approveAllBtn">全部采纳</button>
+          </div>
+          <div id="candidates-list" class="candidate-list"></div>
+        </section>
+
+        <!-- 3. Lexicon Directory -->
+        <section class="panel-surface" aria-labelledby="directory-heading">
+          <div class="section-head">
+            <h2 id="directory-heading" class="section-title" data-i18n="directoryTitle">词条目录</h2>
+            <span id="directory-stats" class="section-meta num"></span>
+          </div>
+
+          <div class="toolbar">
+            <div class="seg-tabs" role="tablist" aria-label="Filter dictionary">
+              <button type="button" role="tab" class="seg-tab" data-filter="all" aria-selected="true" data-i18n="filterAll">全部</button>
+              <button type="button" role="tab" class="seg-tab" data-filter="pinned" aria-selected="false" data-i18n="filterPinned">置顶</button>
+              <button type="button" role="tab" class="seg-tab stage-only" data-filter="scoped" aria-selected="false" data-i18n="filterScoped">应用专属</button>
+              <button type="button" role="tab" class="seg-tab stage-only" data-filter="snippet" aria-selected="false" data-i18n="filterSnippet">快捷短语</button>
+            </div>
+            <input
+              id="input-search"
+              class="field-input search-box"
+              type="search"
+              placeholder="搜索词条或别名…"
+              aria-label="Search dictionary"
+            />
+          </div>
+
+          <div id="entries-list" class="entry-list"></div>
+        </section>
+      </div>
+
+      <!-- Trailing Supporting Pane (336px on >= 1200px stage; compact stack on sidebar/mobile) -->
+      <aside class="side-col" aria-label="Phonetic preview and active hotwords">
+        <!-- Active Foreground Biasing -->
+        <section class="panel-surface" aria-labelledby="active-heading">
+          <div class="section-head">
+            <h2 id="active-heading" class="section-title" data-i18n="activeTitle">当前生效热词</h2>
+            <span id="active-fg" class="section-meta"></span>
+          </div>
+          <div id="active-hotwords" class="context-terms"></div>
+        </section>
+
+        <!-- Live Phonetic Correction Sandbox (Stage) -->
+        <section class="panel-surface stage-only" aria-labelledby="sandbox-heading">
+          <div class="section-head">
+            <h2 id="sandbox-heading" class="section-title" data-i18n="sandboxTitle">实时纠错试炼场</h2>
+          </div>
+          <div class="composer-bar">
+            <input
+              id="input-test-phrase"
+              class="field-input"
+              type="text"
+              placeholder="输入一句带同音误听的话试一试…"
+              aria-label="Test sentence"
+            />
+            <button id="btn-run-test" type="button" class="btn" data-i18n="testBtn">测试</button>
+          </div>
+          <div class="sample-links">
+            <button type="button" class="btn btn-quiet sample-btn" data-sample="帮我打开和来福，用克劳德看一下代码">示例：和来福 / 克劳德</button>
+            <button type="button" class="btn btn-quiet sample-btn" data-sample="帮我切换到 deep seek 模型">示例：deep seek</button>
+          </div>
+          <div id="test-result-box" class="test-result" hidden>
+            <span id="test-status-label" class="section-meta"></span>
+            <div id="test-output-text" class="test-output"></div>
+          </div>
+        </section>
+
+        <!-- Bulk Import / Export (Stage) -->
+        <section id="io-section" class="panel-surface stage-only" aria-labelledby="io-heading">
+          <div class="section-head">
+            <h2 id="io-heading" class="section-title" data-i18n="ioTitle">批量导入与导出</h2>
+            <div class="row-actions">
+              <button id="btn-export-lines" type="button" class="btn btn-quiet" data-i18n="exportTxtBtn">导出文本</button>
+              <button id="btn-export-json" type="button" class="btn btn-quiet">JSON</button>
+            </div>
+          </div>
+          <textarea
+            id="io-textarea"
+            class="field-textarea"
+            placeholder="每行一条：&#10;傅平 | 胡平 ~~~ 扶贫办 | 脱贫&#10;智谱清言 | 智普清言 @Chrome"
+            aria-label="Bulk import or export rules"
+          ></textarea>
+          <div class="section-head">
+            <span id="io-feedback" class="section-meta"></span>
+            <button id="btn-import-run" type="button" class="btn" data-i18n="importBtn">合并导入</button>
+          </div>
+        </section>
+      </aside>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const I18N = {
+        "zh-CN": {
+          stageTitle: "个人热词库",
+          sidebarTitle: "通话热词助手",
+          chromeSubtitle: (count, phonetic) =>
+            `${count} 条词条 · ${phonetic ? "近音纠错已开启" : "仅精确别名替换"}`,
+          chromeExport: "导出词表",
+          composerTitle: "添加个人热词",
+          advancedToggle: "高级选项",
+          advancedClose: "收起选项",
+          quickPlaceholder: "目标词 | 常见误听 ~~~ 排除黑名单（如：傅平 | 胡平 ~~~ 扶贫办）",
+          quickPlaceholderCompact: "目标词 | 误听 ~~~ 排除词",
+          addBtn: "添加",
+          syntaxCaption: "支持 目标词 | 别名 ~~~ 黑名单 @应用 一行录入",
+          scopeCurrentApp: "仅当前前台应用生效",
+          fieldCanonical: "标准目标词 / 展开文本",
+          fieldCategory: "类型",
+          catTerm: "专有名词 / 品牌",
+          catPerson: "人名 / 称呼",
+          catCode: "代码 / 技术术语",
+          catSnippet: "口语快捷短语",
+          fieldAliases: "口语别名 / 常见误听（| 分隔）",
+          fieldBlacklist: "防误伤语境黑名单（| 分隔）",
+          fieldApps: "限定应用（留空为全局，逗号分隔如 Cursor, Chrome）",
+          fieldPinned: "置顶优先注入语音提示词",
+          fieldPhonetic: "启用同音与平翘舌/前后鼻音模糊匹配",
+          cancelBtn: "取消",
+          saveBtn: "保存词条",
+          candidatesTitle: "自学习待确认",
+          approveAllBtn: "全部采纳",
+          approveBtn: "采纳",
+          dismissBtn: "忽略",
+          reasonSelf: "来自口头改口",
+          reasonScreen: "来自屏幕实体对齐",
+          directoryTitle: "词条目录",
+          directoryStats: (shown, total, pinned) =>
+            shown === total ? `共 ${total} 条 · ${pinned} 条置顶` : `显示 ${shown} / ${total} 条`,
+          filterAll: "全部",
+          filterPinned: "置顶",
+          filterScoped: "应用专属",
+          filterSnippet: "快捷短语",
+          searchPlaceholder: "搜索词条或别名…",
+          pinMark: "置顶",
+          snippetMark: "短语展开",
+          aliasPrefix: "别名: ",
+          blacklistPrefix: "排除: ",
+          appPrefix: "限定: ",
+          globalScope: "全局生效",
+          phoneticOn: "近音匹配",
+          pinAction: "置顶",
+          unpinAction: "取消置顶",
+          editAction: "编辑",
+          deleteAction: "删除",
+          emptyFiltered: "没有匹配的词条。",
+          emptyAll: "词典还是空的，在上方输入常用专有名词、人名或口头别名即可立即生效。",
+          activeTitle: "当前生效热词",
+          globalWindow: "全局会话",
+          noActiveHotwords: "暂无前置热词（添加词条后自动注入语音识别上下文）。",
+          sandboxTitle: "实时纠错试炼场",
+          testPlaceholder: "输入一句带同音误听的话试一试…",
+          testBtn: "测试",
+          testChanged: "已命中词典并自动纠错",
+          testUnchanged: "未触发替换（原样保留或被黑名单保护）",
+          ioTitle: "批量导入与导出",
+          exportTxtBtn: "导出文本",
+          importBtn: "合并导入",
+          importedMsg: (n) => `已合并更新 ${n} 条规则`,
+          exportedMsg: "已生成导出内容，可直接复制保存",
+        },
+        en: {
+          stageTitle: "Personal Dictionary",
+          sidebarTitle: "Quick Hotwords",
+          chromeSubtitle: (count, phonetic) =>
+            `${count} entries · ${phonetic ? "Phonetic rewrite active" : "Exact alias mode"}`,
+          chromeExport: "Export",
+          composerTitle: "Add Hotword Rule",
+          advancedToggle: "Advanced",
+          advancedClose: "Hide options",
+          quickPlaceholder: "Target | Misheard alias ~~~ Blacklist (e.g. HerLive | her live)",
+          quickPlaceholderCompact: "Target | Alias ~~~ Blacklist",
+          addBtn: "Add",
+          syntaxCaption: "One-line syntax: Target | Alias ~~~ Blacklist @App",
+          scopeCurrentApp: "Current foreground app only",
+          fieldCanonical: "Canonical Term / Expanded Text",
+          fieldCategory: "Category",
+          catTerm: "Proper Noun / Brand",
+          catPerson: "Person / Name",
+          catCode: "Code / Technical",
+          catSnippet: "Spoken Snippet",
+          fieldAliases: "Spoken Aliases / Mishearings (| separated)",
+          fieldBlacklist: "Protected Context Blacklist (| separated)",
+          fieldApps: "App Scope (blank = global, e.g. Cursor, Chrome)",
+          fieldPinned: "Pin to top of ASR prompt hotwords",
+          fieldPhonetic: "Enable fuzzy phonetic & homophone matching",
+          cancelBtn: "Cancel",
+          saveBtn: "Save Entry",
+          candidatesTitle: "Auto-Learn Suggestions",
+          approveAllBtn: "Approve all",
+          approveBtn: "Approve",
+          dismissBtn: "Dismiss",
+          reasonSelf: "Spoken self-correction",
+          reasonScreen: "Screen target alignment",
+          directoryTitle: "Vocabulary",
+          directoryStats: (shown, total, pinned) =>
+            shown === total ? `${total} entries · ${pinned} pinned` : `Showing ${shown} of ${total}`,
+          filterAll: "All",
+          filterPinned: "Pinned",
+          filterScoped: "App-scoped",
+          filterSnippet: "Snippets",
+          searchPlaceholder: "Search terms or aliases…",
+          pinMark: "Pinned",
+          snippetMark: "Snippet",
+          aliasPrefix: "Aliases: ",
+          blacklistPrefix: "Protected: ",
+          appPrefix: "Apps: ",
+          globalScope: "Global",
+          phoneticOn: "Phonetic",
+          pinAction: "Pin",
+          unpinAction: "Unpin",
+          editAction: "Edit",
+          deleteAction: "Delete",
+          emptyFiltered: "No matching entries.",
+          emptyAll: "No entries yet. Add names, jargon, or spoken aliases above.",
+          activeTitle: "Active Prompt Hotwords",
+          globalWindow: "Global context",
+          noActiveHotwords: "No prompt hotwords active yet.",
+          sandboxTitle: "Live Rewrite Preview",
+          testPlaceholder: "Type a misheard sentence to test…",
+          testBtn: "Test",
+          testChanged: "Rewritten by dictionary",
+          testUnchanged: "Unchanged (no match or protected by blacklist)",
+          ioTitle: "Bulk Import & Export",
+          exportTxtBtn: "Export Text",
+          importBtn: "Merge Import",
+          importedMsg: (n) => `Merged ${n} rule(s)`,
+          exportedMsg: "Export ready to copy",
+        },
+      };
+
+      const urlParams = new URLSearchParams(window.location.search);
+      const state = {
+        locale: (urlParams.get("locale") || navigator.language || "zh-CN").toLowerCase().startsWith("zh")
+          ? "zh-CN"
+          : "en",
+        mode: urlParams.get("mode") === "sidebar" ? "sidebar" : "stage",
+        filter: "all",
+        search: "",
+        entries: [],
+        candidates: [],
+        foreground: "",
+        activeHotwords: [],
+        settings: { phonetic_correction: true, auto_learn_mode: "suggest", auto_promote_threshold: 2 },
+        lastTest: null,
+        standalone: window.parent === window,
+      };
+
+      if (urlParams.get("theme") === "dark") {
+        document.documentElement.dataset.theme = "dark";
+      }
+      document.documentElement.dataset.mode = state.mode;
+
+      function tr() {
+        return I18N[state.locale] || I18N.en;
+      }
+
+      // Bridge wiring
+      const CHANNEL = "HerLivePluginBridge";
+      let reqSeq = 0;
+      const pending = new Map();
+
+      function applyThemeSnapshot(snap) {
+        if (!snap || typeof snap !== "object") return;
+        if (snap.theme === "dark" || snap.theme === "light") {
+          document.documentElement.dataset.theme = snap.theme;
+        }
+        if (typeof snap.locale === "string" && snap.locale.trim()) {
+          state.locale = snap.locale.toLowerCase().startsWith("zh") ? "zh-CN" : "en";
+          document.documentElement.lang = state.locale;
+        }
+        if (snap.tokens && typeof snap.tokens === "object") {
+          for (const [k, v] of Object.entries(snap.tokens)) {
+            if (k.startsWith("--") && typeof v === "string") {
+              document.documentElement.style.setProperty(k, v);
+            }
+          }
+        }
+      }
+
+      function postChromeUpdate() {
+        if (state.standalone || state.mode !== "stage") return;
+        const copy = tr();
+        const badge = state.candidates.length > 0 ? String(state.candidates.length) : "";
+        window.parent.postMessage(
+          {
+            bridge: CHANNEL,
+            type: "chrome.update",
+            title: copy.stageTitle,
+            subtitle: copy.chromeSubtitle(state.entries.length, state.settings.phonetic_correction),
+            badge,
+            actions: [{ id: "export", label: copy.chromeExport }],
+          },
+          "*",
+        );
+      }
+
+      function invokeWorker(eventName, payload = {}) {
+        if (state.standalone) {
+          return Promise.resolve(applyStandaloneMock(eventName, payload));
+        }
+        const id = `dict-${++reqSeq}`;
+        return new Promise((resolve, reject) => {
+          pending.set(id, { resolve, reject });
+          window.parent.postMessage(
+            { bridge: CHANNEL, type: "plugin.invoke", id, event: eventName, payload },
+            "*",
+          );
+        });
+      }
+
+      function ingestPanel(panel) {
+        if (!panel || typeof panel !== "object") return;
+        const data = panel.data && typeof panel.data === "object" ? panel.data : {};
+        if (Array.isArray(data.entries)) state.entries = data.entries;
+        if (Array.isArray(data.candidates)) state.candidates = data.candidates;
+        if (typeof data.foreground === "string") state.foreground = data.foreground;
+        if (Array.isArray(data.active_hotwords)) state.activeHotwords = data.active_hotwords;
+        if (data.settings && typeof data.settings === "object") {
+          state.settings = { ...state.settings, ...data.settings };
+        }
+        if (data.last_test) state.lastTest = data.last_test;
+        if (typeof data.export_text === "string" && data.export_text) {
+          const ioArea = document.getElementById("io-textarea");
+          const ioFeedback = document.getElementById("io-feedback");
+          ioArea.value = data.export_text;
+          ioFeedback.textContent = tr().exportedMsg;
+        }
+        renderAll();
+      }
+
+      window.addEventListener("message", (ev) => {
+        const msg = ev.data;
+        if (!msg || typeof msg !== "object" || msg.bridge !== CHANNEL) return;
+        if (msg.type === "ready") {
+          state.standalone = false;
+          if (msg.mode === "sidebar" || msg.mode === "stage") {
+            state.mode = msg.mode;
+            document.documentElement.dataset.mode = state.mode;
+          }
+          if (msg.theme) applyThemeSnapshot(msg.theme);
+          renderStaticCopy();
+          invokeWorker("open").then(ingestPanel).catch(() => {});
+          return;
+        }
+        if (msg.type === "theme" && msg.theme) {
+          applyThemeSnapshot(msg.theme);
+          renderAll();
+          return;
+        }
+        if (msg.type === "panel" && msg.panel) {
+          ingestPanel(msg.panel);
+          return;
+        }
+        if (msg.type === "chrome.action" && msg.action_id === "export") {
+          invokeWorker("export_text", { format: "lines" }).then((p) => {
+            ingestPanel(p);
+            document.getElementById("io-section")?.scrollIntoView({ behavior: "smooth" });
+          });
+          return;
+        }
+        if (msg.type === "response" && msg.id && pending.has(msg.id)) {
+          const slot = pending.get(msg.id);
+          pending.delete(msg.id);
+          if (msg.ok) slot.resolve(msg.result);
+          else slot.reject(new Error(msg.error || "RPC error"));
+        }
+      });
+
+      // Standalone preview data for direct browser inspection & Playwright visual QA
+      function seedStandalonePreview() {
+        state.foreground = "Cursor - HerLive";
+        state.entries = [
+          {
+            id: "e_herlive",
+            canonical: "HerLive",
+            aliases: ["和来福", "荷来福", "her live"],
+            blacklist: [],
+            apps: [],
+            category: "term",
+            pinned: true,
+            phonetic: true,
+            is_snippet: false,
+          },
+          {
+            id: "e_fuping",
+            canonical: "傅平",
+            aliases: ["胡平"],
+            blacklist: ["扶贫办", "脱贫", "精准扶贫"],
+            apps: [],
+            category: "person",
+            pinned: true,
+            phonetic: true,
+            is_snippet: false,
+          },
+          {
+            id: "e_claude",
+            canonical: "Claude",
+            aliases: ["克劳德", "Claud"],
+            blacklist: [],
+            apps: [],
+            category: "term",
+            pinned: false,
+            phonetic: true,
+            is_snippet: false,
+          },
+          {
+            id: "e_ts",
+            canonical: "TypeScript",
+            aliases: ["type script", "TS类型"],
+            blacklist: [],
+            apps: ["Cursor", "VS Code"],
+            category: "code",
+            pinned: false,
+            phonetic: true,
+            is_snippet: false,
+          },
+        ];
+        state.candidates = [
+          {
+            id: "c_1",
+            canonical: "凡人修仙传",
+            misheard: "凡人修先传",
+            app: "Google Chrome",
+            reason: "screen_entity",
+            count: 2,
+            sample_text: "帮我点一下那个凡人修先传",
+          },
+        ];
+        state.activeHotwords = ["HerLive", "傅平", "TypeScript", "Claude"];
+      }
+
+      function applyStandaloneMock(eventName, payload) {
+        if (eventName === "approve_candidate") {
+          const idx = state.candidates.findIndex((c) => c.id === payload.id);
+          if (idx >= 0) {
+            const [c] = state.candidates.splice(idx, 1);
+            state.entries.unshift({
+              id: `e_${Date.now()}`,
+              canonical: c.canonical,
+              aliases: [c.misheard],
+              blacklist: [],
+              apps: [],
+              category: "term",
+              pinned: false,
+              phonetic: true,
+              is_snippet: false,
+            });
+          }
+        } else if (eventName === "dismiss_candidate") {
+          state.candidates = state.candidates.filter((c) => c.id !== payload.id);
+        } else if (eventName === "approve_all_candidates") {
+          for (const c of state.candidates) {
+            state.entries.unshift({
+              id: `e_${c.id}`,
+              canonical: c.canonical,
+              aliases: [c.misheard],
+              blacklist: [],
+              apps: [],
+              category: "term",
+              pinned: false,
+              phonetic: true,
+              is_snippet: false,
+            });
+          }
+          state.candidates = [];
+        } else if (eventName === "delete_entry") {
+          state.entries = state.entries.filter((e) => e.id !== payload.id);
+        } else if (eventName === "toggle_pin") {
+          const item = state.entries.find((e) => e.id === payload.id);
+          if (item) item.pinned = !item.pinned;
+        } else if (eventName === "upsert_entry") {
+          const rawLine = (payload.raw_line || "").trim();
+          if (rawLine) {
+            const [head, blk = ""] = rawLine.split("~~~");
+            const parts = head.split("|").map((s) => s.trim()).filter(Boolean);
+            if (parts.length > 0) {
+              state.entries.unshift({
+                id: `e_${Date.now()}`,
+                canonical: parts[0],
+                aliases: parts.slice(1),
+                blacklist: blk.split("|").map((s) => s.trim()).filter(Boolean),
+                apps: [],
+                category: "term",
+                pinned: false,
+                phonetic: true,
+                is_snippet: false,
+              });
+            }
+          } else if (payload.canonical) {
+            const next = {
+              id: payload.id || `e_${Date.now()}`,
+              canonical: payload.canonical,
+              aliases: payload.aliases || [],
+              blacklist: payload.blacklist || [],
+              apps: payload.apps || [],
+              category: payload.category || "term",
+              pinned: Boolean(payload.pinned),
+              phonetic: payload.category !== "snippet" && Boolean(payload.phonetic),
+              is_snippet: payload.category === "snippet",
+            };
+            const idx = state.entries.findIndex((e) => e.id === next.id);
+            if (idx >= 0) state.entries[idx] = next;
+            else state.entries.unshift(next);
+          }
+        } else if (eventName === "test_preview") {
+          let out = String(payload.text || "");
+          for (const e of state.entries) {
+            if (e.blacklist.some((b) => out.includes(b))) continue;
+            for (const a of e.aliases) {
+              if (a) out = out.split(a).join(e.canonical);
+            }
+          }
+          state.lastTest = { input: payload.text, output: out, changed: out !== payload.text };
+        }
+        return { data: {} };
+      }
+
+      function renderStaticCopy() {
+        const copy = tr();
+        for (const node of document.querySelectorAll("[data-i18n]")) {
+          const key = node.getAttribute("data-i18n");
+          if (key && typeof copy[key] === "string") {
+            node.textContent = copy[key];
+          }
+        }
+        const compact = state.mode === "sidebar" || window.innerWidth < 600;
+        document.getElementById("input-quick-line").placeholder = compact
+          ? copy.quickPlaceholderCompact
+          : copy.quickPlaceholder;
+        document.getElementById("input-search").placeholder = copy.searchPlaceholder;
+        document.getElementById("input-test-phrase").placeholder = copy.testPlaceholder;
+        document.getElementById("syntax-caption").textContent = copy.syntaxCaption;
+        const advOpen = !document.getElementById("advanced-pane").hidden;
+        document.querySelector("#btn-toggle-advanced span").textContent = advOpen
+          ? copy.advancedClose
+          : copy.advancedToggle;
+      }
+
+      function filteredEntries() {
+        const q = state.search.trim().toLowerCase();
+        return state.entries.filter((entry) => {
+          if (state.filter === "pinned" && !entry.pinned) return false;
+          if (state.filter === "scoped" && (!entry.apps || entry.apps.length === 0)) return false;
+          if (state.filter === "snippet" && !entry.is_snippet) return false;
+          if (!q) return true;
+          const hay = [
+            entry.canonical,
+            ...(entry.aliases || []),
+            ...(entry.blacklist || []),
+            ...(entry.apps || []),
+          ]
+            .join(" ")
+            .toLowerCase();
+          return hay.includes(q);
+        });
+      }
+
+      function createEl(tag, className, text) {
+        const el = document.createElement(tag);
+        if (className) el.className = className;
+        if (text !== undefined) el.textContent = text;
+        return el;
+      }
+
+      function renderCandidates() {
+        const copy = tr();
+        const section = document.getElementById("candidates-section");
+        const list = document.getElementById("candidates-list");
+        const countEl = document.getElementById("candidates-count");
+        list.textContent = "";
+
+        if (!state.candidates.length) {
+          section.hidden = true;
+          return;
+        }
+        section.hidden = false;
+        countEl.textContent = ` · ${state.candidates.length}`;
+
+        for (const cand of state.candidates) {
+          const row = createEl("div", "candidate-row");
+          const main = createEl("div", "candidate-main");
+          const pair = createEl("div", "candidate-pair");
+          pair.append(
+            createEl("span", "candidate-misheard", cand.misheard),
+            createEl("span", "section-meta", "→"),
+            createEl("span", "candidate-target", cand.canonical),
+          );
+
+          const metaParts = [
+            cand.reason === "self_correction" ? copy.reasonSelf : copy.reasonScreen,
+          ];
+          if (cand.app) metaParts.push(cand.app);
+          if (cand.count > 1) metaParts.push(`×${cand.count}`);
+          const sub = createEl("div", "candidate-sub", metaParts.join(" · "));
+          main.append(pair, sub);
+
+          const actions = createEl("div", "row-actions");
+          const approveBtn = createEl("button", "btn btn-primary", copy.approveBtn);
+          approveBtn.type = "button";
+          approveBtn.addEventListener("click", () => {
+            invokeWorker("approve_candidate", { id: cand.id }).then(ingestPanel);
+          });
+          const dismissBtn = createEl("button", "btn btn-quiet", copy.dismissBtn);
+          dismissBtn.type = "button";
+          dismissBtn.addEventListener("click", () => {
+            invokeWorker("dismiss_candidate", { id: cand.id }).then(ingestPanel);
+          });
+          actions.append(approveBtn, dismissBtn);
+          row.append(main, actions);
+          list.append(row);
+        }
+      }
+
+      function renderEntries() {
+        const copy = tr();
+        const list = document.getElementById("entries-list");
+        const statsEl = document.getElementById("directory-stats");
+        list.textContent = "";
+
+        const items = filteredEntries();
+        const pinnedCount = state.entries.filter((e) => e.pinned).length;
+        statsEl.textContent = copy.directoryStats(items.length, state.entries.length, pinnedCount);
+
+        if (!items.length) {
+          list.append(
+            createEl(
+              "div",
+              "empty-state",
+              state.entries.length ? copy.emptyFiltered : copy.emptyAll,
+            ),
+          );
+          return;
+        }
+
+        for (const entry of items) {
+          const row = createEl("div", "entry-row");
+          const body = createEl("div", "entry-body");
+          const head = createEl("div", "entry-head");
+          head.append(createEl("span", "entry-canonical", entry.canonical));
+          if (entry.pinned) {
+            head.append(createEl("span", "entry-pin-mark", copy.pinMark));
+          } else if (entry.is_snippet) {
+            head.append(createEl("span", "entry-pin-mark", copy.snippetMark));
+          }
+
+          const segments = [];
+          if (entry.aliases && entry.aliases.length) {
+            segments.push(`${copy.aliasPrefix}${entry.aliases.join(" / ")}`);
+          }
+          if (entry.blacklist && entry.blacklist.length) {
+            segments.push(`${copy.blacklistPrefix}${entry.blacklist.join(" / ")}`);
+          }
+          if (entry.apps && entry.apps.length) {
+            segments.push(`${copy.appPrefix}${entry.apps.join(", ")}`);
+          } else {
+            segments.push(copy.globalScope);
+          }
+          if (entry.phonetic && !entry.is_snippet) {
+            segments.push(copy.phoneticOn);
+          }
+
+          body.append(head, createEl("div", "entry-detail", segments.join("  ·  ")));
+
+          const actions = createEl("div", "row-actions");
+          const pinBtn = createEl(
+            "button",
+            "btn btn-quiet",
+            entry.pinned ? copy.unpinAction : copy.pinAction,
+          );
+          pinBtn.type = "button";
+          pinBtn.addEventListener("click", () => {
+            invokeWorker("toggle_pin", { id: entry.id }).then(ingestPanel);
+          });
+
+          const editBtn = createEl("button", "btn btn-quiet", copy.editAction);
+          editBtn.type = "button";
+          editBtn.addEventListener("click", () => openEditForm(entry));
+
+          const delBtn = createEl("button", "btn btn-quiet btn-danger", copy.deleteAction);
+          delBtn.type = "button";
+          delBtn.addEventListener("click", () => {
+            invokeWorker("delete_entry", { id: entry.id }).then(ingestPanel);
+          });
+
+          actions.append(pinBtn, editBtn, delBtn);
+          row.append(body, actions);
+          list.append(row);
+        }
+      }
+
+      function renderActiveContext() {
+        const copy = tr();
+        const fgEl = document.getElementById("active-fg");
+        const hwEl = document.getElementById("active-hotwords");
+        fgEl.textContent = state.foreground ? state.foreground.split(" - ")[0] : copy.globalWindow;
+        hwEl.textContent = "";
+
+        if (!state.activeHotwords.length) {
+          hwEl.textContent = copy.noActiveHotwords;
+          return;
+        }
+        state.activeHotwords.forEach((term, idx) => {
+          if (idx > 0) hwEl.append(document.createTextNode("  ·  "));
+          hwEl.append(createEl("strong", "", term));
+        });
+      }
+
+      function renderTestResult() {
+        const box = document.getElementById("test-result-box");
+        if (!state.lastTest) {
+          box.hidden = true;
+          return;
+        }
+        const copy = tr();
+        box.hidden = false;
+        document.getElementById("test-status-label").textContent = state.lastTest.changed
+          ? copy.testChanged
+          : copy.testUnchanged;
+        document.getElementById("test-output-text").textContent = state.lastTest.output;
+      }
+
+      function renderAll() {
+        renderStaticCopy();
+        renderCandidates();
+        renderEntries();
+        renderActiveContext();
+        renderTestResult();
+        postChromeUpdate();
+      }
+
+      function setAdvancedOpen(open) {
+        const pane = document.getElementById("advanced-pane");
+        const toggleBtn = document.getElementById("btn-toggle-advanced");
+        pane.hidden = !open;
+        toggleBtn.setAttribute("aria-expanded", String(open));
+        document.querySelector("#btn-toggle-advanced span").textContent = open
+          ? tr().advancedClose
+          : tr().advancedToggle;
+      }
+
+      function resetEditForm() {
+        document.getElementById("edit-id").value = "";
+        document.getElementById("edit-canonical").value = "";
+        document.getElementById("edit-category").value = "term";
+        document.getElementById("edit-aliases").value = "";
+        document.getElementById("edit-blacklist").value = "";
+        document.getElementById("edit-apps").value = "";
+        document.getElementById("edit-pinned").checked = false;
+        document.getElementById("edit-phonetic").checked = true;
+      }
+
+      function openEditForm(entry) {
+        document.getElementById("edit-id").value = entry.id;
+        document.getElementById("edit-canonical").value = entry.canonical;
+        document.getElementById("edit-category").value = entry.category || "term";
+        document.getElementById("edit-aliases").value = (entry.aliases || []).join(" | ");
+        document.getElementById("edit-blacklist").value = (entry.blacklist || []).join(" | ");
+        document.getElementById("edit-apps").value = (entry.apps || []).join(", ");
+        document.getElementById("edit-pinned").checked = Boolean(entry.pinned);
+        document.getElementById("edit-phonetic").checked = Boolean(entry.phonetic);
+        setAdvancedOpen(true);
+        document.getElementById("edit-canonical").focus();
+      }
+
+      // Event listeners
+      document.getElementById("btn-toggle-advanced").addEventListener("click", () => {
+        const pane = document.getElementById("advanced-pane");
+        if (pane.hidden) setAdvancedOpen(true);
+        else {
+          resetEditForm();
+          setAdvancedOpen(false);
+        }
+      });
+
+      document.getElementById("btn-cancel-edit").addEventListener("click", () => {
+        resetEditForm();
+        setAdvancedOpen(false);
+      });
+
+      document.getElementById("quick-form").addEventListener("submit", (ev) => {
+        ev.preventDefault();
+        const input = document.getElementById("input-quick-line");
+        const raw = input.value.trim();
+        if (!raw) return;
+        const scopeCurrent = document.getElementById("chk-scope-current").checked;
+        input.value = "";
+        invokeWorker("upsert_entry", {
+          raw_line: raw,
+          scope_current_app: scopeCurrent,
+        }).then(ingestPanel);
+      });
+
+      document.getElementById("btn-save-edit").addEventListener("click", () => {
+        const canonical = document.getElementById("edit-canonical").value.trim();
+        if (!canonical) return;
+        const category = document.getElementById("edit-category").value;
+        const payload = {
+          id: document.getElementById("edit-id").value || undefined,
+          canonical,
+          category,
+          aliases: document.getElementById("edit-aliases").value,
+          blacklist: document.getElementById("edit-blacklist").value,
+          apps: document.getElementById("edit-apps").value,
+          pinned: document.getElementById("edit-pinned").checked,
+          phonetic: document.getElementById("edit-phonetic").checked,
+          is_snippet: category === "snippet",
+        };
+        resetEditForm();
+        setAdvancedOpen(false);
+        invokeWorker("upsert_entry", payload).then(ingestPanel);
+      });
+
+      document.getElementById("btn-approve-all").addEventListener("click", () => {
+        invokeWorker("approve_all_candidates").then(ingestPanel);
+      });
+
+      for (const tab of document.querySelectorAll(".seg-tab")) {
+        tab.addEventListener("click", () => {
+          state.filter = tab.getAttribute("data-filter") || "all";
+          for (const peer of document.querySelectorAll(".seg-tab")) {
+            peer.setAttribute("aria-selected", String(peer === tab));
+          }
+          renderEntries();
+        });
+      }
+
+      document.getElementById("input-search").addEventListener("input", (ev) => {
+        state.search = ev.target.value || "";
+        renderEntries();
+      });
+
+      function runTestPhrase(text) {
+        const clean = text.trim();
+        if (!clean) return;
+        invokeWorker("test_preview", { text: clean }).then(ingestPanel);
+      }
+
+      document.getElementById("btn-run-test").addEventListener("click", () => {
+        runTestPhrase(document.getElementById("input-test-phrase").value);
+      });
+
+      document.getElementById("input-test-phrase").addEventListener("keydown", (ev) => {
+        if (ev.key === "Enter") {
+          ev.preventDefault();
+          runTestPhrase(ev.target.value);
+        }
+      });
+
+      for (const sampleBtn of document.querySelectorAll(".sample-btn")) {
+        sampleBtn.addEventListener("click", () => {
+          const sample = sampleBtn.getAttribute("data-sample") || "";
+          document.getElementById("input-test-phrase").value = sample;
+          runTestPhrase(sample);
+        });
+      }
+
+      document.getElementById("btn-export-lines").addEventListener("click", () => {
+        invokeWorker("export_text", { format: "lines" }).then(ingestPanel);
+      });
+
+      document.getElementById("btn-export-json").addEventListener("click", () => {
+        invokeWorker("export_text", { format: "json" }).then(ingestPanel);
+      });
+
+      document.getElementById("btn-import-run").addEventListener("click", () => {
+        const area = document.getElementById("io-textarea");
+        const raw = area.value.trim();
+        if (!raw) return;
+        const countGuess = raw.split(/\n+/).filter((l) => l.trim() && !l.trim().startsWith("#")).length;
+        invokeWorker("import_text", { text: raw, replace: false }).then((panel) => {
+          area.value = "";
+          document.getElementById("io-feedback").textContent = tr().importedMsg(countGuess || 1);
+          ingestPanel(panel);
+        });
+      });
+
+      // Boot handshake
+      if (state.standalone) {
+        seedStandalonePreview();
+        renderAll();
+      } else {
+        renderStaticCopy();
+        window.parent.postMessage({ bridge: CHANNEL, type: "ready" }, "*");
+      }
+    })();
+  </script>
+</body>
+</html>

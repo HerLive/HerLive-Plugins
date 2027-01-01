@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+  <defs>
+    <linearGradient id="pd-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1E7B64"/>
+      <stop offset="100%" stop-color="#115040"/>
+    </linearGradient>
+    <clipPath id="pd-sq"><rect width="120" height="120" rx="27"/></clipPath>
+  </defs>
+  <g clip-path="url(#pd-sq)">
+    <rect width="120" height="120" fill="url(#pd-bg)"/>
+    <rect x="0" y="0" width="23" height="120" fill="#0B382C"/>
+    <line x1="23" y1="0" x2="23" y2="120" stroke="#FFFFFF" stroke-opacity=".18" stroke-width="1.5"/>
+    <path d="M85 0 H99 V26 L92 20 L85 26 Z" fill="#F59E0B"/>
+    <path d="M41 67 L50.5 41 H55.5 L65 67 H59.6 L57.6 61 H48.4 L46.4 67 Z M49.8 56.6 H56.2 L53 46.8 Z" fill="#FFFFFF"/>
+    <path d="M84 67 V64.5 C82.4 66.3 80.2 67.3 77.5 67.3 C73.3 67.3 70.3 64.8 70.3 61.2 C70.3 57.3 73.6 55.1 79.1 55.1 H83.8 V54.1 C83.8 51.8 82.2 50.4 79.4 50.4 C77.1 50.4 75.5 51.3 74.9 52.8 L70.9 51.5 C71.9 48.4 75.1 46.7 79.6 46.7 C85.1 46.7 88.4 49.4 88.4 54.4 V67 Z M83.8 59.8 V58.4 H79.6 C76.4 58.4 74.9 59.4 74.9 61.1 C74.9 62.7 76.3 63.7 78.6 63.7 C81.6 63.7 83.8 62.1 83.8 59.8 Z" fill="#FFFFFF"/>
+    <g stroke="#A7F3D0" stroke-width="3.6" stroke-linecap="round">
+      <line x1="45" y1="87" x2="45" y2="93"/>
+      <line x1="55" y1="82" x2="55" y2="98"/>
+      <line x1="65" y1="78" x2="65" y2="102"/>
+      <line x1="75" y1="83" x2="75" y2="97"/>
+      <line x1="85" y1="87" x2="85" y2="93"/>
+    </g>
+  </g>
+</svg>

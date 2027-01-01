@@ -105,15 +105,19 @@
           </svg>
         </button>
       </div>
-      <div id="preview"></div>
-      <div class="drawer-title">
-        <h2 id="pluginName"></h2>
-        <span id="drawerBadge" hidden></span>
-      </div>
-      <p id="description"></p>
-      <div class="byline">
-        <span id="author"></span>
-        <a id="source" target="_blank" rel="noopener noreferrer"></a>
+      <div class="drawer-hero">
+        <div id="preview"></div>
+        <div class="drawer-hero-body">
+          <div class="drawer-title">
+            <h2 id="pluginName"></h2>
+            <span id="drawerBadge" hidden></span>
+          </div>
+          <p id="description"></p>
+          <div class="byline">
+            <span id="author"></span>
+            <a id="source" target="_blank" rel="noopener noreferrer"></a>
+          </div>
+        </div>
       </div>
       <section id="readmeSection" hidden>
         <div id="readmeContent" class="markdown"></div>
@@ -180,7 +184,7 @@
           id="pointer"
           d="M4 3.5C3.3 4.2 3.6 5.8 4 7.5l2.5 9.7c1.1 4.3 4.1 5.7 5.5 1.5 1-3 2.4-4 5.6-4.1 4.7-.1 5.4-3 1.7-5.4C16 7.1 11.6 5.1 7.1 3.6 5.6 3.1 4.6 3 4 3.5Z"
         />
-        <g id="remote">
+        <g id="remote" transform="translate(-33 13) scale(.78)">
           <g filter="url(#shadow)">
             <rect x="54" y="17" width="106" height="67" rx="6" fill="url(#glass)" />
             <rect x="59" y="27" width="96" height="52" rx="3" fill="#7197b5" opacity=".42" />
@@ -222,7 +226,7 @@
           <stop offset=".75" stop-color="#857ba8" />
           <stop offset="1" stop-color="#e9e6fa" />
         </radialGradient>
-        <g id="cursor">
+        <g id="cursor" transform="translate(-34 11) scale(.78)">
           <circle cx="120" cy="60" r="50" fill="none" stroke="currentColor" opacity=".2" />
           <circle cx="120" cy="60" r="40" fill="url(#mist)" opacity=".32" />
           <g transform="translate(73 17) scale(3.75)" filter="url(#shadow)">
@@ -241,7 +245,7 @@
           <stop stop-color="#c9a399" />
           <stop offset="1" stop-color="#956e66" />
         </linearGradient>
-        <g id="messages" stroke-linecap="round">
+        <g id="messages" stroke-linecap="round" transform="translate(-34 13) scale(.78)">
           <g filter="url(#shadow)">
             <rect x="51" y="21" width="112" height="43" rx="12" fill="url(#glass)" />
             <path d="M66 37h53M66 46h76" stroke="#8c7067" stroke-width="3" opacity=".6" />
@@ -251,7 +255,7 @@
             <path d="M97 69h68M97 79h45" stroke="white" stroke-width="3" opacity=".82" />
           </g>
         </g>
-        <g id="layers" filter="url(#shadow)" stroke="#ffffffaf" stroke-linejoin="round">
+        <g id="layers" filter="url(#shadow)" stroke="#ffffffaf" stroke-linejoin="round" transform="translate(-34 13) scale(.78)">
           <path id="facet" d="M120 14 180 41 120 68 60 41Z" fill="currentColor" />
           <use href="#facet" y="36" opacity=".88" />
           <use href="#facet" y="18" opacity=".55" />

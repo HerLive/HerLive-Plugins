@@ -1,7 +1,7 @@
 schema_version = 1
 id = "herlive.cartoon-hand-cursors"
 name = "Cartoon Hand Cursors"
-version = "1.0.0"
+version = "1.0.1"
 description = "Three sculpted cartoon hand cursor packs with spring Q-bounce physics, rubber-hose sleeves, and celebratory tap effects synchronized across the Web Stage and desktop."
 author = "HerLive Official"
 readme = "README.md"

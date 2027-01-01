@@ -1,55 +1,23 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 120">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
   <defs>
-    <filter id="shadow" x="-50%" y="-60%" width="200%" height="240%">
-      <feDropShadow dx="0" dy="4" stdDeviation="3.5" flood-color="#060910" flood-opacity=".34" />
-      <feDropShadow dx="0" dy="1" stdDeviation=".75" flood-color="#41395f" flood-opacity=".18" />
-    </filter>
-    <linearGradient id="glass" x1=".15" x2=".82" y2="1">
-      <stop stop-color="#f3efffee" />
-      <stop offset="0.33" stop-color="#a59ac4cf" />
-      <stop offset="0.67" stop-color="#6c648ce0" />
-      <stop offset="1.00" stop-color="#41395fed" />
+    <linearGradient id="ps-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#20253A"/>
+      <stop offset="100%" stop-color="#131624"/>
     </linearGradient>
-    <linearGradient id="core" x1=".15" x2=".82" y2="1">
-      <stop stop-color="#a59ac4" />
-      <stop offset="0.50" stop-color="#6c648c" />
-      <stop offset="1.00" stop-color="#41395f" />
+    <linearGradient id="ps-mark" x1="12" y1="14" x2="92" y2="88" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F09A75"/>
+      <stop offset="48%" stop-color="#D5B8D8"/>
+      <stop offset="100%" stop-color="#4CA3FF"/>
     </linearGradient>
-    <linearGradient id="bevel" x1=".27" x2=".6" y2="1">
-      <stop stop-color="#ffffff" />
-      <stop offset="0.33" stop-color="#ffffff75" />
-      <stop offset="0.67" stop-color="#0b101c99" />
-      <stop offset="1.00" stop-color="#ffffff75" />
-    </linearGradient>
-    <radialGradient id="lens" cx=".35" cy=".2" r=".83">
-      <stop stop-color="#ffffff" />
-      <stop offset=".28" stop-color="#d6d1e7" />
-      <stop offset=".63" stop-color="#a59ac4" />
-      <stop offset="1" stop-color="#6c648c" />
+    <radialGradient id="ps-glow" cx=".5" cy=".5" r=".55">
+      <stop offset="0%" stop-color="#60A5FA" stop-opacity=".28"/>
+      <stop offset="100%" stop-color="#60A5FA" stop-opacity="0"/>
     </radialGradient>
   </defs>
-  <g stroke-linejoin="round" filter="url(#shadow)">
-    <path d="M107 91 Q105 83 98 82 L89 82 Q83 82 84 76 L84 72 L81 70 L83 67 L80 65 L81 61 L75 60 Q73 59 75 56 L81 47 C79 31 96 20 113 25 C132 30 137 49 126 67 Q119 79 124 91 Z" transform="translate(-12 -5)" fill="url(#core)" stroke="url(#bevel)" stroke-width="1.6" />
-    <path d="M107 91 Q105 83 98 82 L89 82 Q83 82 84 76 L84 72 L81 70 L83 67 L80 65 L81 61 L75 60 Q73 59 75 56 L81 47 C79 31 96 20 113 25 C132 30 137 49 126 67 Q119 79 124 91 Z" transform="translate(252 2) scale(-1 1)" fill="url(#glass)" stroke="url(#bevel)" stroke-width="1.6" />
-    <path d="M70 42 Q76 46 82 43 M170 49 Q164 53 158 50" stroke="#f3efff" fill="none" stroke-linecap="round" opacity=".7" />
-    <circle cx="120" cy="61" r="40" fill="#41395f40" />
-    <circle cx="120" cy="59" r="40" fill="url(#glass)" stroke="url(#bevel)" stroke-width="2" />
-    <circle cx="120" cy="59" r="34.5" fill="none" stroke="#f3efff" stroke-width="3" stroke-dasharray=".8 3.716" opacity=".65" />
-    <circle cx="120" cy="59" r="30" fill="url(#core)" stroke="#ffffff75" />
-    <g transform="translate(120 59)" stroke="#ffffff75" stroke-width=".75">
-      <path transform="rotate(0)" d="M0 -29 A29 29 0 0 1 20.5 -20.5 Q9 -23 -4 -9 L-11 -5 Q-10 -19 0 -29Z" fill="#f3efffb8" />
-      <path transform="rotate(45)" d="M0 -29 A29 29 0 0 1 20.5 -20.5 Q9 -23 -4 -9 L-11 -5 Q-10 -19 0 -29Z" fill="#d6d1e782" />
-      <path transform="rotate(90)" d="M0 -29 A29 29 0 0 1 20.5 -20.5 Q9 -23 -4 -9 L-11 -5 Q-10 -19 0 -29Z" fill="#6c648c94" />
-      <path transform="rotate(135)" d="M0 -29 A29 29 0 0 1 20.5 -20.5 Q9 -23 -4 -9 L-11 -5 Q-10 -19 0 -29Z" fill="#41395f8c" />
-      <path transform="rotate(180)" d="M0 -29 A29 29 0 0 1 20.5 -20.5 Q9 -23 -4 -9 L-11 -5 Q-10 -19 0 -29Z" fill="#41395fa8" />
-      <path transform="rotate(225)" d="M0 -29 A29 29 0 0 1 20.5 -20.5 Q9 -23 -4 -9 L-11 -5 Q-10 -19 0 -29Z" fill="#a59ac4a0" />
-      <path transform="rotate(270)" d="M0 -29 A29 29 0 0 1 20.5 -20.5 Q9 -23 -4 -9 L-11 -5 Q-10 -19 0 -29Z" fill="#f3efff6e" />
-      <path transform="rotate(315)" d="M0 -29 A29 29 0 0 1 20.5 -20.5 Q9 -23 -4 -9 L-11 -5 Q-10 -19 0 -29Z" fill="#f3efff91" />
-      <circle r="13" fill="#41395f" stroke-width="1.5" />
-      <circle r="10.5" fill="url(#lens)" stroke="none" />
-      <circle r="5.5" fill="#41395f" stroke="none" />
-      <circle cx="3" cy="-4" r="2" fill="#ffffff" />
-    </g>
-    <path d="M83 51 A38 38 0 0 1 135 24" stroke="#ffffffbd" stroke-width="1.5" fill="none" stroke-linecap="round" />
+  <rect width="120" height="120" rx="27" fill="url(#ps-bg)"/>
+  <circle cx="60" cy="60" r="46" fill="url(#ps-glow)"/>
+  <g transform="translate(30 28) scale(0.062)">
+    <path d="M23.7 24.7 C17.3 31.6 13.4 38.3 10.6 50.1 C7.7 61.9 5.2 76.9 6.4 95.6 C7.6 114.3 11.8 135.7 17.6 162.4 C23.3 189.1 32.9 224.4 40.8 255.5 C48.6 286.6 56.5 317.7 64.4 348.9 C72.3 380 80.3 411 88.4 442.1 C96.5 473.2 104.6 504.2 112.8 535.3 C121 566.3 129.2 597.5 137.5 628.4 C145.8 659.2 153.8 691.8 162.4 720.3 C170.9 748.9 179.1 774.5 189 799.8 C198.9 825.1 209.9 850.5 221.8 872.1 C233.7 893.7 246.9 913.6 260.2 929.3 C273.5 945.1 288.2 957.7 301.6 966.4 C315.1 975.2 328.4 979.6 340.9 981.8 C353.4 984 365.3 983 376.7 979.6 C388.1 976.3 398.8 971 409.4 961.8 C420.1 952.7 431.3 940.7 440.7 924.7 C450.1 908.8 456.8 888.1 465.8 866.2 C474.8 844.2 483.9 813.7 494.4 793.1 C505 772.5 515.6 757.8 529.2 742.5 C542.8 727.3 558.7 713.4 575.9 701.7 C593.1 690.1 612.3 680.2 632.3 672.6 C652.4 665.1 672.7 659.9 696 656.5 C719.3 653.1 747 654.3 772.1 652.1 C797.2 649.9 825.2 647.9 846.8 643.2 C868.4 638.6 885.5 632.5 901.5 624 C917.5 615.6 931.5 604.2 942.7 592.4 C953.9 580.6 962.9 566.5 968.5 553.2 C974.2 540 976.7 526.4 976.5 512.9 C976.4 499.5 973.9 486.4 967.8 472.5 C961.8 458.5 953.2 444.2 940.3 429.1 C927.3 414 909.7 397.7 890.2 381.9 C870.8 366 847 349.4 823.4 334 C799.8 318.5 774.6 303.7 748.7 289.2 C722.7 274.6 695.4 260.7 667.9 246.6 C640.4 232.5 611.7 218.4 583.4 204.6 C555.2 190.9 526.8 177.4 498.3 164.2 C469.8 151 441.2 138 412.4 125.4 C383.7 112.7 354.9 100.3 325.9 88.2 C297 76.1 267.8 64.3 238.8 52.8 C209.7 41.3 176.5 27.5 151.7 19.4 C126.8 11.4 107.1 6.3 89.9 4.5 C72.7 2.6 59.5 4.9 48.5 8.3 C37.4 11.6 30 17.7 23.7 24.7 Z" fill="url(#ps-mark)"/>
   </g>
+  <path d="M88 26 L90 31.5 L95.5 33.5 L90 35.5 L88 41 L86 35.5 L80.5 33.5 L86 31.5 Z" fill="#FDE68A"/>
 </svg>
