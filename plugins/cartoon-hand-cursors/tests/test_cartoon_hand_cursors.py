@@ -8,6 +8,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 tomllib = importlib.import_module("tomllib")
 
 PLUGIN_DIR = Path(__file__).resolve().parents[1]
@@ -32,6 +34,18 @@ EXPECTED_PACK_LABELS_ZH = {
     "soft_dot": "极简柔光圆点",
 }
 
+EXPECTED_PACK_SPECS = {
+    "cat_paw": ("Soft Cat Paw", [0.14, 0.12], "pop_heart", True),
+    "magic_wand": ("Starlight Wand", [0.10, 0.10], "star_tap", True),
+    "pixel_hand": ("Retro Pixel Hand", [0.14, 0.08], "star_tap", False),
+    "copilot_tag": ("AI Copilot Tag", [0.18, 0.17], "ripple", False),
+    "paper_plane": ("Origami Paper Plane", [0.17, 0.18], "star_tap", True),
+    "pixel_cat": ("Pixel Black Cat", [0.16, 0.22], "pop_heart", False),
+    "fluid_amber": ("Amber Fluid Arrow", [0.23, 0.19], "ripple", False),
+    "fluid_ice": ("Glacier Fluid Arrow", [0.23, 0.19], "ripple", False),
+    "soft_dot": ("Magnetic Soft Dot", [0.50, 0.50], "ripple", False),
+}
+
 _SVG_FORBIDDEN_TAG_RE = re.compile(
     r"<\s*(?:script|foreignobject|iframe|object|embed|audio|video|animate|set|handler)\b",
     re.IGNORECASE,
@@ -52,7 +66,7 @@ def _load_manifest_dict() -> dict:
     return tomllib.loads((PLUGIN_DIR / "herlive-plugin.toml").read_text(encoding="utf-8"))
 
 
-def _assert_safe_svg(path: Path, *, expected_viewbox: str) -> None:
+def _assert_safe_svg(path: Path, *, expected_viewbox: str) -> str:
     assert path.is_file(), f"Missing {path}"
     raw = path.read_bytes()
     assert len(raw) <= 64 * 1024
@@ -64,6 +78,7 @@ def _assert_safe_svg(path: Path, *, expected_viewbox: str) -> None:
     assert not _SVG_UNSAFE_SCHEME_RE.search(text)
     assert not _SVG_EXTERNAL_REF_RE.search(text)
     assert not _SVG_IMPORT_RE.search(text)
+    return text
 
 
 def test_manifest_fields_packs_settings_and_i18n() -> None:
@@ -90,32 +105,50 @@ def test_manifest_fields_packs_settings_and_i18n() -> None:
     fields = {f["key"]: f for f in settings["fields"]}
     assert list(fields.keys()) == ["elasticity", "vfx_enabled", "applies_to"]
     assert fields["elasticity"]["binds_to"] == "pointer_pack.physics_preset"
+    assert fields["elasticity"]["type"] == "enum"
+    assert fields["elasticity"]["default"] == "balanced"
+    assert [opt["id"] for opt in fields["elasticity"]["options"]] == [
+        "soft",
+        "balanced",
+        "crisp",
+    ]
     assert fields["vfx_enabled"]["binds_to"] == "pointer_pack.tap_vfx_enabled"
+    assert fields["vfx_enabled"]["type"] == "boolean"
+    assert fields["vfx_enabled"]["default"] is True
     assert fields["applies_to"]["binds_to"] == "pointer_pack.applies_to"
+    assert fields["applies_to"]["type"] == "enum"
+    assert fields["applies_to"]["default"] == "both"
+    assert [opt["id"] for opt in fields["applies_to"]["options"]] == [
+        "both",
+        "desktop",
+        "stage",
+    ]
 
     packs = {p["id"]: p for p in data["contributes"]["pointer_packs"]}
     assert list(packs.keys()) == list(EXPECTED_PACK_LABELS_ZH.keys())
     assert set(packs.keys()).isdisjoint(BUILTIN_POINTER_IDS)
 
     for pack_id, pack in packs.items():
+        expected_label, expected_hotspot, expected_vfx, expected_rotate = EXPECTED_PACK_SPECS[
+            pack_id
+        ]
+        assert pack["label"] == expected_label
         assert pack["archetype"] == "custom_svg", pack_id
         assert pack["applies_to"] == "both"
         assert "hand" not in pack
         assert "tap_choreography" not in pack
         assert pack["tap_vfx"] in ALLOWED_TAP_VFX
+        assert pack["tap_vfx"] == expected_vfx
+        assert pack["hotspot"] == expected_hotspot
         assert set(pack["palette"].keys()) == ALLOWED_PALETTE_KEYS
         assert set(pack["physics"].keys()) == ALLOWED_PHYSICS_KEYS
         assert "flight_style" not in pack["physics"]
         assert "svg" in pack
         assert pack["svg"]["asset"].startswith("assets/")
         assert pack["svg"]["dark_asset"].startswith("assets/")
+        assert pack["svg"]["rotate_with_velocity"] is expected_rotate
         hx, hy = pack["hotspot"]
         assert 0.0 <= hx <= 1.0 and 0.0 <= hy <= 1.0
-
-    assert packs["soft_dot"]["hotspot"] == [0.50, 0.50]
-    assert packs["copilot_tag"]["svg"]["rotate_with_velocity"] is False
-    assert packs["paper_plane"]["svg"]["rotate_with_velocity"] is True
-    assert packs["pixel_cat"]["tap_vfx"] == "pop_heart"
 
     zh = data["i18n"]["zh-CN"]
     assert zh["name"] == "灵动创意光标库"
@@ -132,8 +165,15 @@ def test_svg_cursor_assets_artwork_safety_and_verify_plugin() -> None:
 
     data = _load_manifest_dict()
     for pack in data["contributes"]["pointer_packs"]:
-        _assert_safe_svg(PLUGIN_DIR / pack["svg"]["asset"], expected_viewbox="0 0 120 120")
-        _assert_safe_svg(PLUGIN_DIR / pack["svg"]["dark_asset"], expected_viewbox="0 0 120 120")
+        light_text = _assert_safe_svg(
+            PLUGIN_DIR / pack["svg"]["asset"], expected_viewbox="0 0 120 120"
+        )
+        dark_text = _assert_safe_svg(
+            PLUGIN_DIR / pack["svg"]["dark_asset"], expected_viewbox="0 0 120 120"
+        )
+        if pack["id"] in ("pixel_hand", "pixel_cat"):
+            assert 'shape-rendering="crispEdges"' in light_text
+            assert 'shape-rendering="crispEdges"' in dark_text
 
     verifier = REPO_ROOT / "skills" / "herlive-plugin-dev" / "scripts" / "verify_plugin.py"
     if verifier.is_file():
@@ -153,12 +193,12 @@ def test_manifest_and_artwork_against_herlive_contracts() -> None:
     except ImportError:
         sibling_server = REPO_ROOT.parent / "HerLive" / "server"
         if not (sibling_server / "contracts" / "plugins.py").is_file():
-            return
+            pytest.skip("Sibling HerLive server checkout not available")
         sys.path.insert(0, str(sibling_server))
         try:
             contracts_plugins = importlib.import_module("contracts.plugins")
         except ImportError:
-            return
+            pytest.skip("Unable to import HerLive contracts.plugins")
 
     manifest = contracts_plugins.PluginManifest.model_validate(_load_manifest_dict())
     assert manifest.id == "herlive.cartoon-hand-cursors"

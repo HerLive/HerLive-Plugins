@@ -241,7 +241,7 @@ id = "pixel_cat"
 label = "Pixel Black Cat"
 archetype = "custom_svg"
 applies_to = "both"
-hotspot = [0.20, 0.24]
+hotspot = [0.16, 0.22]
 scale = 1.02
 tap_vfx = "pop_heart"
 
@@ -326,7 +326,7 @@ label = "Magnetic Soft Dot"
 archetype = "custom_svg"
 applies_to = "both"
 hotspot = [0.50, 0.50]
-scale = 0.96
+scale = 1.02
 tap_vfx = "ripple"
 
 [contributes.pointer_packs.svg]
