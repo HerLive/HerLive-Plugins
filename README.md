@@ -33,7 +33,7 @@ Official open plugin registry, starter plugins, and self-updating AI development
   - [`fluxmem-memory`](plugins/fluxmem-memory/README.md) — **FluxMem Adaptive Memory**: Three-tier cognitive memory (`STIM -> MTEM -> LTSM`) with conversation-aware Linear/Graph/Hierarchical structure selection, Beta Mixture Model (`BMM`) probabilistic gating, slot-conflict revision, and KV-cache-safe dual-channel recall (`stage` + `sidebar`).
 - `community/registry.json` — Community-maintained (`verified`) plugin directory. Submit a PR here to list your plugin in the official gallery.
 - `skills/herlive-plugin-dev/` — Self-updating AI agent skill (`check_update.py`, `scaffold_plugin.py`, `verify_plugin.py`, artwork guide, and full v1 contract reference).
-- `web/` — Zero-build Option-B mineral-glass plugin gallery frontend (live `fetch('./registry.json')`, bilingual search, custom feed URL switcher, and 23-permission audit cards).
+- `web/` — Zero-build Option-B mineral-glass plugin gallery frontend (live `fetch('./registry.json')`, bilingual search, custom feed URL switcher, and 25-permission audit cards).
 - `scripts/` — Pure-stdlib deterministic builder (`build_registry.py`) and schema validator (`validate_registry.py`).
 
 ---

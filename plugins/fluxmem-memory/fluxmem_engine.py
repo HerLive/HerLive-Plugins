@@ -11,9 +11,11 @@ import hashlib
 import json
 import math
 import re
+import secrets
 import sqlite3
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from collections import defaultdict
 from dataclasses import dataclass, field
@@ -22,6 +24,11 @@ from typing import Any
 
 LOCAL_EMBED_DIM = 192
 _EPS = 1e-4
+_MAX_EMBED_RESPONSE_BYTES = 2 * 1024 * 1024
+_MAX_SNAPSHOT_JSON_BYTES = 180 * 1024
+_LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
+_APP_TITLE_SPLIT_RE = re.compile(r"\s*(?:·|—|\s-\s|\s\|\s)\s*")
+_CJK_CHAR_RE = re.compile(r"[\u4e00-\u9fff]")
 
 _WORD_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_./:-]*|[\u4e00-\u9fff]")
 _LATIN_WORD_RE = re.compile(r"[A-Za-z][A-Za-z0-9_.-]{1,31}")
@@ -159,8 +166,55 @@ def now_ms() -> int:
 
 
 def _gen_id(prefix: str) -> str:
-    seed = f"{prefix}:{time.time_ns()}".encode()
+    seed = f"{prefix}:{time.time_ns()}:{secrets.token_hex(6)}".encode()
     return f"{prefix}_{hashlib.sha256(seed).hexdigest()[:12]}"
+
+
+def extract_app_name(foreground: str | None) -> str:
+    """Extract normalized application name from HerLive foreground titles (`App - Window`)."""
+    clean = str(foreground or "").strip()
+    if not clean:
+        return ""
+    head = _APP_TITLE_SPLIT_RE.split(clean, maxsplit=1)[0].strip()
+    return head[:48]
+
+
+def _escape_like(term: str) -> str:
+    return term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+def _validate_outbound_base_url(raw_url: str) -> str | None:
+    """Allow only https:// or loopback http:// URLs without embedded credentials."""
+    clean = raw_url.strip().rstrip("/")
+    if not clean:
+        return None
+    parsed = urllib.parse.urlparse(clean)
+    if parsed.username or parsed.password or not parsed.hostname:
+        return None
+    host = parsed.hostname.lower()
+    if parsed.scheme == "https":
+        return clean
+    if parsed.scheme == "http" and host in _LOOPBACK_HOSTS:
+        return clean
+    return None
+
+
+class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Reject HTTP 30x redirects so Bearer API keys cannot leak or pivot to internal hosts."""
+
+    def redirect_request(
+        self,
+        req: urllib.request.Request,
+        fp: Any,
+        code: int,
+        msg: str,
+        headers: Any,
+        newurl: str,
+    ) -> urllib.request.Request | None:
+        raise urllib.error.HTTPError(
+            req.full_url, code, f"Redirects disabled for outbound embedding requests: {msg}",
+            headers, fp,
+        )
 
 
 def tokenize_bilingual(text: str) -> list[str]:
@@ -206,7 +260,7 @@ def extract_keywords_and_entities(
         entities.append(clean)
 
     if foreground_app:
-        app_head = foreground_app.split("·")[0].split("-")[0].strip()
+        app_head = extract_app_name(foreground_app)
         if 2 <= len(app_head) <= 28:
             _add_ent(app_head)
 
@@ -556,12 +610,12 @@ def build_structure_index(structure_type: str, pages: list[dict[str, Any]]) -> d
                     a, b = sorted((keys[idx], keys[jdx]))
                     edge_weights[(a, b)] += 1
 
-        nodes = [
+        nodes: list[dict[str, Any]] = [
             {"id": k, "label": entity_display[k], "page_ids": pids, "degree": 0}
             for k, pids in entity_pages.items()
         ]
         deg_map: dict[str, int] = defaultdict(int)
-        edges = []
+        edges: list[dict[str, Any]] = []
         for (a, b), weight in sorted(edge_weights.items(), key=lambda kv: -kv[1])[:48]:
             deg_map[a] += 1
             deg_map[b] += 1
@@ -575,8 +629,8 @@ def build_structure_index(structure_type: str, pages: list[dict[str, Any]]) -> d
                 }
             )
         for node in nodes:
-            node["degree"] = deg_map[node["id"]]
-        nodes.sort(key=lambda n: (-n["degree"], -len(n["page_ids"]), n["label"]))
+            node["degree"] = deg_map[str(node["id"])]
+        nodes.sort(key=lambda n: (-int(n["degree"]), -len(list(n["page_ids"])), str(n["label"])))
         return {"kind": "graph", "nodes": nodes[:24], "edges": edges}
 
     if structure_type == "hierarchy":
@@ -656,7 +710,6 @@ class FluxMemSettings:
     api_base_url: str = ""
     api_key: str = ""
     embedding_model: str = ""
-    extraction_model: str = ""
 
     @classmethod
     def from_mapping(cls, raw: dict[str, Any]) -> FluxMemSettings:
@@ -678,7 +731,6 @@ class FluxMemSettings:
             api_base_url=str(raw.get("api_base_url") or "").strip().rstrip("/"),
             api_key=str(raw.get("api_key") or "").strip(),
             embedding_model=str(raw.get("embedding_model") or "").strip(),
-            extraction_model=str(raw.get("extraction_model") or "").strip(),
         )
 
     def excluded_keywords(self) -> tuple[str, ...]:
@@ -803,15 +855,32 @@ class FluxMemEngine:
         fg_low = foreground_app.lower()
         return any(kw in fg_low for kw in self.settings.excluded_keywords())
 
-    def _embed(self, text: str) -> list[float]:
-        if self.settings.api_base_url and self.settings.embedding_model:
+    def _embed(self, text: str, *, allow_remote: bool = False) -> list[float]:
+        if allow_remote and self.settings.api_base_url and self.settings.embedding_model:
             remote_vec = self._try_remote_embedding(text)
             if remote_vec:
                 return remote_vec
         return local_semantic_embedding(text)
 
+    @staticmethod
+    def _dense_similarity(
+        q_local: list[float],
+        q_remote: list[float] | None,
+        stored_emb: list[float],
+        fallback_text: str,
+    ) -> float:
+        """Compare embeddings within a matching vector space, falling back to local hashing."""
+        if q_remote is not None and len(stored_emb) == len(q_remote):
+            return max(0.0, cosine_similarity(q_remote, stored_emb))
+        if len(stored_emb) == LOCAL_EMBED_DIM:
+            return max(0.0, cosine_similarity(q_local, stored_emb))
+        return max(0.0, cosine_similarity(q_local, local_semantic_embedding(fallback_text)))
+
     def _try_remote_embedding(self, text: str) -> list[float] | None:
-        url = f"{self.settings.api_base_url}/embeddings"
+        safe_base = _validate_outbound_base_url(self.settings.api_base_url)
+        if safe_base is None:
+            return None
+        url = f"{safe_base}/embeddings"
         headers = {"Content-Type": "application/json"}
         if self.settings.api_key:
             headers["Authorization"] = f"Bearer {self.settings.api_key}"
@@ -819,9 +888,13 @@ class FluxMemEngine:
             "utf-8"
         )
         req = urllib.request.Request(url, data=payload, headers=headers, method="POST")
+        opener = urllib.request.build_opener(_NoRedirectHandler())
         try:
-            with urllib.request.urlopen(req, timeout=2.5) as resp:
-                body = json.loads(resp.read().decode("utf-8"))
+            with opener.open(req, timeout=1.5) as resp:
+                raw = resp.read(_MAX_EMBED_RESPONSE_BYTES + 1)
+            if len(raw) > _MAX_EMBED_RESPONSE_BYTES:
+                return None
+            body = json.loads(raw.decode("utf-8"))
             vec = body["data"][0]["embedding"]
             if isinstance(vec, list) and vec and isinstance(vec[0], (int, float)):
                 vals = [float(v) for v in vec]
@@ -891,6 +964,39 @@ class FluxMemEngine:
             "flushed_episode_id": flushed_episode_id,
         }
 
+    def update_stim_response(self, page_id: str, agent_response: str) -> bool:
+        """Coalesce a sealed assistant caption onto an existing buffered STIM turn in place."""
+        clean_agent = agent_response.strip()
+        if not page_id or not clean_agent:
+            return False
+        row = self._conn.execute(
+            "SELECT user_input, foreground_app FROM stim_pages WHERE page_id = ?",
+            (page_id,),
+        ).fetchone()
+        if row is None:
+            return False
+        clean_user = str(row["user_input"] or "").strip()
+        fg = str(row["foreground_app"] or "").strip()
+        combined = f"{clean_user}\n{clean_agent}".strip()
+        keywords, entities = extract_keywords_and_entities(combined, fg)
+        emb = self._embed(combined, allow_remote=False)
+        with self._conn:
+            cur = self._conn.execute(
+                """
+                UPDATE stim_pages
+                SET agent_response = ?, keywords_json = ?, entities_json = ?, embedding_json = ?
+                WHERE page_id = ?
+                """,
+                (
+                    clean_agent,
+                    json.dumps(keywords, ensure_ascii=False),
+                    json.dumps(entities, ensure_ascii=False),
+                    json.dumps(emb),
+                    page_id,
+                ),
+            )
+        return cur.rowcount > 0
+
     def _extract_explicit_ltsm(self, user_input: str, foreground_app: str) -> list[dict[str, Any]]:
         created: list[dict[str, Any]] = []
         if len(user_input) < 5:
@@ -905,7 +1011,7 @@ class FluxMemEngine:
             if category == "workflow" and len(groups) == 2:
                 app_hint, body = groups[0], groups[1]
             else:
-                app_hint = foreground_app.split("·")[0].strip() if category == "workflow" else ""
+                app_hint = extract_app_name(foreground_app) if category == "workflow" else ""
                 body = groups[-1]
             body_clean = body.rstrip("。！？.!? ")
             if len(body_clean) < 4:
@@ -941,8 +1047,9 @@ class FluxMemEngine:
             p_kw = json.loads(row["keywords_json"])
             p_ent = json.loads(row["entities_json"])
             fg = str(row["foreground_app"] or "").strip()
-            if fg:
-                app_counts[fg.split("·")[0].strip()] += 1
+            app_name = extract_app_name(fg)
+            if app_name:
+                app_counts[app_name] += 1
             for k in p_kw:
                 if k not in all_kw:
                     all_kw.append(k)
@@ -1048,7 +1155,8 @@ class FluxMemEngine:
             ep_emb = json.loads(row["embedding_json"])
             ep_ent = json.loads(row["entities_json"])
             ep_kw = json.loads(row["keywords_json"])
-            dense_sim = max(0.0, cosine_similarity(summary_emb, ep_emb))
+            ep_fallback = f"{row['summary']} {' '.join(ep_ent + ep_kw[:10])}"
+            dense_sim = self._dense_similarity(summary_emb, None, ep_emb, ep_fallback)
             ent_sim = jaccard_similarity(entities, ep_ent)
             kw_sim = jaccard_similarity(keywords, ep_kw)
             # GoAlice FluxMem 3-way session classification formula (50% / 30% / 20%)
@@ -1138,6 +1246,7 @@ class FluxMemEngine:
         pinned: bool = False,
         confidence: float = 0.90,
         source_episode_id: str = "",
+        allow_remote: bool = False,
     ) -> dict[str, Any]:
         """Insert or slot-revise a durable entry in Long-Term Memory (LTSM)."""
         clean_content = content.strip()
@@ -1145,10 +1254,13 @@ class FluxMemEngine:
             raise ValueError("Memory content must not be empty")
         cat = category if category in ("profile", "fact", "workflow") else "fact"
         clean_slot = slot.strip().lower()[:64]
-        clean_app = app_scope.strip()[:48]
+        clean_app = extract_app_name(app_scope)
         _, auto_ents = extract_keywords_and_entities(clean_content, clean_app)
         merged_ents = list(dict.fromkeys([*(entities or []), *auto_ents]))[:12]
-        emb = self._embed(f"{clean_app} {clean_slot} {clean_content}".strip())
+        emb = self._embed(
+            f"{clean_app} {clean_slot} {clean_content}".strip(),
+            allow_remote=allow_remote,
+        )
         ts_ms = now_ms()
 
         # 1. Exact duplicate consolidation
@@ -1361,16 +1473,20 @@ class FluxMemEngine:
             )
             deleted += cur_st.rowcount
             if deleted == 0:
-                like_pat = f"%{clean.lower()}%"
-                cur_like = self._conn.execute(
-                    "DELETE FROM ltsm_entries WHERE LOWER(content) LIKE ?", (like_pat,)
-                )
-                deleted += cur_like.rowcount
-                if deleted == 0:
-                    cur_ep_like = self._conn.execute(
-                        "DELETE FROM mtem_episodes WHERE LOWER(summary) LIKE ?", (like_pat,)
+                min_len = 2 if _CJK_CHAR_RE.search(clean) else 3
+                if len(clean) >= min_len:
+                    like_pat = f"%{_escape_like(clean.lower())}%"
+                    cur_like = self._conn.execute(
+                        "DELETE FROM ltsm_entries WHERE LOWER(content) LIKE ? ESCAPE '\\'",
+                        (like_pat,),
                     )
-                    deleted += cur_ep_like.rowcount
+                    deleted += cur_like.rowcount
+                    if deleted == 0:
+                        cur_ep_like = self._conn.execute(
+                            "DELETE FROM mtem_episodes WHERE LOWER(summary) LIKE ? ESCAPE '\\'",
+                            (like_pat,),
+                        )
+                        deleted += cur_ep_like.rowcount
         return {"deleted": deleted, "target": clean}
 
     def toggle_pin(self, entry_id: str, pinned: bool) -> bool:
@@ -1392,17 +1508,23 @@ class FluxMemEngine:
         limit: int = 5,
         tau_override: float | None = None,
         record_visit: bool = True,
+        allow_remote: bool = True,
     ) -> list[RecallHit]:
         """Retrieve memories across LTSM, structure-adaptive MTEM, and STIM via BMM gating."""
         clean_q = query.strip()
         if not clean_q:
             return []
 
-        q_emb = self._embed(clean_q)
+        q_local = local_semantic_embedding(clean_q)
+        q_remote = (
+            self._try_remote_embedding(clean_q)
+            if (allow_remote and self.settings.api_base_url and self.settings.embedding_model)
+            else None
+        )
         q_tokens = tokenize_bilingual(clean_q)
         _, q_entities = extract_keywords_and_entities(clean_q, app_scope)
         q_ent_low = {e.lower() for e in q_entities}
-        app_low = app_scope.strip().lower()
+        app_low = extract_app_name(app_scope).lower()
 
         candidates: list[RecallHit] = []
         docs_tokens: list[list[str]] = []
@@ -1415,7 +1537,9 @@ class FluxMemEngine:
             r_slot = str(row["slot"] or "")
             r_ents = json.loads(row["entities_json"])
             emb = json.loads(row["embedding_json"])
-            d_sim = max(0.0, cosine_similarity(q_emb, emb))
+            d_sim = self._dense_similarity(
+                q_local, q_remote, emb, f"{r_app} {r_slot} {content}".strip()
+            )
             if app_low and r_app and app_low in r_app.lower():
                 d_sim = min(1.0, d_sim + 0.14)
             if q_ent_low and ({e.lower() for e in r_ents} & q_ent_low):
@@ -1461,7 +1585,10 @@ class FluxMemEngine:
             )
             emb = json.loads(row["embedding_json"])
             r_app = str(row["primary_app"] or "")
-            d_sim = max(0.0, cosine_similarity(q_emb, emb)) + struct_bonus
+            ep_ents = json.loads(row["entities_json"])
+            ep_kws = json.loads(row["keywords_json"])
+            ep_fallback = f"{row['summary']} {' '.join(ep_ents + ep_kws[:10])}"
+            d_sim = self._dense_similarity(q_local, q_remote, emb, ep_fallback) + struct_bonus
             if app_low and r_app and app_low in r_app.lower():
                 d_sim += 0.10
             d_sim = min(1.0, d_sim)
@@ -1490,7 +1617,8 @@ class FluxMemEngine:
             text = f"User: {row['user_input']} | Assistant: {row['agent_response']}".strip(" |")
             emb = json.loads(row["embedding_json"])
             r_app = str(row["foreground_app"] or "")
-            d_sim = max(0.0, cosine_similarity(q_emb, emb))
+            raw_combined = f"{row['user_input']}\n{row['agent_response']}".strip()
+            d_sim = self._dense_similarity(q_local, q_remote, emb, raw_combined)
             candidates.append(
                 RecallHit(
                     memory_id=str(row["page_id"]),
@@ -1709,8 +1837,10 @@ class FluxMemEngine:
             grouped.setdefault(cat, []).append(bullet)
 
         sections: list[str] = [
-            "FluxMem Persistent Memory (apply naturally; call `memory_recall` for deeper "
-            "history or `memory_remember` when durable preferences change):"
+            (
+                "FluxMem Persistent Memory (apply naturally; call `memory_recall` for deeper "
+                "history or `memory_remember` when durable preferences change):"
+            )
         ]
         for cat, title in (
             ("profile", "User Profile & Preferences"),
@@ -1747,7 +1877,47 @@ class FluxMemEngine:
 
     # --- UI Snapshot & Export ---
 
+    @staticmethod
+    def _compact_structure_index(raw_index: dict[str, Any]) -> dict[str, Any]:
+        kind = str(raw_index.get("kind") or "linear")
+        if kind == "graph":
+            nodes = [
+                {"label": str(n.get("label") or ""), "degree": int(n.get("degree") or 0)}
+                for n in (raw_index.get("nodes") or [])[:12]
+                if isinstance(n, dict)
+            ]
+            edges = [
+                {
+                    "source": str(e.get("source") or ""),
+                    "target": str(e.get("target") or ""),
+                    "weight": int(e.get("weight") or 1),
+                }
+                for e in (raw_index.get("edges") or [])[:12]
+                if isinstance(e, dict)
+            ]
+            return {"kind": "graph", "nodes": nodes, "edges": edges}
+        if kind == "hierarchy":
+            branches = [
+                {
+                    "label": str(b.get("label") or "")[:64],
+                    "count": len(b.get("page_ids") or []),
+                }
+                for b in (raw_index.get("branches") or [])[:8]
+                if isinstance(b, dict)
+            ]
+            return {"kind": "hierarchy", "branches": branches}
+        chain = [
+            {
+                "step": int(c.get("step") or idx + 1),
+                "headline": str(c.get("headline") or "")[:48],
+            }
+            for idx, c in enumerate((raw_index.get("chain") or [])[:10])
+            if isinstance(c, dict)
+        ]
+        return {"kind": "linear", "chain": chain}
+
     def snapshot(self) -> dict[str, Any]:
+        """Build a bounded UI view projection safely under `MAX_PLUGIN_PANEL_DATA_BYTES`."""
         ltsm_rows = self._conn.execute(
             """
             SELECT * FROM ltsm_entries
@@ -1772,17 +1942,21 @@ class FluxMemEngine:
             st = str(row["structure_type"])
             if st in struct_counts:
                 struct_counts[st] += 1
+            raw_idx = json.loads(row["structure_index_json"])
             mtem_list.append(
                 {
                     "episode_id": row["episode_id"],
                     "structure_type": st,
-                    "structure_reason": row["structure_reason"],
-                    "summary": row["summary"],
-                    "keywords": json.loads(row["keywords_json"]),
-                    "entities": json.loads(row["entities_json"]),
+                    "structure_reason": str(row["structure_reason"] or "")[:120],
+                    "summary": str(row["summary"] or "")[:240],
+                    "keywords": json.loads(row["keywords_json"])[:10],
+                    "entities": json.loads(row["entities_json"])[:10],
                     "primary_app": row["primary_app"],
-                    "pages": json.loads(row["pages_json"]),
-                    "structure_index": json.loads(row["structure_index_json"]),
+                    "structure_index": (
+                        self._compact_structure_index(raw_idx)
+                        if isinstance(raw_idx, dict)
+                        else {"kind": st}
+                    ),
                     "n_visit": row["n_visit"],
                     "l_interaction": row["l_interaction"],
                     "heat_score": row["heat_score"],
@@ -1791,37 +1965,47 @@ class FluxMemEngine:
                 }
             )
 
-        ltsm_list = [
-            {
-                "entry_id": row["entry_id"],
-                "category": row["category"],
-                "slot": row["slot"],
-                "app_scope": row["app_scope"],
-                "content": row["content"],
-                "entities": json.loads(row["entities_json"]),
-                "confidence": row["confidence"],
-                "use_count": row["use_count"],
-                "pinned": bool(row["pinned"]),
-                "revision_history": json.loads(row["revision_history_json"]),
-                "updated_at_ms": row["updated_at_ms"],
-            }
-            for row in ltsm_rows
-        ]
+        ltsm_list: list[dict[str, Any]] = []
+        for row in ltsm_rows:
+            raw_hist = json.loads(row["revision_history_json"])
+            compact_hist = [
+                {
+                    "previous_content": str(h.get("previous_content") or "")[:160],
+                    "revised_at_ms": int(h.get("revised_at_ms") or 0),
+                }
+                for h in (raw_hist[-4:] if isinstance(raw_hist, list) else [])
+                if isinstance(h, dict)
+            ]
+            ltsm_list.append(
+                {
+                    "entry_id": row["entry_id"],
+                    "category": row["category"],
+                    "slot": row["slot"],
+                    "app_scope": row["app_scope"],
+                    "content": str(row["content"] or "")[:400],
+                    "entities": json.loads(row["entities_json"])[:10],
+                    "confidence": row["confidence"],
+                    "use_count": row["use_count"],
+                    "pinned": bool(row["pinned"]),
+                    "revision_history": compact_hist,
+                    "updated_at_ms": row["updated_at_ms"],
+                }
+            )
 
         stim_list = [
             {
                 "page_id": row["page_id"],
                 "session_id": row["session_id"],
-                "user_input": row["user_input"],
-                "agent_response": row["agent_response"],
+                "user_input": str(row["user_input"] or "")[:280],
+                "agent_response": str(row["agent_response"] or "")[:280],
                 "foreground_app": row["foreground_app"],
-                "entities": json.loads(row["entities_json"]),
+                "entities": json.loads(row["entities_json"])[:8],
                 "created_at_ms": row["created_at_ms"],
             }
             for row in stim_rows
         ]
 
-        return {
+        snap: dict[str, Any] = {
             "stats": {
                 "ltsm_count": self._count_table("ltsm_entries"),
                 "mtem_count": self._count_table("mtem_episodes"),
@@ -1830,13 +2014,28 @@ class FluxMemEngine:
                 "bmm_threshold": self.settings.bmm_posterior_threshold,
                 "heat_threshold": self.settings.heat_promotion_threshold,
                 "auto_recall_mode": self.settings.auto_recall_mode,
-                "remote_api_enabled": bool(self.settings.api_base_url),
+                "remote_api_enabled": bool(
+                    _validate_outbound_base_url(self.settings.api_base_url)
+                    and self.settings.embedding_model
+                ),
                 "structure_counts": struct_counts,
             },
             "ltsm": ltsm_list,
             "mtem": mtem_list,
             "stim": stim_list,
         }
+
+        # Enforce hard view-projection byte ceiling well below host's 256 KiB cap.
+        while len(json.dumps(snap, ensure_ascii=False).encode("utf-8")) > _MAX_SNAPSHOT_JSON_BYTES:
+            if stim_list:
+                stim_list.pop()
+            elif mtem_list:
+                mtem_list.pop()
+            elif len(ltsm_list) > 10:
+                ltsm_list.pop()
+            else:
+                break
+        return snap
 
     def _count_table(self, table: str) -> int:
         if table not in ("stim_pages", "mtem_episodes", "ltsm_entries"):

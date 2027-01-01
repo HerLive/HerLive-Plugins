@@ -9,7 +9,13 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from fluxmem_engine import FluxMemEngine, FluxMemSettings, RecallHit, now_ms
+from fluxmem_engine import (
+    FluxMemEngine,
+    FluxMemSettings,
+    RecallHit,
+    extract_app_name,
+    now_ms,
+)
 
 
 class FluxMemWorker:
@@ -25,6 +31,7 @@ class FluxMemWorker:
         self._active_foreground = ""
         self._active_is_private = False
         self._pending_user_turn = ""
+        self._last_turn_page_id: str | None = None
         self._recalled_ids_in_session: set[str] = set()
         self._last_probe_result: dict[str, Any] | None = None
 
@@ -44,12 +51,15 @@ class FluxMemWorker:
         sys.stdout.write(json.dumps(msg, ensure_ascii=False) + "\n")
         sys.stdout.flush()
 
-    def _build_panel_state(self, action_id: str) -> dict[str, Any]:
-        engine = self._ensure_engine()
-        snap = engine.snapshot()
+    def _build_panel_state(
+        self, action_id: str, *, snap: dict[str, Any] | None = None
+    ) -> dict[str, Any]:
+        if snap is None:
+            snap = self._ensure_engine().snapshot()
+        panel_data = dict(snap)
         if self._last_probe_result is not None:
-            snap["last_probe"] = self._last_probe_result
-        stats = snap["stats"]
+            panel_data["last_probe"] = self._last_probe_result
+        stats = panel_data["stats"]
         total_items = int(stats["ltsm_count"]) + int(stats["mtem_count"])
         is_zh = self._locale.lower().startswith("zh")
         if is_zh:
@@ -68,7 +78,7 @@ class FluxMemWorker:
             "title": title,
             "badge": badge,
             "updated_at_ms": now_ms(),
-            "data": snap,
+            "data": panel_data,
             "blocks": [
                 {
                     "kind": "status",
@@ -79,9 +89,17 @@ class FluxMemWorker:
             ],
         }
 
-    def _broadcast_panels(self) -> None:
+    def _broadcast_panels(
+        self, *, exclude_action_id: str | None = None, snap: dict[str, Any] | None = None
+    ) -> dict[str, Any]:
+        shared_snap = snap if snap is not None else self._ensure_engine().snapshot()
         for action_id in ("fluxmem-stage", "fluxmem-sidebar"):
-            self._emit_notification("ui.update_panel", self._build_panel_state(action_id))
+            if action_id == exclude_action_id:
+                continue
+            self._emit_notification(
+                "ui.update_panel", self._build_panel_state(action_id, snap=shared_snap)
+            )
+        return shared_snap
 
     def _maybe_inject_passive_recall(self, query_text: str, app_scope: str) -> None:
         if self._settings.auto_recall_mode != "hybrid":
@@ -90,12 +108,14 @@ class FluxMemWorker:
         if engine.is_private_context(app_scope, is_private_flag=self._active_is_private):
             return
         passive_tau = max(0.78, self._settings.bmm_posterior_threshold)
+        # Keep HookBus callbacks strictly local & sub-millisecond (zero remote HTTP blocking).
         hits = engine.recall(
             query_text,
             app_scope=app_scope,
             limit=3,
             tau_override=passive_tau,
             record_visit=False,
+            allow_remote=False,
         )
         fresh_hits = [
             h
@@ -139,7 +159,7 @@ class FluxMemWorker:
         engine = self._ensure_engine(resolved_dir)
         engine.update_settings(self._settings)
         self._broadcast_panels()
-        return {"ok": True, "version": "1.0.0"}
+        return {"ok": True, "version": "1.0.1"}
 
     def handle_settings_updated(self, params: dict[str, Any]) -> None:
         raw_settings = params.get("settings")
@@ -157,6 +177,7 @@ class FluxMemWorker:
         if hook == "onSessionStart":
             self._active_session_id = str(data.get("session_id") or "live")
             self._pending_user_turn = ""
+            self._last_turn_page_id = None
             self._recalled_ids_in_session.clear()
             if self._settings.auto_recall_mode in ("hybrid", "tool_only"):
                 digest = engine.build_l1_session_digest()
@@ -173,6 +194,7 @@ class FluxMemWorker:
                     is_private=self._active_is_private,
                 )
                 self._pending_user_turn = ""
+            self._last_turn_page_id = None
             pinned = engine.build_compaction_pinned_facts()
             self._broadcast_panels()
             return {"pinned_facts": pinned}
@@ -186,6 +208,7 @@ class FluxMemWorker:
                     is_private=self._active_is_private,
                 )
                 self._pending_user_turn = ""
+            self._last_turn_page_id = None
             engine.run_maintenance_cycle()
             self._broadcast_panels()
             return {"ok": True}
@@ -195,33 +218,52 @@ class FluxMemWorker:
             if fg is None:
                 self._active_is_private = True
                 self._active_foreground = ""
+                self._pending_user_turn = ""
+                self._last_turn_page_id = None
             else:
                 new_fg = str(fg).strip()
-                prev_app = self._active_foreground.split("·")[0].strip()
-                next_app = new_fg.split("·")[0].strip()
+                prev_app = extract_app_name(self._active_foreground)
+                next_app = extract_app_name(new_fg)
                 self._active_foreground = new_fg
                 self._active_is_private = engine.is_private_context(new_fg)
-                if next_app and next_app != prev_app and not self._active_is_private:
+                if self._active_is_private:
+                    self._pending_user_turn = ""
+                    self._last_turn_page_id = None
+                elif next_app and next_app != prev_app:
                     self._maybe_inject_passive_recall(next_app, next_app)
             return {"ok": True}
 
         if hook == "onTranscriptUpdate":
             role = str(data.get("role") or "")
             text = str(data.get("text") or "").strip()
-            fg = data.get("foreground")
-            if isinstance(fg, str) and fg.strip():
-                self._active_foreground = fg.strip()
-                self._active_is_private = engine.is_private_context(self._active_foreground)
+            if "foreground" in data:
+                fg = data.get("foreground")
+                if fg is None:
+                    # Fail-closed: HerLive redacts `foreground` to None on private windows.
+                    self._active_is_private = True
+                    self._active_foreground = ""
+                    self._pending_user_turn = ""
+                    self._last_turn_page_id = None
+                    return {"ok": True}
+                if isinstance(fg, str) and fg.strip():
+                    self._active_foreground = fg.strip()
+                    self._active_is_private = engine.is_private_context(self._active_foreground)
             if role == "user" and text and not self._active_is_private:
                 self._pending_user_turn = text
+                self._last_turn_page_id = None
                 if len(text) >= 6:
-                    self._maybe_inject_passive_recall(text, self._active_foreground)
+                    self._maybe_inject_passive_recall(
+                        text, extract_app_name(self._active_foreground)
+                    )
             return {"ok": True}
 
         if hook == "onAssistantResponse":
             reply = str(data.get("text") or "").strip()
-            if (self._pending_user_turn or reply) and not self._active_is_private:
-                engine.record_turn(
+            channel = str(data.get("channel") or "").strip().lower()
+            if self._active_is_private:
+                return {"ok": True}
+            if self._pending_user_turn:
+                rec = engine.record_turn(
                     session_id=self._active_session_id,
                     user_input=self._pending_user_turn,
                     agent_response=reply,
@@ -229,10 +271,26 @@ class FluxMemWorker:
                     is_private=self._active_is_private,
                 )
                 self._pending_user_turn = ""
+                self._last_turn_page_id = (
+                    str(rec["page_id"])
+                    if rec.get("stored") and not rec.get("flushed_episode_id")
+                    else None
+                )
                 self._broadcast_panels()
+            elif reply and self._last_turn_page_id and channel in ("answer", "caption", ""):
+                # Coalesce sealed caption onto the same buffered STIM turn (no empty-user orphan).
+                if engine.update_stim_response(self._last_turn_page_id, reply):
+                    self._broadcast_panels()
+                self._last_turn_page_id = None
             return {"ok": True}
 
         if hook == "onTurnBoundary":
+            if "foreground" in data and data.get("foreground") is None:
+                self._active_is_private = True
+                self._active_foreground = ""
+                self._pending_user_turn = ""
+                self._last_turn_page_id = None
+                return {"ok": True}
             if self._pending_user_turn and not self._active_is_private:
                 targets = data.get("verified_targets")
                 t_list = [str(t) for t in targets[:3]] if isinstance(targets, list) else []
@@ -246,6 +304,7 @@ class FluxMemWorker:
                 )
                 self._pending_user_turn = ""
                 self._broadcast_panels()
+            self._last_turn_page_id = None
             return {"ok": True}
 
         return {"ok": True}
@@ -267,12 +326,22 @@ class FluxMemWorker:
                 }
             structure = str(args.get("structure") or "auto").strip()
             app_scope = str(args.get("app_scope") or "").strip()
-            limit = int(args.get("limit") or 5)
+            raw_limit = args.get("limit")
+            try:
+                limit = 5 if raw_limit is None else int(raw_limit)
+            except (TypeError, ValueError):
+                return {
+                    "status": "error",
+                    "delivery": "not_sent",
+                    "evidence": "Error: memory_recall 'limit' must be an integer.",
+                    "error_code": "invalid_argument",
+                }
             hits = engine.recall(
                 query,
                 structure_override=structure,
                 app_scope=app_scope,
                 limit=max(1, min(10, limit)),
+                allow_remote=True,
             )
             self._broadcast_panels()
             if not hits:
@@ -307,6 +376,7 @@ class FluxMemWorker:
                 slot=slot,
                 app_scope=app_scope,
                 pinned=pinned,
+                allow_remote=True,
             )
             self._broadcast_panels()
             if rec["action"] == "revised_slot":
@@ -379,6 +449,7 @@ class FluxMemWorker:
                     slot=str(payload.get("slot") or ""),
                     app_scope=str(payload.get("app_scope") or ""),
                     pinned=bool(payload.get("pinned", False)),
+                    allow_remote=True,
                 )
         elif event == "toggle_pin":
             entry_id = str(payload.get("entry_id") or "").strip()
@@ -401,6 +472,7 @@ class FluxMemWorker:
                     app_scope=app_scope,
                     limit=6,
                     record_visit=False,
+                    allow_remote=True,
                 )
                 if query
                 else []
@@ -411,8 +483,9 @@ class FluxMemWorker:
                 "hits": [h.to_dict() for h in hits],
             }
 
-        self._broadcast_panels()
-        return self._build_panel_state(action_id)
+        # Single DB snapshot per UI action: notify sibling panel and return active panel directly.
+        shared_snap = self._broadcast_panels(exclude_action_id=action_id)
+        return self._build_panel_state(action_id, snap=shared_snap)
 
     def handle_shutdown(self) -> dict[str, Any]:
         if self._engine is not None:
@@ -474,7 +547,7 @@ class FluxMemWorker:
                     resp = {"jsonrpc": "2.0", "id": req_id, "result": result}
                     sys.stdout.write(json.dumps(resp, ensure_ascii=False) + "\n")
                     sys.stdout.flush()
-            except Exception as exc:  # boundary guard returning structured JSON-RPC error
+            except Exception as exc:  # noqa: BLE001 - JSON-RPC boundary returns structured error
                 sys.stderr.write(f"Worker error in {method}: {exc}\n")
                 if req_id is not None:
                     err = {

@@ -538,6 +538,7 @@
         zh: {
           title: "FluxMem 长期记忆",
           sub: "按对话特征动态组织线性链、实体图与主题树，由 BMM 概率门控精准召回。",
+          sidebarTitle: "FluxMem 记忆助手",
           tabLtsm: "长期记忆 LTSM",
           tabMtem: "情景结构 MTEM",
           tabStim: "短期缓冲 STIM",
@@ -566,6 +567,7 @@
         },
         en: {
           title: "FluxMem Adaptive Memory",
+          sidebarTitle: "FluxMem Companion",
           sub: "Dynamically routes Linear chains, Entity Graphs, and Topic Trees with BMM probabilistic gating.",
           tabLtsm: "Long-Term LTSM",
           tabMtem: "Episodic MTEM",
@@ -668,10 +670,11 @@
 
       function syncHostChrome() {
         const copy = t();
+        const isSidebar = document.documentElement.getAttribute("data-mode") === "sidebar";
         const total = (state.stats?.ltsm_count || 0) + (state.stats?.mtem_count || 0);
         postHost({
           type: "chrome.update",
-          title: copy.title,
+          title: isSidebar ? copy.sidebarTitle : copy.title,
           badge: total > 0 ? String(total) : "",
           actions: [{ id: "consolidate", label: copy.consolidate }],
         });
@@ -841,11 +844,7 @@
       function ingestPanel(panel) {
         if (panel && panel.data && typeof panel.data === "object") {
           state = { ...state, ...panel.data };
-          window.addEventListener("resize", () => {
-        renderStaticLabels();
-      });
-
-      renderAll();
+          renderAll();
         }
       }
 
@@ -899,6 +898,7 @@
       });
 
       window.addEventListener("message", (ev) => {
+        if (ev.source !== window.parent) return;
         const msg = ev.data;
         if (!msg || msg.bridge !== "HerLivePluginBridge") return;
         if (msg.type === "ready") {
@@ -907,18 +907,10 @@
           }
           applyTheme(msg.theme);
           void invokeWorker("snapshot", {});
-          window.addEventListener("resize", () => {
-        renderStaticLabels();
-      });
-
-      renderAll();
+          renderAll();
         } else if (msg.type === "theme") {
           applyTheme(msg.theme);
-          window.addEventListener("resize", () => {
-        renderStaticLabels();
-      });
-
-      renderAll();
+          renderAll();
         } else if (msg.type === "panel") {
           ingestPanel(msg.panel);
         } else if (msg.type === "chrome.action" && msg.action_id === "consolidate") {
@@ -955,17 +947,17 @@
               category: "workflow",
               slot: "git_branch",
               app_scope: "Terminal",
-              content: "提交 HerLive 代码变更时统一基于 mingfei 分支发 PR，不要直接推送到 main。",
+              content: "提交代码变更时统一从特性分支发起 PR，并在合并前运行完整自动化测试。",
               use_count: 5,
               pinned: true,
-              revision_history: [{ previous_content: "旧仓库 herdive 分支开发", revised_at_ms: 1 }],
+              revision_history: [{ previous_content: "此前直接在本地开发分支合并", revised_at_ms: 1 }],
             },
             {
               entry_id: "ltsm_02",
               category: "fact",
-              slot: "remote_gpu_host",
+              slot: "local_llm_host",
               app_scope: "HerLive",
-              content: "远端单卡推理服务部署在 AutoDL 北京 B2 区，启用 live_prefix 与 ReSink 注意力保护。",
+              content: "本地推理网关运行在 http://127.0.0.1:8080/v1，启用前缀缓存加速。",
               use_count: 3,
               pinned: true,
               revision_history: [],
@@ -973,9 +965,9 @@
             {
               entry_id: "ltsm_03",
               category: "profile",
-              slot: "video_script_style",
+              slot: "voice_style",
               app_scope: "",
-              content: "录制演示视频口播稿偏好口语化短句，不需要展开底层器官细节。",
+              content: "实时语音回复偏好简短自然的口语表达，优先给出下一步行动结论。",
               use_count: 2,
               pinned: false,
               revision_history: [],
@@ -985,7 +977,7 @@
             {
               episode_id: "mtem_01",
               structure_type: "graph",
-              summary: "[HerLive] 升级插件市场 1:1 图标、创意矢量光标库与跨语种热词纠偏 (HerLive-Plugins, AutoDL, Qwen3-ASR)",
+              summary: "[HerLive] 整理插件市场 1:1 图标、矢量光标库与个人热词纠偏 (HerLive-Plugins, CustomSVG, ASR)",
               primary_app: "HerLive",
               heat_score: 6.4,
               l_interaction: 5,
@@ -993,7 +985,7 @@
               structure_index: {
                 edges: [
                   { source: "HerLive-Plugins", target: "custom_svg" },
-                  { source: "Qwen3-ASR", target: "PersonalDictionary" },
+                  { source: "ASR", target: "PersonalDictionary" },
                 ],
               },
             },
@@ -1001,20 +993,20 @@
           stim: [
             {
               page_id: "stim_01",
-              user_input: "基于本地 FluxMem 给插件市场加一套自适应长期记忆系统",
+              user_input: "基于 FluxMem 为工作区接入三层自适应长期记忆系统",
               agent_response: "已接入 STIM/MTEM/LTSM 三层结构与 BMM 概率门控",
               foreground_app: "VS Code",
               entities: ["FluxMem", "BMM"],
             },
           ],
           last_probe: {
-            query: "AutoDL 部署与分支规范",
+            query: "本地推理网关与 PR 规范",
             hits: [
               {
                 tier: "LTSM",
                 structure_type: "semantic",
                 posterior: 0.93,
-                content: "远端单卡推理服务部署在 AutoDL 北京 B2 区，启用 live_prefix 与 ReSink 注意力保护。",
+                content: "本地推理网关运行在 http://127.0.0.1:8080/v1，启用前缀缓存加速。",
               },
             ],
           },

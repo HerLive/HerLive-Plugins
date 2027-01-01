@@ -1,7 +1,7 @@
 schema_version = 1
 id = "herlive.fluxmem-memory"
 name = "FluxMem Adaptive Memory"
-version = "1.0.0"
+version = "1.0.1"
 description = "Three-tier cognitive memory (STIM / MTEM / LTSM) with conversation-aware Linear, Graph, and Hierarchical structure selection, Beta Mixture Model probabilistic gating, slot-conflict revision, and KV-cache-safe recall."
 author = "HerLive Official"
 readme = "README.md"
@@ -11,9 +11,6 @@ permissions = [
   "hook:observe",
   "tool:register",
   "session:inject_event",
-  "context:meta",
-  "context:transcript",
-  "context:notes",
   "ui:header_action",
   "ui:stage",
   "ui:sidebar",
@@ -55,22 +52,17 @@ placeholder = "1Password,Keychain,银行,支付宝,微信支付"
 
 [i18n.zh-CN.settings.api_base_url]
 label = "可选 OpenAI 兼容 API 地址"
-description = "留空则完全使用本地零配置 SQLite + NumPy + BM25 + BMM 引擎；填写后可用于远端稠密 Embedding 或子主题拆分。"
+description = "留空则完全使用本地零配置纯标准库 SQLite + 语义向量 + BM25 + BMM 引擎；填写后可用于远端稠密 Embedding。"
 placeholder = "可选，例如 https://api.openai.com/v1"
 
 [i18n.zh-CN.settings.api_key]
 label = "可选 API 密钥"
-description = "用于上述可选远端 Embedding / 提取接口的密钥（安全隔离存储于 0600 credentials.yaml）。"
+description = "用于上述可选远端 Embedding 接口的密钥（安全隔离存储于 0600 credentials.yaml）。"
 
 [i18n.zh-CN.settings.embedding_model]
 label = "可选远端 Embedding 模型"
 description = "配置 API 地址后可指定 Embedding 模型名（如 BAAI/bge-m3 或 text-embedding-3-small）；留空使用本地特征向量。"
 placeholder = "留空使用本地离线特征向量"
-
-[i18n.zh-CN.settings.extraction_model]
-label = "可选远端记忆提炼模型"
-description = "配置 API 地址后可指定轻量模型做子主题拆分与实体关系抽取；留空使用本地结构分析器。"
-placeholder = "留空使用本地结构与槽位提取器"
 
 [i18n.zh-CN.ui_actions.fluxmem-stage]
 label = "长期记忆"
@@ -144,7 +136,7 @@ placeholder = "1Password,Keychain,Bank"
 key = "api_base_url"
 type = "string"
 label = "Optional OpenAI-Compatible Base URL"
-description = "Leave blank for 100% local zero-config SQLite + NumPy + BM25 + BMM execution."
+description = "Leave blank for 100% local zero-config pure-stdlib SQLite + semantic vector + BM25 + BMM execution."
 default = ""
 placeholder = "Optional, e.g. https://api.openai.com/v1"
 
@@ -152,7 +144,7 @@ placeholder = "Optional, e.g. https://api.openai.com/v1"
 key = "api_key"
 type = "secret"
 label = "Optional API Key"
-description = "Stored strictly in 0600 credentials.yaml for optional remote embedding or extraction calls."
+description = "Stored strictly in 0600 credentials.yaml for optional remote embedding calls."
 
 [[settings.fields]]
 key = "embedding_model"
@@ -161,14 +153,6 @@ label = "Optional Remote Embedding Model"
 description = "Remote embedding model ID when Base URL is set; leave blank for local semantic hashing."
 default = ""
 placeholder = "Leave blank for local semantic vectors"
-
-[[settings.fields]]
-key = "extraction_model"
-type = "string"
-label = "Optional Remote Extraction Model"
-description = "Remote lightweight LLM for sub-topic splitting & entity extraction; leave blank for local analyzer."
-default = ""
-placeholder = "Leave blank for local rule/slot analyzer"
 
 [contributes.runtime]
 command = ["python3", "worker.py"]
@@ -195,7 +179,7 @@ parameters = { type = "object", required = ["query"], additionalProperties = fal
 [[contributes.external_tools]]
 name = "memory_remember"
 description = "Persist or update a durable user preference, project fact, or app-specific desktop workflow into FluxMem Long-Term Memory (LTSM). Supplying 'slot' automatically revises and supersedes any outdated value for that slot."
-is_read_only = true
+is_read_only = false
 focus_impact = "unaffected"
 freshness_policy = "current_or_extended"
 visual_freshness_policy = "always"
@@ -207,7 +191,7 @@ parameters = { type = "object", required = ["content"], additionalProperties = f
 [[contributes.external_tools]]
 name = "memory_forget"
 description = "Delete outdated or unwanted memories from FluxMem by memory ID (e.g. 'ltsm_...' or 'mtem_...'), slot key, or matching phrase when requested by the user."
-is_read_only = true
+is_read_only = false
 focus_impact = "unaffected"
 freshness_policy = "current_only"
 visual_freshness_policy = "always"

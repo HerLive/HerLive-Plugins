@@ -9,11 +9,10 @@ import select
 import subprocess
 import sys
 import time
+import tomllib
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
-
-import tomllib
 
 PLUGIN_DIR = Path(__file__).resolve().parents[1]
 WORKER_PATH = PLUGIN_DIR / "worker.py"

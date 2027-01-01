@@ -205,6 +205,16 @@ const PERMISSIONS = {
     zh: "提供个人语音热词与近音纠错词表（不接触原始音频）",
     en: "Provide custom speech hotwords and phonetic corrections without accessing raw audio",
   },
+  "session:user_input": {
+    risk: "high",
+    zh: "代表用户向实时会话注入文字输入",
+    en: "Submit user text messages directly into the live session",
+  },
+  "audio:bridge": {
+    risk: "high",
+    zh: "桥接远端音频上行或下行通道",
+    en: "Bridge remote uplink or downlink audio streams",
+  },
   "network:outbound": {
     risk: "high",
     zh: "允许插件进程向外部网络发送请求",
@@ -218,6 +228,7 @@ const CANONICAL_SLOTS = new Set([
   "pointer",
   "surface",
   "provider",
+  "audio",
   "hook",
   "personalization",
   "ui",

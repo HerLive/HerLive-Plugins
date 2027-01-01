@@ -34,6 +34,12 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Run plugin unit tests and lint checks
+        run: |
+          python3 -m pip install --quiet pytest ruff
+          ruff check --target-version py311 --line-length 100 --select E,F,I,UP,B scripts skills/herlive-plugin-dev/scripts plugins
+          pytest -q plugins
+
       - name: Setup GitHub Pages
         id: pages
         if: github.event_name != 'pull_request'
