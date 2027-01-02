@@ -1,7 +1,7 @@
 schema_version = 1
 id = "herlive.fluxmem-memory"
 name = "FluxMem Adaptive Memory"
-version = "1.0.1"
+version = "1.0.2"
 description = "Three-tier cognitive memory (STIM / MTEM / LTSM) with conversation-aware Linear, Graph, and Hierarchical structure selection, Beta Mixture Model probabilistic gating, slot-conflict revision, and KV-cache-safe recall."
 author = "HerLive Official"
 readme = "README.md"

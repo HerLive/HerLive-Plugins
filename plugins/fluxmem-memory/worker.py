@@ -135,7 +135,7 @@ class FluxMemWorker:
         for h in chosen:
             scope = f" ({h.app_scope})" if h.app_scope else ""
             lines.append(
-                f"- [{h.tier}/{h.structure_type} P={h.posterior:.2f}]{scope} {h.content[:220]}"
+                f"- [{h.tier}/{h.structure_type} P={h.posterior:.2f}]{scope} {h.content[:420]}"
             )
         content = "\n".join(lines)[:1600]
         self._emit_notification(
@@ -159,7 +159,7 @@ class FluxMemWorker:
         engine = self._ensure_engine(resolved_dir)
         engine.update_settings(self._settings)
         self._broadcast_panels()
-        return {"ok": True, "version": "1.0.1"}
+        return {"ok": True, "version": "1.0.2"}
 
     def handle_settings_updated(self, params: dict[str, Any]) -> None:
         raw_settings = params.get("settings")
@@ -176,6 +176,8 @@ class FluxMemWorker:
 
         if hook == "onSessionStart":
             self._active_session_id = str(data.get("session_id") or "live")
+            self._active_foreground = ""
+            self._active_is_private = False
             self._pending_user_turn = ""
             self._last_turn_page_id = None
             self._recalled_ids_in_session.clear()
@@ -209,6 +211,8 @@ class FluxMemWorker:
                 )
                 self._pending_user_turn = ""
             self._last_turn_page_id = None
+            self._active_foreground = ""
+            self._active_is_private = False
             engine.run_maintenance_cycle()
             self._broadcast_panels()
             return {"ok": True}

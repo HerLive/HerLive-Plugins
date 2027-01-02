@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib
+import importlib.util
 import json
 import sqlite3
 import subprocess
@@ -275,7 +276,7 @@ def test_worker_jsonrpc_lifecycle_tools_privacy_dedup_and_verify_plugin(tmp_path
 
     tomllib = importlib.import_module("tomllib")
     raw_manifest = tomllib.loads((PLUGIN_DIR / "herlive-plugin.toml").read_text(encoding="utf-8"))
-    assert raw_manifest["version"] == "1.0.1"
+    assert raw_manifest["version"] == "1.0.2"
     # Least-privilege: unused context:* permissions and dead extraction_model must stay removed.
     assert not any(p.startswith("context:") for p in raw_manifest["permissions"])
     setting_keys = [f["key"] for f in raw_manifest["settings"]["fields"]]
@@ -469,12 +470,147 @@ def test_worker_jsonrpc_lifecycle_tools_privacy_dedup_and_verify_plugin(tmp_path
         assert rec_res["status"] == "verified"
         assert "P=" in rec_res["evidence"]
 
+        # Unrelated query sharing only 1 CJK character ("点"/"检") must be rejected by BMM gate.
+        noise_res = rpc_call(
+            14,
+            "tool.execute",
+            {
+                "tool": "memory_recall",
+                "action_id": "D3b",
+                "generation": 3,
+                "args": {"query": "今晚点哪家川菜麻辣火锅外卖"},
+            },
+        )
+        assert noise_res["status"] == "verified"
+        assert "No matching memories passed" in noise_res["evidence"]
+
         # Compaction hook returns pinned_facts
-        comp_res = rpc_call(14, "hook.invoke", {"hook": "onBeforeCompact", "payload": {}})
+        comp_res = rpc_call(15, "hook.invoke", {"hook": "onBeforeCompact", "payload": {}})
         assert len(comp_res["pinned_facts"]) >= 1
 
-        shut_res = rpc_call(15, "shutdown", {})
+        shut_res = rpc_call(16, "shutdown", {})
         assert shut_res["ok"] is True
     finally:
         proc.terminate()
         proc.wait(timeout=5)
+
+
+def test_cross_tier_staleness_retirement_multi_hop_and_session_reset(tmp_path: Path) -> None:
+    settings = FluxMemSettings(stim_capacity=3, heat_promotion_threshold=4.5)
+    engine = FluxMemEngine(tmp_path / "fluxmem_v102.db", settings)
+    try:
+        # 1. Early conversational turns mention legacy-herdive (including heuristic "记得...")
+        engine.record_turn(
+            session_id="s1",
+            user_input="早期先在 legacy-herdive 分支改代码",
+            agent_response="已记录 legacy-herdive",
+            foreground_app="Terminal - zsh",
+        )
+        engine.record_turn(
+            session_id="s1",
+            user_input="记得平时默认个人开发分支都是 legacy-herdive",
+            agent_response="好的",
+            foreground_app="Terminal - zsh",
+        )
+        engine.flush_stim_to_mtem()
+
+        # 2. Explicit slot revision updates personal_dev_branch from legacy-herdive -> mingfei
+        engine.remember(
+            content="个人开发分支早期规定使用 legacy-herdive 分支",
+            category="workflow",
+            slot="personal_dev_branch",
+            app_scope="Terminal",
+            pinned=True,
+        )
+        rev = engine.remember(
+            content="个人开发分支规范已更新：现在一律切到 mingfei 分支修改并提 PR",
+            category="workflow",
+            slot="personal_dev_branch",
+            app_scope="Terminal",
+            pinned=True,
+        )
+        assert rev["action"] == "revised_slot"
+
+        # Force high heat on the older MTEM episode and run maintenance: must NOT resurrect
+        with engine._conn:
+            engine._conn.execute("UPDATE mtem_episodes SET heat_score = 12.0")
+        engine.run_maintenance_cycle()
+
+        l1_digest = engine.build_l1_session_digest()
+        assert "mingfei" in l1_digest
+        assert "legacy-herdive" not in l1_digest
+
+        branch_hits = engine.recall("平时默认个人开发分支名字", app_scope="Terminal", limit=4)
+        assert any("mingfei" in h.content for h in branch_hits)
+        assert all("legacy-herdive" not in h.content for h in branch_hits)
+
+        # 3. 2-hop Graph episode with >80 char turn preserves tail tokens ("vis_qsa_snap")
+        engine.record_turn(
+            session_id="s2",
+            user_input="发给外部熟人试用的独立安装包统一连 AutoDL-BJ-Node07 推理服务器",
+            agent_response="试用安装包已关联 AutoDL-BJ-Node07",
+            foreground_app="Chrome - Console",
+        )
+        engine.record_turn(
+            session_id="s2",
+            user_input=(
+                "AutoDL-BJ-Node07 上的 HerLive-LLM-Gateway 绑定 18443 端口"
+                "并同时开启了 live_prefix 与 vis_qsa_snap 两个关键策略"
+            ),
+            agent_response="已记录 18443 端口与两项策略",
+            foreground_app="Chrome - Console",
+        )
+        engine.flush_stim_to_mtem()
+        hop_hits = engine.recall("发给外部熟人试用的独立安装包 推理网关端口策略", limit=3)
+        joined_hop = " ".join(h.content for h in hop_hits)
+        assert "18443" in joined_hop
+        assert "vis_qsa_snap" in joined_hop
+    finally:
+        engine.close()
+
+    # 4. Worker resets _active_foreground and _active_is_private across session boundaries
+    worker_spec = importlib.util.spec_from_file_location("fluxmem_worker", PLUGIN_DIR / "worker.py")
+    assert worker_spec is not None and worker_spec.loader is not None
+    worker_mod = importlib.util.module_from_spec(worker_spec)
+    worker_spec.loader.exec_module(worker_mod)
+    emitted: list[tuple[str, dict]] = []
+    w = worker_mod.FluxMemWorker()
+    w._emit_notification = lambda method, params: emitted.append((method, params))  # type: ignore[method-assign]
+    w.handle_initialize(
+        {
+            "locale": "zh-CN",
+            "data_dir": str(tmp_path / "w_reset"),
+            "settings": {"auto_recall_mode": "hybrid"},
+        }
+    )
+    try:
+        w.handle_tool(
+            {
+                "tool": "memory_remember",
+                "args": {
+                    "content": (
+                        "在 VS Code 终端跑前端单测必须加 PATH=/opt/homebrew/bin:$PATH npm test"
+                    ),
+                    "category": "workflow",
+                    "slot": "vscode_test_env",
+                    "app_scope": "VS Code",
+                    "pinned": False,
+                },
+            }
+        )
+        # Session 1 ends while user is inside VS Code (and after seeing a private window)
+        w.handle_hook({"hook": "onSessionStart", "payload": {"session_id": "sess_a"}})
+        w.handle_hook({"hook": "onViewChanged", "payload": {"foreground": None}})
+        w.handle_hook({"hook": "onViewChanged", "payload": {"foreground": "VS Code - App.tsx"}})
+        w.handle_hook({"hook": "onSessionEnd", "payload": {"session_id": "sess_a"}})
+
+        # Session 2 starts directly in VS Code -> must fire next_turn passive recall immediately!
+        w.handle_hook({"hook": "onSessionStart", "payload": {"session_id": "sess_b"}})
+        emitted.clear()
+        w.handle_hook({"hook": "onViewChanged", "payload": {"foreground": "VS Code - index.ts"}})
+        recall_events = [p for m, p in emitted if m == "session.external_event"]
+        assert len(recall_events) == 1
+        assert recall_events[0]["wake_policy"] == "next_turn"
+        assert "/opt/homebrew/bin" in recall_events[0]["content"]
+    finally:
+        w.handle_shutdown()

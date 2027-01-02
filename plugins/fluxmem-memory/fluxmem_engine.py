@@ -396,9 +396,10 @@ def bmm_gate_posteriors(
         best_idx = max(range(n), key=lambda idx: raw_scores[idx])
         return (posts, [best_idx] if m_min >= 1 and raw_scores[best_idx] >= min_raw_floor else [])
 
-    # Anchor normalization against 0.0 floor so genuinely weak distractors stay near 0.
+    # Anchor both floor (<= 0.0) and ceiling (>= 0.38) so weak distractor-only pools
+    # stay in the low-similarity Beta component instead of stretching to 0.96.
     anchor_lo = min(0.0, lo)
-    span = max(1e-5, hi - anchor_lo)
+    span = max(0.38, hi - anchor_lo)
     xs = [_clamp01(0.04 + 0.92 * ((s - anchor_lo) / span)) for s in raw_scores]
 
     # Component 0 = background noise (low mean), Component 1 = relevant signal (high mean).
@@ -468,6 +469,7 @@ def compute_bm25_scores(
             df[tok] += 1
     avgdl = max(1.0, sum(len(d) for d in docs_tokens) / n_docs)
     q_unique = list(dict.fromkeys(query_tokens))
+    has_compound = any(len(t) >= 2 for t in q_unique)
 
     scores: list[float] = []
     for d_toks in docs_tokens:
@@ -487,7 +489,8 @@ def compute_bm25_scores(
             idf = math.log(1.0 + (n_docs - doc_freq + 0.5) / (doc_freq + 0.5))
             num = freq * (k1 + 1.0)
             den = freq + k1 * (1.0 - b + b * (dl / avgdl))
-            score += idf * (num / den)
+            tok_weight = 0.20 if (has_compound and len(q_tok) == 1) else 1.0
+            score += tok_weight * idf * (num / den)
         scores.append(score)
     return scores
 
@@ -1298,10 +1301,20 @@ class FluxMemEngine:
             ).fetchone()
             if slot_row is not None:
                 entry_id = str(slot_row["entry_id"])
+                prev_content = str(slot_row["content"])
+                _, prev_ents = extract_keywords_and_entities(prev_content, clean_app)
+                new_low = clean_content.lower()
+                dropped_ents = [
+                    pe.lower()
+                    for pe in prev_ents
+                    if len(pe) >= 3
+                    and pe.lower() not in new_low
+                    and pe.lower() != clean_app.lower()
+                ]
                 history = json.loads(slot_row["revision_history_json"])
                 history.append(
                     {
-                        "previous_content": slot_row["content"],
+                        "previous_content": prev_content,
                         "revised_at_ms": ts_ms,
                     }
                 )
@@ -1328,13 +1341,23 @@ class FluxMemEngine:
                             entry_id,
                         ),
                     )
+                    for dropped in dropped_ents:
+                        self._conn.execute(
+                            """
+                            DELETE FROM ltsm_entries
+                            WHERE entry_id != ?
+                              AND (slot = '' OR INSTR(slot, ':') > 0)
+                              AND LOWER(content) LIKE ? ESCAPE '\\'
+                            """,
+                            (entry_id, f"%{_escape_like(dropped)}%"),
+                        )
                 return {
                     "entry_id": entry_id,
                     "action": "revised_slot",
                     "category": cat,
                     "slot": clean_slot,
                     "content": clean_content,
-                    "previous_content": slot_row["content"],
+                    "previous_content": prev_content,
                 }
 
         entry_id = _gen_id("ltsm")
@@ -1371,17 +1394,56 @@ class FluxMemEngine:
             "content": clean_content,
         }
 
+    def _superseded_cutoffs(self) -> dict[str, int]:
+        """Return `{superseded_entity_low: revised_at_ms}` from LTSM slot revision histories."""
+        cutoffs: dict[str, int] = {}
+        rows = self._conn.execute(
+            "SELECT content, app_scope, revision_history_json, updated_at_ms FROM ltsm_entries"
+        ).fetchall()
+        for row in rows:
+            rev_hist = json.loads(row["revision_history_json"] or "[]")
+            if not isinstance(rev_hist, list) or not rev_hist:
+                continue
+            cur_low = str(row["content"] or "").lower()
+            app_low = str(row["app_scope"] or "").lower()
+            updated_ms = int(row["updated_at_ms"])
+            for rev in rev_hist:
+                if not isinstance(rev, dict):
+                    continue
+                prev_txt = str(rev.get("previous_content") or "")
+                rev_ms = int(rev.get("revised_at_ms") or updated_ms)
+                _, prev_ents = extract_keywords_and_entities(prev_txt)
+                for pe in prev_ents:
+                    pe_low = pe.lower()
+                    if len(pe_low) >= 3 and pe_low not in cur_low and pe_low != app_low:
+                        cutoffs[pe_low] = max(cutoffs.get(pe_low, 0), rev_ms)
+        return cutoffs
+
     def _promote_hot_episodes(self) -> list[str]:
         rows = self._conn.execute(
             "SELECT * FROM mtem_episodes WHERE promoted_to_ltsm = 0 AND heat_score >= ?",
             (self.settings.heat_promotion_threshold,),
         ).fetchall()
+        superseded = self._superseded_cutoffs()
         promoted_ids: list[str] = []
         for row in rows:
             ep_id = str(row["episode_id"])
+            summary = str(row["summary"])
+            if superseded:
+                ep_created_ms = int(row["created_at_ms"])
+                sum_low = summary.lower()
+                if any(
+                    term in sum_low and ep_created_ms <= cutoff_ms
+                    for term, cutoff_ms in superseded.items()
+                ):
+                    with self._conn:
+                        self._conn.execute(
+                            "UPDATE mtem_episodes SET promoted_to_ltsm = -1 WHERE episode_id = ?",
+                            (ep_id,),
+                        )
+                    continue
             app = str(row["primary_app"] or "")
             ents = json.loads(row["entities_json"])
-            summary = str(row["summary"])
             cat = "workflow" if app else "fact"
             slot = f"hot_topic:{ents[0].lower()}" if ents else ""
             rec = self.remember(
@@ -1529,6 +1591,7 @@ class FluxMemEngine:
         candidates: list[RecallHit] = []
         docs_tokens: list[list[str]] = []
         dense_scores: list[float] = []
+        superseded_before_ms = self._superseded_cutoffs()
 
         # 1. LTSM candidates
         for row in self._conn.execute("SELECT * FROM ltsm_entries").fetchall():
@@ -1562,6 +1625,14 @@ class FluxMemEngine:
 
         # 2. MTEM structure-adaptive candidates (Linear / Graph / Hierarchy)
         for row in self._conn.execute("SELECT * FROM mtem_episodes").fetchall():
+            ep_created_ms = int(row["created_at_ms"])
+            if superseded_before_ms:
+                ep_blob_low = f"{row['summary']} {row['pages_json']}".lower()
+                if any(
+                    term in ep_blob_low and ep_created_ms <= cutoff_ms
+                    for term, cutoff_ms in superseded_before_ms.items()
+                ):
+                    continue
             ep_id = str(row["episode_id"])
             native_struct = str(row["structure_type"])
             active_struct = (
@@ -1615,6 +1686,14 @@ class FluxMemEngine:
         # 3. STIM recent buffered pages
         for row in self._conn.execute("SELECT * FROM stim_pages").fetchall():
             text = f"User: {row['user_input']} | Assistant: {row['agent_response']}".strip(" |")
+            if superseded_before_ms:
+                st_created_ms = int(row["created_at_ms"])
+                text_low = text.lower()
+                if any(
+                    term in text_low and st_created_ms <= cutoff_ms
+                    for term, cutoff_ms in superseded_before_ms.items()
+                ):
+                    continue
             emb = json.loads(row["embedding_json"])
             r_app = str(row["foreground_app"] or "")
             raw_combined = f"{row['user_input']}\n{row['agent_response']}".strip()
@@ -1639,7 +1718,8 @@ class FluxMemEngine:
         # Hybrid RRF + calibrated magnitude blend -> BMM 2-component EM probabilistic gate
         bm25_scores = compute_bm25_scores(q_tokens, docs_tokens)
         max_bm25 = max(bm25_scores) if bm25_scores else 0.0
-        norm_bm25 = [s / max_bm25 if max_bm25 > 1e-9 else 0.0 for s in bm25_scores]
+        bm25_denom = max(max_bm25, 3.4)
+        norm_bm25 = [s / bm25_denom for s in bm25_scores]
 
         n_cand = len(candidates)
         dense_rank = {
@@ -1669,8 +1749,8 @@ class FluxMemEngine:
         posteriors, accepted_indices = bmm_gate_posteriors(
             fused_scores,
             tau_bmm=tau,
-            m_min=0 if tau_override is not None and tau_override >= 0.75 else 1,
-            min_raw_floor=0.14,
+            m_min=0,
+            min_raw_floor=0.20,
         )
         for idx, post in enumerate(posteriors):
             candidates[idx].posterior = post
@@ -1754,13 +1834,13 @@ class FluxMemEngine:
                     for pid in n.get("page_ids") or []:
                         if pid not in matched_pids:
                             matched_pids.append(pid)
-            picked = [page_by_id[pid] for pid in matched_pids[:2] if pid in page_by_id]
+            picked = [page_by_id[pid] for pid in matched_pids[:3] if pid in page_by_id]
             if not picked:
                 best_idx = max(range(len(pages)), key=lambda i: bm25[i])
                 picked = [pages[best_idx]]
             lines = [
                 (
-                    f"{p.get('user_input', '')[:80]} -> {p.get('agent_response', '')[:100]}"
+                    f"{p.get('user_input', '')[:160]} -> {p.get('agent_response', '')[:140]}"
                 ).strip(" ->")
                 for p in picked
             ]
@@ -1787,10 +1867,10 @@ class FluxMemEngine:
                     best_branch = branch
             if best_branch is not None and best_b_score > 0:
                 pids = best_branch.get("page_ids") or []
-                picked = [page_by_id[pid] for pid in pids[:2] if pid in page_by_id]
+                picked = [page_by_id[pid] for pid in pids[:3] if pid in page_by_id]
                 lines = [
                     (
-                        f"{p.get('user_input', '')[:80]} -> {p.get('agent_response', '')[:90]}"
+                        f"{p.get('user_input', '')[:160]} -> {p.get('agent_response', '')[:120]}"
                     ).strip(" ->")
                     for p in picked
                 ]
@@ -1800,15 +1880,15 @@ class FluxMemEngine:
                     {"branch": best_branch["label"]},
                 )
 
-        # Linear structure: return best step + immediate causal neighbor (prev/next step)
+        # Linear structure: return best step + immediate causal neighbors (prev/next steps)
         best_idx = max(range(len(pages)), key=lambda i: bm25[i])
         window_indices = sorted({max(0, best_idx - 1), best_idx, min(len(pages) - 1, best_idx + 1)})
         steps = [
             (
-                f"#{i + 1} {pages[i].get('user_input', '')[:64]}"
-                f" -> {pages[i].get('agent_response', '')[:76]}"
+                f"#{i + 1} {pages[i].get('user_input', '')[:140]}"
+                f" -> {pages[i].get('agent_response', '')[:100]}"
             ).strip(" ->")
-            for i in window_indices[:2]
+            for i in window_indices[:3]
         ]
         bonus = 0.08 if bm25[best_idx] > 0 else 0.0
         return (f"{summary} [Linear] | " + " ; ".join(steps), bonus, {"step_index": best_idx + 1})
