@@ -98,7 +98,7 @@ class MockCdpServer:
                 "id": "tab-1",
                 "type": "page",
                 "title": "HerLive Docs",
-                "url": "https://docs.herlive.dev",
+                "url": "https://docs.herlive.app",
                 "width": 1280,
                 "height": 800,
                 "targets": [
@@ -213,7 +213,7 @@ class MockCdpServer:
                         "id": "sw-1",
                         "type": "service_worker",
                         "title": "SW",
-                        "url": "https://docs.herlive.dev/sw.js",
+                        "url": "https://docs.herlive.app/sw.js",
                     }
                 ]
                 for tab in self.tabs.values():
@@ -524,7 +524,7 @@ def test_surface_stdio_full_cdp_lifecycle() -> None:
 
         # 2. Observe with real base64 JPEG frame + normalized DOM targets + other tab [w0]
         obs = harness.call("observe", {"include_frame": True})
-        assert obs["fg_label"] == "HerLive Docs — https://docs.herlive.dev"
+        assert obs["fg_label"] == "HerLive Docs — https://docs.herlive.app"
         assert obs["frame_mime"] == "image/jpeg"
         assert obs["frame_width"] == 16
         assert obs["frame_height"] == 10
@@ -781,7 +781,7 @@ def test_rpc_surface_provider_integration() -> None:
             assert provider.capabilities.surface == "browser"
 
             snap = await provider.observe(include_frame=True)
-            assert snap["fg_label"] == "HerLive Docs — https://docs.herlive.dev"
+            assert snap["fg_label"] == "HerLive Docs — https://docs.herlive.app"
             assert snap["view"]["desktop"]["frame_id"] == "f1"
 
             rec = await provider.execute({"op": "click", "args": {"at": [500, 250]}})
