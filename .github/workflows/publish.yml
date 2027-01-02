@@ -2,13 +2,8 @@ name: Validate & Publish HerLive Plugin Registry
 
 on:
   pull_request:
-    paths:
-      - "plugins/**"
-      - "community/registry.json"
-      - "skills/**"
-      - "web/**"
-      - "scripts/**"
-      - ".github/workflows/publish.yml"
+    branches:
+      - main
   push:
     branches:
       - main

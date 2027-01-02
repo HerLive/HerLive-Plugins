@@ -26,3 +26,7 @@ Community plugins are listed in [`community/registry.json`](community/registry.j
    ```sh
    python3 scripts/build_registry.py
    ```
+
+5. Follow Conventional Commits (`feat(plugin): ...`, `fix(...): ...`, `docs(...): ...`) and sign off every commit with `git commit -s` ([Developer Certificate of Origin 1.1](https://developercertificate.org/), verified automatically by [`.github/workflows/dco.yml`](.github/workflows/dco.yml)). PRs merge via **Squash and Merge**.
+
+Please also review our [Code of Conduct](CODE_OF_CONDUCT.md) and [Security Policy](SECURITY.md).
